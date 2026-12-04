@@ -26,6 +26,9 @@ para a navegação, então a mudança chega sem precisar limpar cache.
   e-mail. Autônoma: não carrega o app, só fala com o `Code.gs`.
 - `js/rdo/mapa-chuva.js` — o mapa de chuva circular do mês (tela Dias
   Improdutivos + PDF). Ver "O mapa de chuva sai do RDO".
+- `js/rdo/firma-foto.js` — a limpeza da firma que chega como imagem
+  (`firmaLimparFoto`, `firmaDoArquivo`), usada pela firma arquivada do app e
+  pela imagem que o fiscal importa na `assinar.html`.
 - `js/bf/bota-fora.js` — tela de Bota-Fora: a viagem de caminhão com foto da
   carga/placa, assinatura do motorista e foto do ticket, e a exportação no
   formato da aba FRETE do fechamento. Só fala com o `Code.gs`.
@@ -184,13 +187,26 @@ não a primeira. Há três portas:
    armado se desfaz sozinho ao pegar, e o dono é avisado por e-mail.
 3. A foto, para quem não tem nem uma coisa nem outra.
 
-A FOTO DA FIRMA É LIMPA NO APARELHO (`firmaLimparFoto`, no index.html): a
+A FOTO DA FIRMA É LIMPA NO APARELHO (`firmaLimparFoto`, em
+`js/rdo/firma-foto.js`, que o index.html e a assinar.html carregam): a
 firma chega como foto de papel, e solta no quadro do PDF isso é um retângulo
 cinzento por cima da linha. O branco é MEDIDO na própria foto — o mesmo papel
 fotografado na sombra do canteiro e no escritório tem dois brancos, e um
 limiar fixo apaga o traço num caso e deixa o fundo sujo no outro. E a imagem
 **não entra no repositório**: o site é público pelo GitHub Pages, e firma de
 engenheiro com CREA ali é a firma dele na mão de quem quiser.
+
+**O fiscal pode importar a imagem da assinatura** (pedido da fiscalização,
+dez/2026: desenhar com o mouse no computador de mesa não sai a firma dele).
+O botão **Importar imagem da assinatura** da `assinar.html` passa o arquivo
+pela MESMA `firmaDoArquivo` da firma arquivada e põe o resultado NO QUADRO —
+é ali que ele confere, e é o quadro (pelo `tracoPNG`) que sobe, com as
+mesmas travas da firma desenhada. Também aceita arrastar o arquivo para o
+quadro. A `origem` continua `link` (é ele, pelo link pessoal, lendo o RDO do
+dia); o que muda vai na `observacao` da linha: "imagem importada" e o nome
+do arquivo. Não é firma arquivada: a do fiscal NUNCA se arquiva, e a imagem
+vale só para aquele RDO. `tests/rdo-assinatura.ui.test.js` ("Importar a
+imagem da assinatura").
 
 E vale a mesma regra do RDO inteiro: quem DESENHA é o navegador. O servidor
 guarda o traço, o nome e a hora; o app os põe dentro dos quadros ao gerar o PDF
