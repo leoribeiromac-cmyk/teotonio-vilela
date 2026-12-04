@@ -87,6 +87,23 @@
                       pointer-events:none}
   .quadro .marca{position:absolute;left:22px;bottom:20px;font-size:12px;color:#9aa4b2;
                  pointer-events:none;user-select:none}
+  /* Com a imagem importada no quadro, a linha e o "assine aqui" sobrariam
+     riscando a firma — e não fazem parte do que sobe. */
+  .quadro.com-imagem .linha-base, .quadro.com-imagem .marca{display:none}
+
+  /* IMPORTAR A IMAGEM. O <input type=file> fica escondido do jeito que o
+     leitor de tela ainda alcança (display:none o tiraria do teclado), e quem
+     aparece é o rótulo, com cara de botão. */
+  .importar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .importar label.b-sec{font-weight:700;border-radius:8px;padding:10px 16px;border:1px solid var(--linha);
+                        background:#fff;color:var(--nav);cursor:pointer;font-size:14px;
+                        display:inline-flex;align-items:center;gap:8px}
+  .importar label.b-sec svg{flex:none}
+  .importar input[type=file]:focus-visible + label{outline:2px solid var(--nav-claro);outline-offset:2px}
+  .importar .dica{margin-top:0;flex:1;min-width:200px}
+  .dica.erro{color:var(--erro)}
+  .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);
+             clip-path:inset(50%);white-space:nowrap}
 
   .botoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
   button{font:inherit;font-weight:700;border-radius:8px;padding:13px 20px;border:1px solid transparent;
@@ -157,10 +174,27 @@
 
       <label style="display:block;font-size:12px;font-weight:700;color:var(--fraco);
                     text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px">Assinatura</label>
-      <div class="quadro">
+      <div class="quadro" id="quadro">
         <canvas id="tela"></canvas>
         <div class="linha-base"></div>
         <div class="marca">Assine aqui com o dedo ou o mouse</div>
+      </div>
+
+      <!-- Quem já tem a assinatura numa imagem não precisa desenhá-la: a
+           imagem é limpa aqui (o papel vira branco) e entra NO QUADRO, para
+           ser conferida antes de assinar. O que sobe é o quadro. -->
+      <div class="importar">
+        <input type="file" id="arquivoFirma" class="so-leitor"
+               accept="image/png,image/jpeg,image/webp,image/*">
+        <label for="arquivoFirma" class="b-sec">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>
+          </svg>
+          Importar imagem da assinatura
+        </label>
+        <span class="dica" id="dicaImportar">Ou use uma imagem da sua assinatura (PNG ou JPG, em
+          fundo claro). O fundo vira branco e ela aparece no quadro acima.</span>
       </div>
 
       <label class="concordo">
@@ -170,7 +204,7 @@
 
       <div class="botoes">
         <button type="button" class="b-prim" id="btAssinar" disabled>Assinar o RDO</button>
-        <button type="button" class="b-sec" id="btLimpar">Apagar o traço</button>
+        <button type="button" class="b-sec" id="btLimpar">Apagar a assinatura</button>
       </div>
     </div>
   </div>
@@ -185,6 +219,9 @@
 </div>
 
 <script src="vendor/pdfjs/pdf.min.js"></script>
+<!-- A limpeza da imagem importada é a MESMA da firma arquivada do app: a
+     firma do fiscal e a do engenheiro chegam ao PDF do mesmo jeito. -->
+<script src="js/rdo/firma-foto.js?v=70"></script>
 <script>
 /* ====================================================================
    O BACKEND é o mesmo Apps Script da obra. O endereço está aqui em vez
@@ -381,6 +418,70 @@ function tracoPNG() {
   return saida.toDataURL('image/png');
 }
 
+// -------------------------------------------------- a imagem importada
+/* QUEM JÁ TEM A ASSINATURA NUMA IMAGEM. Pedido da fiscalização: desenhar a
+   firma com o mouse, todo dia, num computador de mesa, sai um rabisco que
+   não é a assinatura dele. Então a imagem pode ser importada — e entra NO
+   QUADRO, no lugar do traço: é ali que ela é conferida, e é o quadro (pelo
+   mesmo `tracoPNG`) o que sobe. Nada de caminho paralelo até o servidor: o
+   formato, o recorte e as travas são os da firma desenhada.
+
+   A limpeza é a da firma arquivada do app (`firmaDoArquivo`, em
+   js/rdo/firma-foto.js): o papel da foto vira branco, a tinta fica.
+
+   `IMPORTADA` guarda o nome do arquivo que está no quadro — vazio quando a
+   firma é traço. Vai na observação da linha: a `origem` continua `link`
+   (quem assina é a própria pessoa, pelo link pessoal, lendo o RDO do dia);
+   o que muda é COMO a firma chegou, e isso fica escrito. */
+var IMPORTADA = '';
+var DICA_IMPORTAR = '';
+
+function dicaImportar(texto, erro) {
+  var el = q('dicaImportar');
+  if (!DICA_IMPORTAR) DICA_IMPORTAR = el.textContent.replace(/\s+/g, ' ').trim();
+  el.textContent = texto;
+  el.classList.toggle('erro', !!erro);
+}
+
+function importarImagem(file) {
+  if (!file || !CTX) return;
+  if (typeof firmaDoArquivo !== 'function') {
+    dicaImportar('Não consegui preparar a importação nesta página. Recarregue e tente de novo, ' +
+                 'ou assine desenhando no quadro.', true);
+    return;
+  }
+  dicaImportar('Tratando a imagem…', false);
+  firmaDoArquivo(file).then(function (png) {
+    var img = new Image();
+    img.onload = function () {
+      prepararTela();                   // a imagem SUBSTITUI o que havia no quadro
+      var m = 0.05;
+      var k = Math.min(TELA_W * (1 - 2 * m) / img.width, TELA_H * (1 - 2 * m) / img.height);
+      var dw = img.width * k, dh = img.height * k;
+      CTX.drawImage(img, (TELA_W - dw) / 2, (TELA_H - dh) / 2, dw, dh);
+      IMPORTADA = String(file.name || 'imagem').slice(0, 80);
+      q('quadro').classList.add('com-imagem');
+      TEM_TRACO = true;
+      atualizarBotao();
+      dicaImportar('Imagem "' + IMPORTADA + '" no quadro. É assim que ela sai no RDO — confira. ' +
+                   'Para trocar, importe outra; para desenhar, use "Apagar a assinatura".', false);
+    };
+    img.onerror = function () { dicaImportar('Não consegui pôr essa imagem no quadro. Tente outra.', true); };
+    img.src = png;
+  }).catch(function (e) {
+    dicaImportar((e && e.message ? e.message : 'Não consegui ler essa imagem.') +
+                 ' Escolha outra imagem ou desenhe no quadro.', true);
+  });
+}
+
+function apagarAssinatura() {
+  IMPORTADA = '';
+  q('quadro').classList.remove('com-imagem');
+  q('arquivoFirma').value = '';
+  if (DICA_IMPORTAR) dicaImportar(DICA_IMPORTAR, false);
+  prepararTela();
+}
+
 function atualizarBotao() {
   var bt = q('btAssinar');
   if (!bt) return;
@@ -535,6 +636,11 @@ function assinar() {
     assinatura: tracoPNG(),
     nome: q('nome').value.trim(),
     documento: q('documento').value.trim(),
+    // como a firma chegou: só se escreve quando NÃO foi traçada no quadro
+    observacao: IMPORTADA
+      ? 'Firma enviada pelo próprio assinante como imagem importada (arquivo "' + IMPORTADA +
+        '"), conferida no quadro antes de assinar.'
+      : '',
     // a versão do RDO que está na tela: a firma só entra se o dia ainda for este
     revisao: (DADOS && DADOS.revisao) || '',
     agente: navigator.userAgent
@@ -567,13 +673,26 @@ function assinar() {
     /* Falhou no envio: o traço CONTINUA na tela. Mandar o fiscal assinar de
        novo do zero por causa de um sinal ruim é o jeito mais certo de ele
        fechar a página e não voltar. */
-    recado((e.message || 'Falha de rede') + ' — o seu traço continua aqui; tente enviar de novo.', 'erro');
+    recado((e.message || 'Falha de rede') + ' — a sua assinatura continua no quadro; tente enviar de novo.', 'erro');
     bt.textContent = rotuloOriginal;
     atualizarBotao();
   });
 }
 
-q('btLimpar').addEventListener('click', function () { prepararTela(); });
+q('btLimpar').addEventListener('click', apagarAssinatura);
+q('arquivoFirma').addEventListener('change', function () {
+  var f = this.files && this.files[0];
+  importarImagem(f);
+  this.value = '';        // o mesmo arquivo escolhido de novo também tem de entrar
+});
+/* No computador, arrastar o arquivo para o quadro é o gesto natural. Sem
+   isto o navegador ABRIRIA a imagem no lugar da página — e o RDO lido some. */
+q('quadro').addEventListener('dragover', function (ev) { ev.preventDefault(); });
+q('quadro').addEventListener('drop', function (ev) {
+  ev.preventDefault();
+  var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+  if (f) importarImagem(f);
+});
 q('btAssinar').addEventListener('click', assinar);
 q('nome').addEventListener('input', atualizarBotao);
 q('concordo').addEventListener('change', atualizarBotao);

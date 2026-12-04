@@ -167,6 +167,29 @@ async function rabiscar(p) {
   await p.mouse.up();
 }
 
+/* A FOTO DE UMA FIRMA EM PAPEL, montada no próprio navegador: papel
+   cinzento (não branco — é o que a câmera entrega), sombra escurecendo um
+   lado, e a firma em tinta azul. `tinta: false` é a folha sem firma. */
+async function fotoDeFirma(p, { tinta }) {
+  const uri = await p.evaluate((comTinta) => {
+    const cv = document.createElement('canvas');
+    cv.width = 900; cv.height = 520;
+    const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 900, 0);
+    g.addColorStop(0, '#dcd8cf'); g.addColorStop(1, '#c4c0b6');       // papel com sombra
+    c.fillStyle = g; c.fillRect(0, 0, 900, 520);
+    if (comTinta) {
+      c.strokeStyle = '#1b2a6b'; c.lineWidth = 7; c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(150, 330);
+      for (let x = 150; x <= 760; x += 8) c.lineTo(x, 300 - 60 * Math.sin((x - 150) / 45) - (x - 150) * 0.05);
+      c.stroke();
+      c.beginPath(); c.moveTo(180, 360); c.lineTo(720, 345); c.stroke();          // o risco embaixo
+    }
+    return cv.toDataURL('image/jpeg', 0.85);
+  }, tinta);
+  return Buffer.from(uri.split(',')[1], 'base64');
+}
+
 (async () => {
   await H.garantirServidor(8099);
   const navegador = await chromium.launch({ executablePath: H.CHROME });
@@ -312,6 +335,117 @@ async function rabiscar(p) {
        recado.includes('assinado por todos'), recado);
     ok('o quadro de assinar some — não dá para assinar duas vezes',
        await p.isHidden('#cartaoAssinar'));
+    ok('firma traçada no quadro não leva observação de imagem importada',
+       env && !env.observacao, env && env.observacao);
+    await ctx.close();
+  }
+
+  // ------------------------------------------- importar a imagem da firma
+  /* PEDIDO DA FISCALIZAÇÃO: o fiscal assina num computador de mesa, e a
+     firma desenhada com o mouse não é a assinatura dele. Ele tem a imagem —
+     então ela pode ser importada. Aqui a imagem é a de pior caso que chega
+     de verdade: foto de papel, com o fundo cinzento e sombra de um lado. */
+  {
+    console.log('\nImportar a imagem da assinatura');
+    const { ctx, p, enviadas } = await abrirPagina(navegador, (params) =>
+      params.action === 'rdoAssinaturaGravar'
+        ? { ok: true, assinadoEm: '2026-08-25 10:30:00', codigo: 'A1B2C3D4', faltam: 0,
+            nomeAssinante: params.nome }
+        : respostaAbrir());
+    await p.waitForSelector('#cartaoAssinar:not(.oculto)', { timeout: 15000 });
+    ok('o campo de importar aparece junto do quadro', await p.isVisible('label[for="arquivoFirma"]'));
+
+    const foto = await fotoDeFirma(p, { tinta: true });
+    await p.setInputFiles('#arquivoFirma',
+      { name: 'assinatura-fiscal.jpg', mimeType: 'image/jpeg', buffer: foto });
+    await p.waitForSelector('#quadro.com-imagem', { timeout: 15000 }).catch(() => {});
+    ok('a imagem entra no quadro', await p.isVisible('#quadro.com-imagem'));
+    ok('e o quadro passa a ter a firma',
+       await p.evaluate(() => {
+         const c = document.getElementById('tela');
+         const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+         let tinta = 0;
+         for (let i = 0; i < d.length; i += 4) if (d[i] < 120) tinta++;
+         return tinta > 200;
+       }));
+    ok('a dica diz qual arquivo está no quadro',
+       (await p.textContent('#dicaImportar')).includes('assinatura-fiscal.jpg'),
+       await p.textContent('#dicaImportar'));
+    ok('a imagem sozinha não libera — o nome e o "li e assino" continuam valendo',
+       await p.isDisabled('#btAssinar'));
+
+    await p.fill('#nome', 'William Botelho');
+    await p.check('#concordo');
+    await p.waitForFunction(() => !document.getElementById('btAssinar').disabled,
+                            null, { timeout: 10000 }).catch(() => {});
+    ok('com nome e "li e assino", libera', await p.isEnabled('#btAssinar'));
+    await p.click('#btAssinar');
+    await p.waitForSelector('#mensagem.feito', { timeout: 15000 });
+
+    const env = enviadas.filter(e => e.action === 'rdoAssinaturaGravar')[0];
+    ok('sobe um PNG, como a firma desenhada',
+       !!env && env.assinatura.indexOf('data:image/png;base64,') === 0, env && env.assinatura.slice(0, 40));
+    const medida = await p.evaluate(async (uri) => {
+      const img = new Image();
+      await new Promise(r => { img.onload = r; img.src = uri; });
+      const cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      cv.getContext('2d').drawImage(img, 0, 0);
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let x1 = cv.width, y1 = cv.height, x2 = -1, y2 = -1, cinza = 0;
+      for (let y = 0; y < cv.height; y++) {
+        for (let x = 0; x < cv.width; x++) {
+          const i = (y * cv.width + x) * 4;
+          if (d[i] < 200) {
+            if (x < x1) x1 = x; if (x > x2) x2 = x;
+            if (y < y1) y1 = y; if (y > y2) y2 = y;
+          } else if (d[i] < 245) cinza++;
+        }
+      }
+      return { w: img.width, h: img.height, cinza: cinza / (cv.width * cv.height),
+               largura: x2 < 0 ? 0 : (x2 - x1) / cv.width, altura: x2 < 0 ? 0 : (y2 - y1) / cv.height };
+    }, env.assinatura);
+    ok('no mesmo 600×200 do quadro do PDF', medida.w === 600 && medida.h === 200, JSON.stringify(medida));
+    ok('o papel cinzento da foto virou branco', medida.cinza < 0.02, JSON.stringify(medida));
+    ok('e a firma enche o quadro, recortada no traço',
+       medida.largura > 0.75 || medida.altura > 0.75, JSON.stringify(medida));
+    ok('a observação registra que a firma veio de imagem importada, e qual',
+       !!env && /imagem importada/.test(env.observacao) && env.observacao.includes('assinatura-fiscal.jpg'),
+       env && env.observacao);
+    await ctx.close();
+  }
+  {
+    const { ctx, p } = await abrirPagina(navegador, () => respostaAbrir());
+    await p.waitForSelector('#cartaoAssinar:not(.oculto)', { timeout: 15000 });
+    await p.fill('#nome', 'William Botelho');
+    await p.check('#concordo');
+    await p.setInputFiles('#arquivoFirma',
+      { name: 'folha-em-branco.png', mimeType: 'image/png', buffer: await fotoDeFirma(p, { tinta: false }) });
+    await p.waitForSelector('#dicaImportar.erro', { timeout: 15000 }).catch(() => {});
+    ok('imagem sem firma nenhuma é recusada, dizendo por quê',
+       (await p.getAttribute('#dicaImportar', 'class') || '').includes('erro') &&
+       (await p.textContent('#dicaImportar')).includes('traço'),
+       await p.textContent('#dicaImportar'));
+    ok('e não libera o botão', await p.isDisabled('#btAssinar'));
+
+    await p.setInputFiles('#arquivoFirma',
+      { name: 'assinatura.jpg', mimeType: 'image/jpeg', buffer: await fotoDeFirma(p, { tinta: true }) });
+    await p.waitForSelector('#quadro.com-imagem', { timeout: 15000 }).catch(() => {});
+    await p.waitForFunction(() => !document.getElementById('btAssinar').disabled,
+                            null, { timeout: 10000 }).catch(() => {});
+    ok('com uma imagem boa em seguida, o erro some e o botão libera',
+       await p.isEnabled('#btAssinar') &&
+       !((await p.getAttribute('#dicaImportar', 'class')) || '').includes('erro'));
+    await p.click('#btLimpar');
+    ok('apagar tira a imagem do quadro', await p.isHidden('#quadro.com-imagem'));
+    ok('e trava o botão de novo', await p.isDisabled('#btAssinar'));
+    ok('o quadro volta a ficar em branco',
+       await p.evaluate(() => {
+         const c = document.getElementById('tela');
+         const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+         for (let i = 0; i < d.length; i += 4) if (d[i] < 200) return false;
+         return true;
+       }));
     await ctx.close();
   }
 
