@@ -28,7 +28,7 @@ def md5(p):
 
 
 def main(pasta):
-    marca = os.path.join(pasta, '.privacidade.json')
+    marca = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.privacidade.json')   # fora da pasta do modelo: lá todo arquivo é do aparelho
     feito = json.load(open(marca)) if os.path.exists(marca) else {}
     ruim = 0
     for nome, (versao, caixas) in CAIXAS.items():
