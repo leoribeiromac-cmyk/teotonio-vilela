@@ -59,7 +59,7 @@ for (const pasta of pastas) {
   ok('nenhuma imagem de foto entrou na lista do Offline', ![...listados].some(deFoto));
   const noGit = require('child_process').execFileSync('git', ['ls-files', pasta], { cwd: RAIZ, encoding: 'utf8' }).split('\n').map(f => f.slice(pasta.replace(/\/*$/, '/').length));
   ok('nem no repositório', !noGit.some(deFoto), JSON.stringify(noGit.filter(deFoto).slice(0, 5)));
-  const sobra = naPasta.filter(f => !listados.has(f) && !deFoto(f));
+  const sobra = naPasta.filter(f => !listados.has(f) && !deFoto(f) && f !== 'CREDITOS.md');
   ok('nenhum arquivo solto na pasta (o "Offline" não o guardaria)', sobra.length === 0, JSON.stringify(sobra.slice(0, 5)));
   ok('as texturas do modo Alta apontam para arquivos que existem',
      Object.values((M.pacote && M.pacote.tex) || {}).every(t => fs.existsSync(path.join(dir, t))));

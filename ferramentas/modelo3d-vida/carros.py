@@ -120,7 +120,9 @@ def pinta(c,at,ppm=170):
     q=c.tras([(0.0,fy(.90) if k not in('picape',) else fy(.72)),(.16,fy(.90) if k!='picape' else fy(.72))],1); t.lin(q,.018,(186,190,194),VI)
     # ---- cabine
     VD=(15,18,21); BO=(9,9,10); S=lambda P,n=6:[c.pg(a_,b_) for a_,b_ in sub(P,n)]
-    g.pol(S(fe([(0,.045),(.90,.045),(.90,.5),(.88,.95),(0,.95)])),BO); g.pol(S(fe([(0,.075),(.86,.085),(.86,.5),(.845,.90),(0,.90)])),(24,29,33),VI); g.pol(S(fe([(0,.075),(.86,.085),(.86,.20),(0,.24)])),(12,13,14),VI)
+    g.pol(S(fe([(0,.045),(.90,.045),(.90,.5),(.88,.95),(0,.95)])),BO); g.pol(S(fe([(0,.075),(.86,.085),(.86,.5),(.845,.90),(0,.90)])),(15,17,18),VI)
+    # por trás do para-brisa: o vão do vidro traseiro, os dois encostos com apoio de cabeça e o painel
+    for P_,c_ in(([(0,.44),(.70,.42),(.66,.70),(0,.72)],(58,64,68)),([(.24,.18),(.62,.18),(.58,.54),(.29,.54)],(34,34,35)),([(.35,.56),(.53,.56),(.51,.74),(.37,.74)],(27,27,28)),([(0,.075),(.86,.085),(.86,.20),(0,.24)],(48,49,50)),([(0,.075),(.86,.085),(.86,.12),(0,.14)],(10,10,11))): g.pol(S(fe(P_)),c_,VI)
     for a0,a1 in(((.10,.055),(.62,.13)),((.02,.055),(.30,.16))): g.lin(S([a0,a1]),.012,(12,12,13),FO)
     g.pol(S(fe([(0,.80),(.10,.80),(.10,.88),(0,.88)])),(10,10,11),VI)
     if k=='furgao':
@@ -219,5 +221,5 @@ def carro(k,at,q=0):
         g.quad([b1,yb,zi],[b1,yb,-zi],[b1,yt+.006,-zi],[b1,yt+.006,zi],'metal',K,dois=True); g.quad([b0+.03,yb,zi],[b0+.03,yb,-zi],[b0+.03,yt+.006,-zi],[b0+.03,yt+.006,zi],'metal',K,dois=True)
     return g
 if __name__=='__main__':
-    import sys,time; at=Atlas(2048); C={k:Carro(k) for k in CAR}; [pinta(C[k],at) for k in CAR]; rodas_pintadas(at); at.monta(); at.im.save('atlas.png'); print(at.im.size)
+    import sys,time; at=Atlas(2048); C={k:Carro(k) for k in CAR}; [pinta(C[k],at) for k in CAR]; rodas_pintadas(at); at.monta(); at.im.save('/tmp/claude-0/s/899494888693/scratchpad/of/vida_tmp/atlas.png'); print(at.im.size)
     for k in CAR: print(k,[carro(k,at,q).nt for q in(0,1,2)])

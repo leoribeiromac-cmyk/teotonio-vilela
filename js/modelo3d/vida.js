@@ -76,7 +76,7 @@ const REFLEXO = `
 { vec3 rw = inverseTransformDirection( reflect( -geometryViewDir, geometryNormal ), viewMatrix ); float az = atan( rw.z, rw.x );
   float hz = .10 + .05 * sin( az * 3. + 1. ) + .035 * sin( az * 7.3 ) + .02 * sin( az * 17. ); float ceu = smoothstep( hz - .02, hz + .04, rw.y ), chao = smoothstep( .0, -.10, rw.y );
   vec3 amb = getIBLRadiance( geometryViewDir, geometryNormal, .08 ); vec3 q = mix( mix( vec3( .20, .20, .17 ), vec3( .16, .16, .165 ), chao ) * ( .35 + dot( amb, vec3( .22 ) ) ), amb, ceu );
-  float fr = pow( 1. - saturate( dot( geometryNormal, geometryViewDir ) ), 5. ); radiance *= mix( .5, 1., ceu ); vernizV = q * mix( .055 + .95 * fr, .10 + .90 * fr, vidro ) * max( tinta, vidro ) * uVz; }
+  float fr = pow( 1. - saturate( dot( geometryNormal, geometryViewDir ) ), 5. ); radiance *= mix( .5, 1., ceu ); q = mix( q, vec3( dot( q, vec3( .3, .55, .15 ) ) ), .55 * vidro ); radiance *= 1. - .8 * vidro; vernizV = q * mix( .055 + .95 * fr, .045 + .80 * fr, vidro ) * max( tinta, vidro ) * uVz; }
 #endif
 `;
 function guardaPatch(m) { const c0 = m.clone; m.clone = function () { const c = c0.call(this); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }; return m; }   // o cinema clona o material: o clone do three.js não leva o onBeforeCompile
@@ -88,9 +88,9 @@ function matCarro(im, alta, aniso) {
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfloat rda = step( .001, dot( aW, aW ) ); mat2 gira = mat2( cos( iA ), -sin( iA ), sin( iA ), cos( iA ) ); if ( rda > .5 ) objectNormal.yz = gira * objectNormal.yz;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nif ( rda > .5 ) transformed.yz += gira * aW - aW;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVz;')
-      .replace('#include <map_fragment>', 'vec4 pin = texture2D( map, vMapUv ); diffuseColor.rgb *= pin.rgb; float tinta = smoothstep( .76, .94, pin.a ), vidro = 1. - smoothstep( .38, .58, pin.a ); vec3 vernizV = vec3( 0. );')
+      .replace('#include <map_fragment>', 'vec4 pin = texture2D( map, vMapUv ); diffuseColor.rgb *= pin.rgb; float tinta = smoothstep( .69, .78, pin.a ), vidro = 1. - smoothstep( .38, .58, pin.a ); vec3 vernizV = vec3( 0. );')
       .replace('#include <color_fragment>', `#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
-diffuseColor.rgb *= mix( vec3( 1. ), vColor, tinta );
+diffuseColor.rgb *= mix( vec3( 1. ), vColor, max( tinta, smoothstep( .42, .60, pin.a ) * smoothstep( .35, .60, pin.g ) * step( pin.a, .655 ) ) );   // a beira entre o vidro e a tinta passa pelo meio da escala: também é tinta
 #endif`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( mix( .70, .36, tinta ), .07, vidro );')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + REFLEXO).replace('#include <opaque_fragment>', 'outgoingLight += vernizV;\n#include <opaque_fragment>'); };
   m.customProgramCacheKey = () => 'vida-carro3' + (alta ? 'A' : 'L'); return guardaPatch(m);
@@ -233,7 +233,7 @@ export function criarVida(D, { carros = [], onibus = [], pessoas = [], obstaculo
   const tam = q => q.t ? [LANC[q.t][1], LANC[q.t][0], ALT[q.t]] : [.46, .5, q.h];
   function manchas(cam) {
     let n = 0, k = 0; const poeM = (im, i, x, y, z, w, l) => { cx.position.set(x, y, z); cx.quaternion.copy(_q); cx.scale.set(w, 1, l); cx.updateMatrix(); im.setMatrixAt(i, cx.matrix); };
-    for (const q of [...vv, ...grupos.flatMap(g => g.gente ? g.it : [])]) { if (n >= MAXN) break; const [w, l, h] = tam(q); if (!q.t && cam && (q.x - cam.x) ** 2 + (q.z - cam.z) ** 2 > 14400) continue; q.m.decompose(_p, _q, _e); if (_e.x < .3) continue; const e = q.t ? _e.x : 1;
+    for (const q of [...vv.filter(q => !q.some), ...grupos.flatMap(g => g.gente ? g.it : [])]) { if (n >= MAXN) break; const [w, l, h] = tam(q); if (!q.t && cam && (q.x - cam.x) ** 2 + (q.z - cam.z) ** 2 > 14400) continue; q.m.decompose(_p, _q, _e); if (_e.x < .3) continue; const e = q.t ? _e.x : 1;
       poeM(so, n++, _p.x, _p.y + .035, _p.z, w * 1.34 * e, l * 1.10 * e);
       if (vivo && (q.t || q.tr)) { const f = h * .5 / Math.max(.35, sol.y), dx = -sol.x * f, dz = -sol.z * f, u = Math.hypot(dx, dz); if (!q.t) { _i.setFromAxisAngle(_y, Math.atan2(dx, dz)); _q.copy(_i); poeM(sl, k++, _p.x + dx, _p.y + .03, _p.z + dz, .5, u * 2 + .3); }
         else { cx.position.set(dx, 0, dz).applyQuaternion(_i.copy(_q).invert()); const lx = Math.abs(cx.position.x), lz = Math.abs(cx.position.z); poeM(sl, k++, _p.x + dx * .55, _p.y + .03, _p.z + dz * .55, (w * 1.02 + lx * 1.2) * e, (l * 1.0 + lz * 1.2) * e); } } }
@@ -252,6 +252,22 @@ export function criarVida(D, { carros = [], onibus = [], pessoas = [], obstaculo
   function trilho(x, y, z, az) { const s = Math.sin(az * RAD), c = Math.cos(az * RAD), L = []; for (const d of [1, -1]) { let za = z; for (let k = 1; k <= 55; k++) { const X = x + s * k * .4 * d, Y = y + c * k * .4 * d, h = livre(X, Y, za); if (h == null || livre(X + c * .4, Y - s * .4, h) == null || livre(X - c * .4, Y + s * .4, h) == null) break; za = h; L[d > 0 ? 'push' : 'unshift']([X, Y, h]); } if (d > 0) L.unshift([x, y, z]); } return L; }
   function povoar() {
     if (povoado || !piso) return; povoado = true;
+    // a faixa que acaba no meio da avenida segue paralela à vizinha enquanto houver pista: senão o carro sumia à vista de todo mundo
+    const pista = (x, y) => { const h = piso(x, y); return h && /asfalto|rigido|faixa/.test(h.t) ? h.z : null; };
+    for (const f of [...filas].sort((a, b) => b.tam - a.tam)) for (const d of [1, -1]) for (let volta = 0; volta < 260; volta++) {
+      const N = d > 0 ? f[f.length - 1] : f[0], c = N.az * RAD; let m = null;
+      for (const g of filas) if (g !== f) for (const q of g.P) { const dx = N.p[0] - q[0], dy = N.p[1] - q[1], r = Math.hypot(dx, dy); if (r < 9.5 && r > 2.5 && Math.abs(dx * Math.sin(c) + dy * Math.cos(c)) < 1.6 && (!m || r < m[0])) m = [r, g, q[3]]; }
+      if (!m) break; const [, a0] = noCaminho(m[1], m[2]); if (Math.cos((a0 - N.az) * RAD) < .9) break;
+      const s1 = m[2] + 6 * d; if (s1 < 0 || s1 > m[1].tam) break;
+      const [o] = noCaminho(m[1], m[2]), A = a0 * RAD, l = (N.p[0] - o[0]) * Math.cos(A) - (N.p[1] - o[1]) * Math.sin(A), [q, az, pt] = noCaminho(m[1], s1), B = az * RAD, x = q[0] + Math.cos(B) * l, y = q[1] - Math.sin(B) * l, z = pista(x, y);
+      if (z == null || pista(x + Math.cos(B), y - Math.sin(B)) == null || pista(x - Math.cos(B), y + Math.sin(B)) == null) break;
+      if (filas.some(g => g !== f && g.P.some(w => Math.hypot(w[0] - x, w[1] - y) < 2.5))) break;
+      const no = { p: [x, y, z], az, pitch: pt, x, y: z, z: -y }; if (d > 0) f.push(no); else { f.unshift(no); f.anda.forEach(a => { a[1] += Math.hypot(x - N.x, y + N.z); }); }
+      mede(f); { let mau = false; for (let u = 0; u <= 8 && !mau; u++) { const [w] = noCaminho(f, d > 0 ? f.tam - u : u); mau = filas.some(g => g !== f && g.P.some(v => Math.hypot(v[0] - w[0], v[1] - w[1]) < 2.6)); } if (mau) { if (d > 0) f.pop(); else { f.shift(); f.anda.forEach(a => { a[1] -= Math.hypot(x - N.x, y + N.z); }); } mede(f); break; } }
+       f.P = []; for (let s = 0; s <= f.tam; s += 2) f.P.push([...noCaminho(f, s)[0], s]); f.ini = 0; f.fim = f.tam; }
+    // carro que estava parado no caminho da faixa prolongada entra nela, se couber; senão não aparece
+    { const ja = new Set(filas.flatMap(f => f.anda.map(a => a[0]))); for (const q of vv) { if (ja.has(q)) continue; let m = null; for (const f of filas) for (const w of f.P) { const r = Math.hypot(w[0] - q.p[0], w[1] - q.p[1]); if (r < 1.7 + LANC[q.t][0] / 2 && (!m || r < m[0])) m = [r, f, w[3]]; } if (!m) continue;
+      const [, a] = noCaminho(m[1], m[2]); if (m[0] < 2 && Math.cos((a - q.az) * RAD) > .95 && m[1].anda.every(([o, s]) => Math.abs(s - m[2]) > (LANC[o.t][0] + LANC[q.t][0]) / 2 + 2)) m[1].anda.push([q, m[2]]); else q.some = true; } }
     // a faixa vale só no trecho em que ela corre sobre a pista (a curva entre dois carros distantes cortava o canteiro da rotatória)
     for (const f of filas) { let a = 0, m = [0, f.tam]; const P = [...f.P, null]; let b = -1; P.forEach((p, k) => { const h = p && piso(p[0], p[1]); if (h && /asfalto|rigido|faixa/.test(h.t)) return; const x = p ? p[3] : f.tam; if (x - a > b) { b = x - a; m = [a, x]; } a = x + 2; }); f.ini = m[0] ? m[0] + 7 : 0; f.fim = m[1] < f.tam ? m[1] - 9 : f.tam; }
     for (const f of filas) { const dz = []; for (let s = 0; s <= f.tam + 2; s += 2) { const [p] = noCaminho(f, Math.min(s, f.tam)), h = piso(p[0], p[1]); dz.push(h && Math.abs(h.z - p[2]) < .5 ? h.z - p[2] : null); } let a = 0; for (let i = 0; i < dz.length; i++) dz[i] = a = dz[i] == null ? a : dz[i]; f.dz = dz.map((v, i) => { let t = 0, n = 0; for (let j = Math.max(0, i - 2); j <= Math.min(dz.length - 1, i + 2); j++) { t += dz[j]; n++; } return t / n; }); }
@@ -263,9 +279,10 @@ export function criarVida(D, { carros = [], onibus = [], pessoas = [], obstaculo
       for (const d of [4.5, 6, 7.5, 9, 10.5, 12]) { const l = d + r(), x = p[0] + Math.cos(a) * l, y = p[1] - Math.sin(a) * l; if (livre(x, y, null, .2) == null || pes.some(q => Math.hypot(q.p[0] - x, q.p[1] - y) < 5)) continue; const q = { p: [x, y, 0], az: az + (r() < .5 ? 180 : 0), ...vestir(i++, false, r() < .10) }; if (guiar(q)) { pes.push(q); entra(q); } break; } }
     for (const q of pes) { poe(q, q.p, q.az, 0, q.h / (q.corpo[0] === 'h' ? 1.73 : 1.62)); passo(q, q.fase); } pousado(); mexeu = true;
   }
-  const naVia = () => { for (const f of filas) for (const [q, s0] of f.anda) { const C = f.fim - f.ini, T = Math.max(C, f.tam - f.ini) + 26, u0 = ((s0 - f.ini + f.vel * tempo) % T + T) % T, e = lim(Math.min(u0, C - u0) / 5, 0, 1), [p, az, pt] = noCaminho(f, f.ini + Math.min(u0, C)); if (q.baia) { if (!q.off) { const [o] = noCaminho(f, s0); q.off = [0, 1, 2].map(j => q.p[j] - o[j]); } const u = 1 - lim(f.vel * tempo / 30, 0, 1), k = u * u * (3 - 2 * u); for (let j = 0; j < 3; j++) p[j] += q.off[j] * k; }   // sai da baia aos poucos
+  // faixa curta (conversão) fica como fila parada: andando, o carro sumiria no meio da pista
+  const naVia = () => { for (const f of filas) if (f.fim - f.ini > 150) for (const [q, s0] of f.anda) { const C = f.fim - f.ini, T = Math.max(C, f.tam - f.ini) + 26, u0 = ((s0 - f.ini + f.vel * tempo) % T + T) % T, e = lim(Math.min(u0, C - u0) / 5, 0, 1), [p, az, pt] = noCaminho(f, f.ini + Math.min(u0, C)); if (q.baia) { if (!q.off) { const [o] = noCaminho(f, s0); q.off = [0, 1, 2].map(j => q.p[j] - o[j]); } const u = 1 - lim(f.vel * tempo / 30, 0, 1), k = u * u * (3 - 2 * u); for (let j = 0; j < 3; j++) p[j] += q.off[j] * k; }   // sai da baia aos poucos
     poe(q, p, az, pt, Math.max(e, .001)); q.iA = (f.vel * tempo / RAIO[q.t] + s0) % 6.28318; q.andou = 1; } };
-  const pousado = () => { if (!tempo) naVia(); };
+  const pousado = () => { for (const q of vv) { const h = piso(q.p[0], q.p[1]); if (h && Math.abs(h.z - q.p[2]) < .5) poe(q, [q.p[0], q.p[1], h.z], q.az, q.pitch); } };   // parada, a rua é a do index.json, na cota da pista
   const sombraSol = sim => { for (const g of grupos) if (g.gente) for (const q of g.it) q.iV[3] = !sim && q.tr ? 1 : 0; else g.im.forEach(im => { im.castShadow = sim; }); };
   /* um passo do tempo. Devolve true quando a sombra do sol precisa ser refeita (começou a andar) */
   function andar(dt, dirSol) { const comeca = !vivo; vivo = true; if (dirSol) sol.copy(dirSol); tempo += dt; naVia();
@@ -280,7 +297,7 @@ export function criarVida(D, { carros = [], onibus = [], pessoas = [], obstaculo
   function pousar() { if (!vivo) return false; vivo = false; sombraSol(true); mexeu = true; return true; }
   // distância da câmera à faixa mais próxima, e a altura sobre ela: é o que diz se vale a pena mexer
   function perto(p) { let m = 1e9, h = 0; const x = p.x, y = -p.z; for (const f of filas) for (const q of f.P) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < m) { m = d; h = p.y - q[2]; } } return [Math.sqrt(m), h]; }
-  return { piso, malhas, dividir, andar, pousar, povoar, perto, filas, veic: vv, pes, grupos, so, sl, noCaminho, anda: () => vivo, tempo: () => tempo, info: { veiculos: vv.length, tirados: F.tirados + veic.length - vv.length, pessoas: () => pes.length } };
+  return { piso, malhas, dividir, andar, pousar, povoar, perto, filas, get veic() { return vv.filter(q => !q.some); }, pes, grupos, so, sl, noCaminho, anda: () => vivo, tempo: () => tempo, info: { veiculos: vv.length, tirados: F.tirados + veic.length - vv.length, pessoas: () => pes.length } };
 }
 
 /* ---------- MOVIMENTO: quando a rua anda ----------
