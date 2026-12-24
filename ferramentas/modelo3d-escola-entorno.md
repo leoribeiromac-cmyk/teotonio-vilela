@@ -5,10 +5,11 @@ câmera chega perto (ou a camada é ligada) e saem da memória quando a camada �
 
 | parte | código | dados | importador | versão trazida |
 |---|---|---|---|---|
-| Escola (muros, escada, rampas, canteiro, cronograma previsto) | `js/modelo3d/escola.js` | `modelo3d/teotonio/escola/` | `ferramentas/modelo3d-escola-importar.mjs` | 1798120167-615f |
+| Escola (muros, escada, rampas, canteiro, cronograma previsto) | `js/modelo3d/escola.js` | `modelo3d/teotonio/escola/` | `ferramentas/modelo3d-escola-importar.mjs` | 1798143053-e6f2 |
 | Entorno medido (casas, árvores, postes, chão) | `js/modelo3d/entorno-real.js` | `modelo3d/teotonio/entorno-real/` | `ferramentas/modelo3d-entorno-importar.py` | 1798129000-648e |
 
-Depois de importar: `python3 ferramentas/modelo3d-listar.py modelo3d/teotonio`, subir `VERSAO_MODELO3D`
+Desde a 1798143053-e6f2 os dados da escola vêm em `a.png`/`b.png`: `modelo3d-escola-pacote.py` os abre nos .json que o importador lê.
+Depois de importar: `modelo3d-encosto.mjs`, `modelo3d-celular.py` e por último `python3 ferramentas/modelo3d-listar.py modelo3d/teotonio`; subir `VERSAO_MODELO3D`
 no `sw.js` e rodar `tests/modelo3d*.test.js`.
 
 - **Lugar**: só translação (`desloc` em `modulos.json`), conferida pelo `tests/modelo3d-escola.test.js`.
