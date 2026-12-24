@@ -468,6 +468,7 @@ const SOLID = {
   guia: MAT.guia, barreira: MAT.barreira, muro: MAT.muroE, dren: MAT.dren, tampa: MAT.tampaBL, grelha: MAT.grelha, muroD: MAT.muroE, rampa: MAT.rampa,
   vazio: new THREE.MeshBasicMaterial({ color: 0x0b0c0d, side: THREE.DoubleSide }),
 };
+{ const m = MOBI.materiaisBoca({ THREE }); SOLID.grelha = MAT.grelha = m.grelha; SOLID.tampa = MAT.tampaBL = m.tampa; }   // grelha e tampa da boca de lobo
 // ---------- córrego: pedra argamassada (bacia / dissipador) and a low water sheet with moving ripples
 TX.pedra = canvasTex(512, (g, S) => { g.fillStyle = '#8e8a80'; g.fillRect(0, 0, S, S); const r = rng(61), n = 9, c = S / n;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const cx = (i + .5 + (r() - .5) * .5) * c, cy = (j + .5 + (r() - .5) * .5) * c, k = 7 + (r() * 3 | 0), rad = c * (.42 + r() * .1), t = 70 + r() * 45, h = r();
@@ -609,7 +610,7 @@ async function buildTile(T, meta) {
   }
   await tick();
   for (const S of T.mesh || []) {
-    if (!S || !S.p) continue; const m = SOLID[S.m] || MAT.guia; const g = triplanarGeo(unindex(dec(S.p), dec(S.i)), m.userData.tile || 1);
+    if (!S || !S.p) continue; const m = SOLID[S.m] || MAT.guia; const g = triplanarGeo(unindex(dec(S.p), dec(S.i)), m.userData.tile || 1); if (S.m === 'grelha' || S.m === 'tampa') MOBI.uvPorModulo(g, S.m);
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = !['vazio', 'agua'].includes(S.m); mesh.receiveShadow = true; if (S.m === 'agua') { mesh.renderOrder = 2; mesh.userData.noAO = true; mesh.geometry.computeBoundingSphere(); AGUAS.push(mesh); }
     if (['guia', 'muro', 'muroD', 'tampa', 'grelha', 'rampa'].includes(S.m)) { mesh.userData.stype = S.m; regTop(mesh, 1.5); }
     addTo(GRP[S.g] ? S.g : 'geo', mesh, S.info || null);
@@ -975,128 +976,10 @@ plantTreesQ(feat('arvores_exist'), 'exi', (a, k) => {
   }
 }
 
-// light poles (Enel) – height adopted 9 m, instanced
-function poleProto(nb) {
-  const H = 9, armL = 2.0; const galv = [], dark = [], lens = [];
-  const pole = cyl(.07, .12, H, 12); pole.translate(0, H / 2, 0); galv.push(pole);
-  for (let k = 0; k < nb; k++) { const a = k * Math.PI;
-    const am = cyl(.04, .04, armL, 8); am.rotateX(Math.PI / 2); am.translate(0, H - .1, -armL / 2); am.rotateY(a); galv.push(am);
-    const lum = new THREE.BoxGeometry(.32, .1, .7); lum.translate(0, H - .18, -armL - .2); lum.rotateY(a); dark.push(lum);
-    const ln = new THREE.PlaneGeometry(.26, .6); ln.rotateX(Math.PI / 2); ln.translate(0, H - .235, -armL - .2); ln.rotateY(a); lens.push(ln); }
-  return [[mergeGeometries(galv), mGalv, true], [mergeGeometries(dark), mDark, true], [mergeGeometries(lens), mLens, false]];
-}
-{
-  const byArms = new Map(); for (const p of feat('postes')) { if (!p || !p.p) continue; const nb = (+p.bracos || 1) >= 2 ? 2 : 1; if (!byArms.has(nb)) byArms.set(nb, []); byArms.get(nb).push(p); }
-  for (const [nb, list] of byArms) {
-    const infos = list.map(p => ({ disc: 'Iluminação pública', t: 'Poste de iluminação – LED', rows: [...(p.tipo ? [['Tipo', p.tipo]] : []), ['Braço', `${p.bracos ?? 1} · azimute ${fmt(p.az || 0, 1)}°`], ['Altura', '9 m (adotada – não consta)'], ...ajRow(p)], src: 'ILUMINA COM SPTRANS.dwg (Enel)' }));
-    poleProto(nb).forEach(([geo, m, shadow], j) => { const im = new THREE.InstancedMesh(geo, m, list.length); list.forEach((p, k) => im.setMatrixAt(k, instMatrix(p.p, bearingRot(p.az || 0)))); im.castShadow = shadow; im.computeBoundingSphere(); addInst('ilu', im, infos, j === 0); });
-  }
-}
-// sign faces
-function signTex(code) {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.clearRect(0, 0, 256, 256);
-  const txt = (s, y, sz, col) => { g.fillStyle = col; g.font = `700 ${sz}px "Space Grotesk", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, 128, y); };
-  const circle = (fill, ring) => { g.fillStyle = fill; g.beginPath(); g.arc(128, 128, 120, 0, 7); g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 22; g.beginPath(); g.arc(128, 128, 108, 0, 7); g.stroke(); } };
-  const diamond = () => { g.fillStyle = '#f2c230'; g.strokeStyle = '#111'; g.lineWidth = 8; g.beginPath(); g.moveTo(128, 6); g.lineTo(250, 128); g.lineTo(128, 250); g.lineTo(6, 128); g.closePath(); g.fill(); g.stroke(); };
-  if (code === 'R-1') { g.fillStyle = '#c21d1d'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; g.lineTo(128 + 122 * Math.cos(a), 128 + 122 * Math.sin(a)); } g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 8; g.stroke(); txt('PARE', 132, 78, '#fff'); }
-  else if (code === 'R-6a') { circle('#fff', '#c21d1d'); txt('E', 132, 130, '#111'); g.strokeStyle = '#c21d1d'; g.lineWidth = 20; g.beginPath(); g.moveTo(52, 52); g.lineTo(204, 204); g.stroke(); }
-  else if (code === 'R-24a') { circle('#1f4fa3'); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(60, 115); g.lineTo(160, 115); g.lineTo(160, 80); g.lineTo(215, 128); g.lineTo(160, 176); g.lineTo(160, 141); g.lineTo(60, 141); g.fill(); }
-  else if (code === 'R-19') { circle('#fff', '#c21d1d'); txt('km/h', 176, 30, '#111'); txt('R-19', 118, 46, '#111'); }
-  else if (code.startsWith('R-32')) { circle('#1f4fa3'); g.fillStyle = '#fff'; g.fillRect(70, 88, 116, 70); g.fillStyle = '#1f4fa3'; g.fillRect(80, 98, 96, 26); g.fillStyle = '#fff'; g.beginPath(); g.arc(92, 166, 12, 0, 7); g.arc(164, 166, 12, 0, 7); g.fill(); }
-  else if (code === 'A-14') { diamond(); g.fillStyle = '#111'; g.fillRect(106, 58, 44, 140); for (const [y, cl] of [[82, '#d22'], [128, '#fb3'], [174, '#2b5']]) { g.fillStyle = cl; g.beginPath(); g.arc(128, y, 15, 0, 7); g.fill(); } }
-  else if (code.startsWith('A-')) { diamond(); txt(code, 132, 50, '#111'); }
-  else if (code.startsWith('ED') || code.startsWith('IS') || code.startsWith('IND')) { g.fillStyle = '#1f4fa3'; g.fillRect(8, 48, 240, 160); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(16, 56, 224, 144); txt(code.replace(/\s*\(.*\)/, ''), 128, 42, '#fff'); }
-  else { g.fillStyle = '#fff'; g.fillRect(8, 48, 240, 160); g.strokeStyle = '#111'; g.lineWidth = 6; g.strokeRect(8, 48, 240, 160); txt(code, 128, 46, '#111'); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const signMat = new Map();
-function signMats(code) { if (!signMat.has(code)) { const map = signTex(code); signMat.set(code, [new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: .5, roughness: .4 }), new THREE.MeshStandardMaterial({ map, color: 0x7c848a, transparent: true, alphaTest: .5, roughness: .5, metalness: .5 })]); } return signMat.get(code); }
-const gSignPost = cyl(.035, .035, 2.9, 10), gSign = new THREE.PlaneGeometry(.6, .6), gSignBig = new THREE.PlaneGeometry(1.0, 1.0), gPost6 = cyl(.07, .09, 6.0, 12);
-for (const s of feat('placas')) {
-  if (!s || !s.p) continue; const code = String(s.codigo || '?'); const grp = new THREE.Group(); const [faceM, backM] = signMats(code);
-  if (s.placa_p) {
-    const H = 6.0; const post = new THREE.Mesh(gPost6, mGalv); post.position.copy(V(s.p[0], s.p[1], s.p[2] + H / 2)); post.castShadow = true; grp.add(post);
-    const A = V(s.p[0], s.p[1], s.p[2] + H - .3), Bp = V(s.placa_p[0], s.placa_p[1], s.p[2] + H - .3); const d = Bp.clone().sub(A); const L = d.length();
-    const arm = new THREE.Mesh(cyl(.05, .05, L + .3, 10), mGalv); arm.position.copy(A).addScaledVector(d, .5); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()); arm.castShadow = true; grp.add(arm);
-    const pl = new THREE.Group(); const f = new THREE.Mesh(gSignBig, faceM); f.rotation.y = Math.PI; f.position.z = -.04; const bk = new THREE.Mesh(gSignBig, backM); bk.position.z = -.045; f.castShadow = true; pl.add(f, bk);
-    pl.position.copy(Bp).add(new THREE.Vector3(0, -.75, 0)); pl.rotation.y = bearingRot(s.az ?? 0); grp.add(pl);
-  } else {
-    const post = new THREE.Mesh(gSignPost, mGalv); post.position.y = 1.45; post.castShadow = true; grp.add(post);
-    const face = new THREE.Mesh(gSign, faceM); face.position.set(0, 2.45, -.04); face.rotation.y = Math.PI; face.castShadow = true;
-    const back = new THREE.Mesh(gSign, backM); back.position.set(0, 2.45, -.045); grp.add(face, back);
-    grp.rotation.y = bearingRot(s.az ?? 0); at(grp, s.p);
-  }
-  addTo('siv', grp, { disc: 'Sinalização vertical', t: `${code} – ${s.desc || ''}`, rows: [['Suporte', s.suporte || '—'], ['Situação', s.situacao || '—'], ['Dimensão', s.dim || '—'], ['Estaca', s.est || '—'], ['Azimute da face', `${fmt(s.az || 0, 1)}°`], ...ajRow(s)], src: '5S-102/103 · suporte em URB-SIN (5L-105)' });
-}
-// traffic signals (CET)
-const mLensR = new THREE.MeshStandardMaterial({ color: 0x5a0a0a, emissive: 0xff2a1a, emissiveIntensity: 1.6 });
-const mLensY = new THREE.MeshStandardMaterial({ color: 0x3a2a05, emissive: 0xffb020, emissiveIntensity: .12 });
-const mLensG = new THREE.MeshStandardMaterial({ color: 0x06331a, emissive: 0x19e07a, emissiveIntensity: .12 });
-function focal(tipo) {
-  const g = new THREE.Group(); const n = tipo === 'pedestre' ? 2 : 3; const h = n * .34 + .06;
-  const box = new THREE.Mesh(new THREE.BoxGeometry(.36, h, .28), mDark); box.castShadow = true; g.add(box);
-  const mats = tipo === 'pedestre' ? [mLensR, mLensG] : [mLensR, mLensY, mLensG];
-  for (let i = 0; i < n; i++) { const l = new THREE.Mesh(new THREE.CircleGeometry(.12, 20), mats[i]); l.position.set(0, h / 2 - .2 - i * .34, -.145); l.rotation.y = Math.PI; g.add(l);
-    const vis = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .16, 20, 1, true, 0, Math.PI), mDark); vis.rotation.x = Math.PI / 2; vis.rotation.z = Math.PI; vis.position.set(0, h / 2 - .2 - i * .34 + .0, -.22); g.add(vis); }
-  return g;
-}
-const semSrc = o => o.src || (/herm/i.test(o.cruz || '') ? 'CET 451-0058/25-0 (ID-0535)' : 'Projeto semafórico CET');
-const colById = new Map();
-for (const c of feat('colunas')) {
-  if (!c || !c.p) continue; const grp = new THREE.Group(); const H = c.braco ? 6.0 : 3.6; const col = new THREE.Mesh(cyl(.07, .09, H, 12), mGalv); col.position.y = H / 2; col.castShadow = true; grp.add(col);
-  if (c.braco) { const L = c.alcance || 6.5; const arm = new THREE.Mesh(cyl(.05, .06, L, 10), mGalv); arm.rotation.x = Math.PI / 2; arm.position.set(0, H - .25, -L / 2); const a = new THREE.Group(); a.add(arm); a.rotation.y = bearingRot(c.az || 0); grp.add(a); }
-  at(grp, c.p); if (!colById.has(c.id)) colById.set(c.id, []); colById.get(c.id).push({ c, H });
-  addTo('siv', grp, { disc: 'Semafórico (CET)', t: `Coluna semafórica ${c.id}`, rows: [...(c.cruz ? [['Cruzamento', c.cruz]] : []), ['Braço projetado', c.braco ? `sim · ${fmt(c.az || 0, 1)}° · ${fmt(c.alcance || 0, 1)} m` : 'não'], ['Altura', `${fmt(H, 1)} m (típica)`], ...ajRow(c)], src: semSrc(c) });
-}
-for (const f of feat('focais')) {
-  const list = colById.get(f.col); if (!list || !f.ps) continue;
-  const cc = list.reduce((b, x) => Math.hypot(x.c.p[0] - f.ps[0], x.c.p[1] - f.ps[1]) < Math.hypot(b.c.p[0] - f.ps[0], b.c.p[1] - f.ps[1]) ? x : b, list[0]);
-  const g = focal(f.tipo); let p;
-  if (f.braco) { p = [f.ps[0], f.ps[1], cc.c.p[2] + cc.H - .9]; } else { const cp = cc.c.p; p = [cp[0], cp[1], cp[2] + (f.tipo === 'pedestre' ? 2.6 : 3.0)]; }
-  g.rotation.y = bearingRot(f.az || 0); g.position.copy(V(...p));
-  if (!f.braco) { const off = new THREE.Vector3(0, 0, -.22).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y); g.position.add(off); }
-  addTo('siv', g, { disc: 'Semafórico (CET)', t: `Grupo focal ${f.tipo} – coluna ${f.col}`, rows: [...(cc.c.cruz ? [['Cruzamento', cc.c.cruz]] : []), ['Azimute da face', `${fmt(f.az || 0, 1)}°`], ['Montagem', f.braco ? 'no braço projetado' : 'na coluna']], src: semSrc(cc.c) });
-}
-{
-  const gBase = new THREE.BoxGeometry(.9, .15, .7), gCab = new THREE.BoxGeometry(.7, 1.3, .45), mCab = new THREE.MeshStandardMaterial({ color: 0x6f7a73, roughness: .6, metalness: .3 });
-  for (const c of feat('controladores')) {
-    if (!c || !c.p) continue; const grp = new THREE.Group(); const base = new THREE.Mesh(gBase, mConc); base.position.y = .075; const cab = new THREE.Mesh(gCab, mCab); cab.position.y = .8; cab.castShadow = true; grp.add(base, cab);
-    at(grp, c.p); grp.rotation.y = bearingRot(axisBearing(c.p[0], c.p[1]));
-    addTo('siv', grp, { disc: 'Semafórico (CET)', t: 'Controlador semafórico', rows: [['Tipo', c.tipo || '—'], ...(c.cruz ? [['Cruzamento', c.cruz]] : []), ...ajRow(c)], src: semSrc(c) });
-  }
-}
-// bus shelters: the long edge nearer to an axis is the front
-const nearAxisD = (x, y) => { let b = Infinity; for (const P of ['PD', 'PE']) if (ALN[P]) b = Math.min(b, Math.abs(ALN[P].proj([x, y])[1])); return b; };
-for (const a of feat('abrigos')) {
-  if (!a || !a.p || a.p.length < 4) continue; const P = a.p.map(q => new THREE.Vector2(q[0], q[1])); const z = a.p[0][2];
-  const e = [0, 1, 2, 3].map(i => [P[i], P[(i + 1) % 4]]); e.sort((m, n) => n[0].distanceTo(n[1]) - m[0].distanceTo(m[1]));
-  const mid = s => s[0].clone().add(s[1]).multiplyScalar(.5);
-  const long = e.slice(0, 2); long.sort((m, n) => nearAxisD(mid(m).x, mid(m).y) - nearAxisD(mid(n).x, mid(n).y)); const backE = long[1];
-  const grp = new THREE.Group(); const H = 2.6;
-  for (const q of [...backE, ...long[0]]) { const post = new THREE.Mesh(new THREE.BoxGeometry(.08, H, .08), mDark); post.position.copy(V(q.x, q.y, z + H / 2)); post.castShadow = true; grp.add(post); }
-  const c = P.reduce((s, v) => s.add(v), new THREE.Vector2()).multiplyScalar(.25); const dirL = backE[1].clone().sub(backE[0]); const ang = Math.atan2(dirL.y, dirL.x);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(backE[0].distanceTo(backE[1]) + .3, .08, 1.5), mDark); roof.position.copy(V(c.x, c.y, z + H + .04)); roof.rotation.y = ang; roof.castShadow = true; grp.add(roof);
-  const bm = mid(backE); const glass = new THREE.Mesh(new THREE.BoxGeometry(backE[0].distanceTo(backE[1]), 1.9, .02), mGlass); glass.position.copy(V(bm.x, bm.y, z + 1.25)); glass.rotation.y = ang; grp.add(glass);
-  const bench = new THREE.Mesh(new THREE.BoxGeometry(2.4, .06, .4), mGalv); const bp = bm.clone().lerp(c, .45); bench.position.copy(V(bp.x, bp.y, z + .46)); bench.rotation.y = ang; grp.add(bench);
-  addTo('urb', grp, { disc: 'Urbanismo', t: 'Abrigo de ônibus', rows: [['Parada', a.parada || '—'], ['Módulo', '4,06 × 1,20 m']], src: '5L-105 xref ARQ-301' });
-}
-{ const gT = new THREE.BoxGeometry(.45, 2.3, .18), mT = new THREE.MeshStandardMaterial({ color: 0x24303a, roughness: .5 });
-  for (const t of feat('totens')) { if (!t || !t.p) continue; const m = new THREE.Mesh(gT, mT); m.position.copy(V(t.p[0], t.p[1], t.p[2] + 1.15)); m.rotation.y = bearingRot(axisBearing(t.p[0], t.p[1])); m.castShadow = true; addTo('urb', m, { disc: 'Urbanismo', t: 'Totem de parada de ônibus', rows: t.tipo ? [['Tipo', t.tipo]] : [], src: '5L-105 xref ARQ-301' }); } }
-// fences (gradil)
-{
-  const mG = new THREE.MeshStandardMaterial({ map: TX.gradil, transparent: true, alphaTest: .45, side: THREE.DoubleSide, roughness: .5, metalness: .6 });
-  for (const P of feat('gradil')) {
-    if (!P || P.length < 2) continue; const pos = [], uv = [], idx = []; let acc = 0; const h = 1.1;
-    for (let i = 0; i < P.length; i++) { if (i) acc += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); const a = V(P[i][0], P[i][1], P[i][2] + .15), b = V(P[i][0], P[i][1], P[i][2] + .15 + h); pos.push(a.x, a.y, a.z, b.x, b.y, b.z); uv.push(acc / 1.2, 0, acc / 1.2, 1); if (i) { const k = 2 * (i - 1); idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const mesh = new THREE.Mesh(g, mG); mesh.castShadow = true; addTo('urb', mesh, { disc: 'Urbanismo', t: 'Gradil de proteção', rows: [['Altura', '1,10 m (típica)']], src: '5L-105 (URB)' });
-  }
-}
+// postes, placas, semáforos, abrigos, gradil, tubos, tampões e rótulos: js/modelo3d/mobiliario.js
+const { TUBOS } = MOBI.montar({ THREE, BGU: { mergeGeometries }, M, V, ALN, alta: Q_ALTA, fmt, feat, addTo, addInst, ajRow, bearingRot, instMatrix, axisBearing, mGlass, mLens, grupo: GRP });
 // existing cadastre
 {
-  const list = feat('postes_exist').filter(p => p && p.p);
-  if (list.length) { const g = cyl(.1, .16, 9, 10); g.translate(0, 4.5, 0); const im = new THREE.InstancedMesh(g, mConc, list.length); list.forEach((p, k) => im.setMatrixAt(k, instMatrix(p.p, 0))); im.castShadow = true; im.computeBoundingSphere();
-    addInst('exi', im, list.map(p => ({ disc: 'Cadastro existente', t: `Poste existente ${p.id || ''}`.trim(), rows: [['Tipo', p.tipo || '—'], ['Altura', '9 m (adotada)']], src: 'Levantamento 5T (POSTE)' }))); }
   const geos = [];
   for (const P of feat('muros')) { if (!P || P.length < 2) continue; const pos = [], uv = [], idx = []; let acc = 0; const h = 2.0; for (let i = 0; i < P.length; i++) { if (i) acc += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); const a = V(P[i][0], P[i][1], P[i][2] - .2), b = V(P[i][0], P[i][1], P[i][2] + h); pos.push(a.x, a.y, a.z, b.x, b.y, b.z); uv.push(acc / 2.4, 0, acc / 2.4, (h + .2) / 2.4); if (i) { const k = 2 * (i - 1); idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); geos.push(g.toNonIndexed()); }
@@ -1107,40 +990,6 @@ for (const a of feat('abrigos')) {
   if (eg.length) { const g = mergeGeometries(eg); g.computeVertexNormals(); const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xd8cfc2, roughness: .9 })); mesh.castShadow = mesh.receiveShadow = true;
     addTo('exi', mesh, { disc: 'Cadastro existente', t: 'Edificações (contorno do levantamento)', rows: [['Quantidade', String(eg.length)], ['Altura', '6 m (ilustrativa – não levantada)']], src: 'Levantamento 5T (EDIFICAÇÃO)' }); }
 }
-// drainage
-const mTubo = new THREE.MeshStandardMaterial({ color: 0x9aa0a0, roughness: .8 });
-const mTuboIn = new THREE.MeshStandardMaterial({ color: 0x2c2f31, roughness: 1, side: THREE.BackSide });
-const mCap = new THREE.MeshBasicMaterial({ color: 0x151719 });
-function tube(a, b, rIn, rOut) {
-  const A = V(...a), B = V(...b); const d = B.clone().sub(A); const L = d.length(); const g = new THREE.Group();
-  const o = new THREE.Mesh(new THREE.CylinderGeometry(rOut, rOut, L, 28, 1, true), mTubo); const i = new THREE.Mesh(new THREE.CylinderGeometry(rIn, rIn, L, 28, 1, true), mTuboIn);
-  const ring = new THREE.RingGeometry(rIn, rOut, 28); const r1 = new THREE.Mesh(ring, mTubo); r1.rotation.x = -Math.PI / 2; const r2 = r1.clone(); r2.rotation.x = Math.PI / 2;
-  const c1 = new THREE.Mesh(new THREE.CircleGeometry(rIn, 28), mCap); c1.position.y = L / 2 + .015; c1.rotation.x = -Math.PI / 2; const c2 = c1.clone(); c2.position.y = -L / 2 - .015; c2.rotation.x = Math.PI / 2;
-  r1.position.y = L / 2 + .02; r2.position.y = -L / 2 - .02; g.add(o, i, r1, r2, c1, c2); g.position.copy(A).addScaledVector(d, .5); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); o.castShadow = true; return g;
-}
-const TUBOS = ((M.dren || {}).tubos || []).filter(t => t && t.a && t.b);
-for (const t of TUBOS) {
-  const g = tube(t.a, t.b, t.d / 2, t.d / 2 + (t.wall || .08));
-  addTo('dre', g, { disc: 'Drenagem', t: `Tubo Ø${fmt(t.d, 2)} m – ${t.de || '?'} → ${t.para || '?'}`, rows: [['GI montante', t.gim != null ? `${fmt(t.gim)} m` : '—'], ['GI jusante', t.gij != null ? `${fmt(t.gij)} m${t.gij_origem && String(t.gij_origem).startsWith('calc') ? ' (C×i)' : ''}` : '—'], ['Declividade', t.decl != null ? `${fmt(t.decl, 2)} %` : '—'], ['Comprimento', t.C != null ? `${fmt(t.C, 2)} m` : '—'], ['Material', t.mat || '—']], src: 'DE-VM-TV-01-5H-502/503' });
-}
-{ const mLid = new THREE.MeshStandardMaterial({ map: TX.tampao, roughness: .5, metalness: .6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  for (const l of ((M.dren || {}).lids || [])) {
-    if (!l || !l.c) continue; const lid = new THREE.Mesh(new THREE.CircleGeometry(l.r || .4, 32), mLid); lid.rotation.x = -Math.PI / 2; lid.position.copy(V(l.c[0], l.c[1], l.c[2])); lid.receiveShadow = true;
-    addTo('dre', lid, { disc: 'Drenagem', t: `Tampão de ferro fundido – ${l.id || ''}`, rows: [['Diâmetro', `${fmt(2 * (l.r || .4), 2)} m`]], src: 'VOLUME-16 PMSP – DH 01' });
-  } }
-// station labels
-function labelSprite(txt, sub) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
-  g.fillStyle = 'rgba(255,255,255,.92)'; g.strokeStyle = '#c85e14'; g.lineWidth = 5; const r = 14; g.beginPath(); g.roundRect(4, 4, 248, 88, r); g.fill(); g.stroke();
-  g.fillStyle = '#1b2125'; g.font = '700 40px "Space Grotesk", Arial, sans-serif'; g.textAlign = 'center'; g.fillText(txt, 128, 46); g.font = '500 26px "JetBrains Mono", monospace'; g.fillStyle = '#5b666d'; g.fillText(sub, 128, 78);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true })); s.scale.set(2.0, .75, 1); return s;
-}
-{ const gLine = cyl(.02, .02, 1.7, 6), mLine = new THREE.MeshBasicMaterial({ color: 0xc85e14 });
-  for (const e of (M.est || [])) {
-    if (!e.major || !e.p) continue; const grp = new THREE.Group(); const s = labelSprite(`${e.pista} ${e.lab}`, fmt(e.cota)); s.position.copy(V(e.p[0], e.p[1], e.p[2] + 1.95));
-    const line = new THREE.Mesh(gLine, mLine); line.position.copy(V(e.p[0], e.p[1], e.p[2] + .85)); grp.add(s, line);
-    addTo('est', grp, { disc: 'Geometria', t: `Estaca ${e.pista} ${e.lab}`, rows: [['Cota do greide (LB≡LP)', `${fmt(e.cota)} m`]], src: 'Perfil 5F-352-B/353-1' });
-  } }
 
 // ---------- JUNTAR O QUE É ESTÁTICO (menos chamadas de desenho)
 /* Placa, semáforo, tubo, abrigo, tampão: cada peça era um objeto, e cada objeto
@@ -1168,7 +1017,7 @@ function consolidar(gid) {
       if (!o.visible) continue;
       const m = o.material, uv = usaUV(m), k = m.uuid + '|' + o.castShadow + '|' + o.receiveShadow + '|' + o.renderOrder + '|' + cel;
       let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      for (const a of Object.keys(g.attributes)) if (!(a === 'position' || a === 'normal' || (a === 'uv' && uv))) g.deleteAttribute(a);
+      for (const a of Object.keys(g.attributes)) if (!(a === 'position' || a === 'normal' || (a === 'uv' && uv) || (a === 'color' && m.vertexColors))) g.deleteAttribute(a);
       if (!g.attributes.normal) g.computeVertexNormals();
       if (uv && !g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
