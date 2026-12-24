@@ -7,8 +7,7 @@
 //  · `desloc` — o pacote tem a própria origem (x leste, y = cota − 750, z sul); aqui ele
 //    entra num grupo deslocado, e tudo o que compara com a câmera desconta isso. A conta
 //    está em js/modelo3d/modulos.js, a mesma da escola.
-//  · SEM IMAGEM, COR LISA — as imagens são feitas de foto da rua e não entram no
-//    repositório (público). Faltando elas, cada parede e telhado sai na cor média que
+//  · SEM IMAGEM, COR LISA — faltando as imagens (rede, obra que não as tem), cada parede e telhado sai na cor média que
 //    tem na foto (`cf` do bloco, medida por ferramentas/modelo3d-entorno-importar.py) e
 //    a folhagem é desenhada no aparelho.
 //  · a camada `avenida` não existe aqui: pista, guia e calçada são as do projeto.
@@ -333,7 +332,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   const insiste = async (url, k) => { const soma = conta(k); for (let v = 0; ; v++) try { return await baixar(url, sinal, soma); } catch (e) { soma.desfaz(); if (v > 1 || sinal?.aborted || /\((4\d\d)\)$/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 700 * (v + 1))); } };
   const imagem = (f, tipo, k) => { if (f === man.imagens.folhas4?.f) return com.folhas ??= Promise.resolve(atlasFolhas(THREE)); const u = new URL(base + f, location.href).href; if (!com.im.has(u)) { const p = trazImagem(f, tipo, k); com.im.set(u, p); p.catch(() => com.im.delete(u)); } return com.im.get(u); };
   const semImagem = f => { com.falta = true; const d = Object.values(man.imagens).find(x => x.f === f || x.p?.f === f); return null; };
-  // sem a imagem (o repositório público não a tem) o leitor segue com a cor lisa; a primeira que falta poupa os outros pedidos
+  // sem a imagem o leitor segue com a cor lisa; a primeira que falta poupa os outros pedidos
   const trazImagem = async (f, tipo, k) => { if ((com.falta || opcoes.semFoto) && !/contato/.test(f)) return semImagem(f); let b; try { b = await insiste(base + f, k); } catch (e) { if (/\((404|403)\)$/.test(e.message)) return semImagem(f); throw e; } const url = URL.createObjectURL(new Blob([b], { type: 'image/webp' })), img = new Image(); img.src = url; try { await img.decode(); } finally { URL.revokeObjectURL(url); }
     const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = opcoes.anisotropia || 4; if (tipo === 'repete') t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
   const arquivo = async (i, k) => { bufs[i] ??= await abrir(await insiste(base + arqs[i].f, k)); };

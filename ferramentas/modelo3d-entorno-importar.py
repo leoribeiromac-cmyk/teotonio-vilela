@@ -7,9 +7,9 @@ O que ele faz, e por quê:
   · deixa de fora a camada `avenida` e a rua do dia do voo: pista, guia e calçada são as do
     modelo do projeto, nunca as da foto;
   · calcula, para cada pedaço vestido de foto, a COR MÉDIA dele (campo `cf` do bloco). As imagens
-    são feitas de foto da rua e NÃO entram no repositório, que é público (ver .gitignore): sem elas
+    são feitas de foto da rua e o repositório é público: ver a revisão em modelo3d-escola-entorno.md. Sem elas
     o leitor (js/modelo3d/entorno-real.js) pinta cada parede e cada telhado com a cor lisa que ele tem;
-  · copia as imagens assim mesmo para a pasta (ficam fora do git), para a prévia privada.
+  · copia as imagens para a pasta. Depois dele, rode SEMPRE o ferramentas/modelo3d-retoque.py.
 As regiões (norte1/, norte2/) entram se estiverem na pasta de origem.
 
     python3 -I ferramentas/modelo3d-entorno-importar.py --cores modelo3d/<obra>/entorno-real
@@ -216,7 +216,7 @@ def pacote(de, para, raiz):
         q.write_text(json.dumps(F, ensure_ascii=False, separators=(',', ':'))); M['fichas']['b'] = q.stat().st_size
     for e in M['elementos']: e['nome'] = re.sub(r'\s*\((contorno )?(OSM )?w\d+\)|\bw\d{6,}\b', '', e['nome']).replace('Barraco de telhado', 'Cobertura de telhado').replace('Barraco sob árvore, em parte ruína', 'Construção sob árvore').strip()
     (para / 'real.json').write_text(json.dumps(M, ensure_ascii=False, separators=(',', ':')))
-    print(f'{para}: {len(blocos)} blocos, {n} pedaços com cor lisa, {len(M['arquivos'])} arquivos de geometria, {len(fotos)} imagens (fora do git)')
+    print(f'{para}: {len(blocos)} blocos, {n} pedaços com cor lisa, {len(M['arquivos'])} arquivos de geometria, {len(fotos)} imagens: rode agora o modelo3d-retoque.py')
     for r in M.get('regioes', []): pacote(de / r['pasta'], para / r['pasta'], raiz)
 
 

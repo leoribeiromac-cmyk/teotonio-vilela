@@ -21,7 +21,10 @@ no `sw.js` e rodar `tests/modelo3d*.test.js`.
   módulo sai.
 - **A linha do tempo da escola é o PREVISTO do cronograma** (86 dias úteis até 30/03/2027; 129 até
   01/06/2027 com uma equipe). Não é o lançado no RDO, e a tela tem de dizer isso.
-- **Imagem feita de foto não entra no git** (`.gitignore`): sem ela, cor lisa. Teste do manifesto confere.
+- **Imagem feita de foto está no git por autorização do escritório (24/12/2026)**, e o repositório é público: imagem nova só entra
+  depois de olhada ampliada, uma a uma — nenhuma pessoa, rosto, placa ou telefone. As manchas que lembravam silhueta foram
+  apagadas pelo `modelo3d-retoque.py`, que se roda DEPOIS do importador; o teste do manifesto confere que a imagem do git é a
+  retocada. Faltando a imagem (rede, obra sem ela), o módulo segue com a cor lisa.
 - **Fichas**: o importador tira comentário interno (contrato, preço, pendência, bastidor do levantamento).
 - Antes de ir para a `main`: subir `VERSAO` do `sw.js` e as `?v=` junto (os módulos usam a mesma).
 

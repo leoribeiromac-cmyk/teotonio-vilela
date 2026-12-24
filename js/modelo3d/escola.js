@@ -10,7 +10,7 @@
 //  · Um material só para todas as peças: a cor de cada uma sai de uma tabela, e o estado
 //    (o quanto já subiu, o quanto já saiu) de uma textura de 256 × 4. Uma chamada de
 //    desenho para a escola pronta.
-//  · As imagens dos materiais saíram de fotos da obra e não estão no repositório; sem
+//  · As imagens dos materiais saíram de fotos da obra; faltando
 //    elas o material é a cor medida dele com o relevo feito em conta.
 const lim = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const sua = v => v * v * (3 - 2 * v);
