@@ -11,6 +11,10 @@ O que ele faz, e por quê:
     o leitor (js/modelo3d/entorno-real.js) pinta cada parede e cada telhado com a cor lisa que ele tem;
   · copia as imagens assim mesmo para a pasta (ficam fora do git), para a prévia privada.
 As regiões (norte1/, norte2/) entram se estiverem na pasta de origem.
+
+    python3 -I ferramentas/modelo3d-entorno-importar.py --cores modelo3d/<obra>/entorno-real
+
+só refaz a cor do chão (`cv`) do que já está importado, com as imagens que estão na pasta; não escreve imagem.
 """
 import base64, gzip, json, pathlib, re, shutil, sys
 import numpy as np
@@ -116,6 +120,32 @@ def cor_dos_pedacos(uv, I, im):
     return np.clip(np.round(s ** (1 / 2.2) * 255), 0, 255).astype(np.uint8)
 
 
+def cor_dos_vertices(uv, I, im):
+    """chão: uma cor por VÉRTICE (média de um quadrado da foto em volta dele, longe das bordas da ilha). Uma cor
+    por pedaço deixava o pátio em placas de cor com emenda reta; assim ele passa de uma à outra aos poucos"""
+    h, w = im.shape[:2]
+    soma = np.pad(im.astype(np.float64).cumsum(0).cumsum(1), ((1, 0), (1, 0), (0, 0)))
+    # cada vértice é medido um pouco para dentro dos triângulos dele, onde a foto existe
+    meio = uv[I].mean(1)
+    dentro = np.zeros_like(uv); n = np.zeros(len(uv))
+    for j in range(3):
+        np.add.at(dentro, I[:, j], uv[I[:, j]] * .7 + meio * .3)
+        np.add.at(n, I[:, j], 1)
+    q = np.where(n[:, None] > 0, dentro / np.maximum(n, 1)[:, None], uv)
+    x, y = q[:, 0] * w, (1 - q[:, 1]) * h
+    r = 9
+    x0, x1 = np.clip(x - r, 0, w - 1).astype(int), np.clip(x + r + 1, 1, w).astype(int)
+    y0, y1 = np.clip(y - r, 0, h - 1).astype(int), np.clip(y + r + 1, 1, h).astype(int)
+    c = (soma[y1, x1] - soma[y0, x1] - soma[y1, x0] + soma[y0, x0]) / ((x1 - x0) * (y1 - y0))[:, None]
+    # triângulo comprido entre um vértice claro e um escuro vira espinho: três passadas de média com os vizinhos
+    A = np.concatenate([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]); A = np.concatenate([A, A[:, ::-1]])
+    for _ in range(3):
+        s, n = np.zeros_like(c), np.zeros(len(c))
+        np.add.at(s, A[:, 0], c[A[:, 1]]); np.add.at(n, A[:, 0], 1)
+        c = np.where(n[:, None] > 0, c * .4 + .6 * s / np.maximum(n, 1)[:, None], c)
+    return np.clip(np.round(c ** (1 / 2.2) * 255), 0, 255).astype(np.uint8)
+
+
 def linear(p):
     return (np.asarray(Image.open(p).convert('RGB')).astype(np.float32) / 255) ** 2.2
 
@@ -141,8 +171,9 @@ def pacote(de, para, raiz):
             a = b['a']
             if a not in bufs: bufs[a] = abre(de / M['arquivos'][a]['f'])
             uv, I = bloco(bufs[a], b)
-            c = cor_dos_pedacos(uv, I, ims[m['im']])
-            b['cf'] = base64.b64encode(c.tobytes()).decode()
+            chao = m.get('piso') == 'auto'
+            c = (cor_dos_vertices if chao else cor_dos_pedacos)(uv, I, ims[m['im']])
+            b['cv' if chao else 'cf'] = base64.b64encode(c.tobytes()).decode()
             n += len(c)
         b['a'] = novo[b['a']]
     M['arquivos'] = [M['arquivos'][i] for i in fica]
@@ -177,6 +208,21 @@ def pacote(de, para, raiz):
     for r in M.get('regioes', []): pacote(de / r['pasta'], para / r['pasta'], raiz)
 
 
+def so_cores(d):
+    M, ims, bufs, n = json.loads((d / 'real.json').read_text()), {}, {}, 0
+    for b in M['blocos']:
+        m = M['materiais'][b['m']]
+        if m['tipo'] != 'foto' or m.get('piso') != 'auto': continue
+        i, a = m['im'], b['a']
+        if i not in ims: ims[i] = linear(d / M['imagens'][i]['f'])
+        if a not in bufs: bufs[a] = abre(d / M['arquivos'][a]['f'])
+        c = cor_dos_vertices(*bloco(bufs[a], b), ims[i])
+        b.pop('cf', None); b['cv'] = base64.b64encode(c.tobytes()).decode(); n += len(c)
+    (d / 'real.json').write_text(json.dumps(M, ensure_ascii=False, separators=(',', ':')))
+    print(f'{d}: {n} vértices de chão com cor própria')
+
+
 if __name__ == '__main__':
+    if sys.argv[1] == '--cores': sys.exit(so_cores(pathlib.Path(sys.argv[2])))
     de, para = map(pathlib.Path, sys.argv[1:3])
     pacote(de, para, para)
