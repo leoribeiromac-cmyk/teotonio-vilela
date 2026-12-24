@@ -52,7 +52,7 @@ for (const pasta of pastas) {
   ok('e com o tamanho anotado (nada ficou de uma importação antiga)', tamanho.length === 0, JSON.stringify(tamanho.slice(0, 5)));
   const naPasta = [];
   (function andar(d, rel) { for (const n of fs.readdirSync(d)) { const p = path.join(d, n), r = rel ? rel + '/' + n : n; if (fs.statSync(p).isDirectory()) andar(p, r); else naPasta.push(r); } })(dir, '');
-  const listados = new Set(((M.pacote && M.pacote.arquivos) || []).map(a => a.f).concat(['index.json']));
+  const listados = new Set(((M.pacote && M.pacote.arquivos) || []).map(a => a.f).concat(['index.json', 'modulos.json']));
   const sobra = naPasta.filter(f => !listados.has(f));
   ok('nenhum arquivo solto na pasta (o "Offline" não o guardaria)', sobra.length === 0, JSON.stringify(sobra.slice(0, 5)));
   ok('as texturas do modo Alta apontam para arquivos que existem',
@@ -122,6 +122,11 @@ const noDisco = [];
 noDisco.push('vendor/three/three.module.min.js');
 ok('o "Offline" guarda todos os .js do three que existem', noDisco.every(f => lista.includes(f)), JSON.stringify(noDisco.filter(f => !lista.includes(f))));
 ok('e nenhum que não existe', lista.every(f => fs.existsSync(path.join(RAIZ, f))), JSON.stringify(lista.filter(f => !fs.existsSync(path.join(RAIZ, f)))));
+// as peças do visor: todas na lista do Offline (menos as que um módulo declara em modulos.json)
+const pecas = [...((tela.match(/var M3D_VISOR = \[([\s\S]*?)\];/) || [])[1] || '').matchAll(/'([^']+)'/g)].map(m => m[1] + '.js');
+const deModulo = fs.readdirSync(path.join(RAIZ, 'modelo3d')).flatMap(o => { try { return JSON.parse(fs.readFileSync(path.join(RAIZ, 'modelo3d', o, 'modulos.json'), 'utf8')).map(d => path.basename(d.arquivo)); } catch (e) { return []; } });
+const jsVisor = fs.readdirSync(path.join(RAIZ, 'js/modelo3d')).filter(n => /\.js$/.test(n) && n !== 'tela.js');
+ok('o "Offline" guarda todas as peças do visor', jsVisor.every(n => pecas.includes(n) || deModulo.includes(n)) && pecas.every(n => jsVisor.includes(n)), JSON.stringify(jsVisor.filter(n => !pecas.includes(n))));
 
 console.log(falhas === 0 ? '\nTUDO CERTO' : `\n${falhas} FALHA(S)`);
 process.exit(falhas === 0 ? 0 : 1);

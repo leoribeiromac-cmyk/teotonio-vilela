@@ -15,12 +15,16 @@
 const { chromium } = require('playwright');
 const { execSync, spawn } = require('child_process');
 const http = require('http');
+const path = require('path');
+
+// PORTA_TESTE: cada cópia de trabalho (git worktree) testa a sua, sem disputar a 8099
+const PORTA = +process.env.PORTA_TESTE || 8099;
 
 /* O sandbox recolhe processos de fundo entre turnos, então o servidor
    estático da porta 8099 morre sozinho de tempos em tempos. Em vez de
    exigir que cada agente se lembre de religá-lo, o harness confere e
    sobe de novo — é a diferença entre um cenário que falha e um que roda. */
-function _servidorNoAr(porta = 8099, ms = 800) {
+function _servidorNoAr(porta = PORTA, ms = 800) {
   return new Promise(resolve => {
     const req = http.get({ host: '127.0.0.1', port: porta, path: '/index.html', timeout: ms },
       res => { res.resume(); resolve(res.statusCode === 200); });
@@ -29,10 +33,10 @@ function _servidorNoAr(porta = 8099, ms = 800) {
   });
 }
 
-async function garantirServidor(porta = 8099) {
+async function garantirServidor(porta = PORTA) {
   if (await _servidorNoAr(porta)) return true;
   spawn('python3', ['-m', 'http.server', String(porta)],
-    { cwd: '/home/user/teotonio-vilela', detached: true, stdio: 'ignore' }).unref();
+    { cwd: path.join(__dirname, '..'), detached: true, stdio: 'ignore' }).unref();
   for (let i = 0; i < 30; i++) {
     await new Promise(r => setTimeout(r, 300));
     if (await _servidorNoAr(porta)) return true;
@@ -43,7 +47,7 @@ async function garantirServidor(porta = 8099) {
 // Na CI o Chromium vem do `playwright install` e fica noutro caminho; o
 // workflow exporta CHROME_PATH, que é o que os testes soltos já usavam.
 const CHROME = process.env.CHROME_PATH || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
-const BASE = 'http://localhost:8099/index.html';
+const BASE = 'http://localhost:' + PORTA + '/index.html';
 
 const GID = {
   cronograma: '565093066', pacotes: '386002450', coeficientes: '1962881430',
@@ -147,7 +151,7 @@ function gerarCronograma({ linhas = 300 } = {}) {
  *   webgl        — true → WebGL por software (para o Modelo 3D)
  */
 async function abrir(opts = {}) {
-  await garantirServidor(8099);
+  await garantirServidor();
   // `webgl: true` liga o WebGL por software (SwiftShader): o headless não tem GPU,
   // e o Modelo 3D (modelo3d.html) não abre sem WebGL
   const b = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'].concat(opts.webgl

@@ -76,7 +76,10 @@ function gas(acao, params) {
   // O headless só produz quadro quando alguém pede um (no iframe, o requestAnimationFrame
   // fica parado): a captura de tela é o que faz a câmera voar, quadro a quadro.
   const bombear = async cond => { for (let i = 0; i < 40; i++) { if (await fr.evaluate(cond)) return true; await s.p.screenshot(); await s.p.waitForTimeout(100); } return false; };
+  // carregando não há o que ver: sem desenhar, o WebGL por software abre os trechos em segundos
+  await fr.evaluate(() => { window.__pause = true; });
   await fr.waitForFunction(() => window.__allTiles === true, null, { timeout: 240000 }).catch(() => {});
+  await fr.evaluate(() => { window.__pause = false; window.__invalidar(3); });
   const tiles = await fr.evaluate(() => window.__tiles());
   ok('os 8 trechos compactados (.bin) abriram', tiles.length === 8 && tiles.every(t => t.st === 'ok'), JSON.stringify(tiles));
   await fr.evaluate(() => { window.__marca = 'mesmo-iframe'; });

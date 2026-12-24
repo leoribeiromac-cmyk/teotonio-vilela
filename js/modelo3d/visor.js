@@ -42,6 +42,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+// os módulos do visor levam a mesma ?v= dele (e estão na lista do botão Offline, em tela.js)
+const VER = new URL(import.meta.url).search;
+const peca = n => import(new URL('./' + n + '.js' + VER, import.meta.url).href);
+const [{ lerModulos, criarModulos }, CHAO, VERDE, VIDA, MOBI, LUZ] = await Promise.all(['modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz'].map(peca));
 
 const $ = id => document.getElementById(id);
 // ---------- de onde vem o modelo: modelo3d/<obra>/ (o id só leva letra, número e traço)
@@ -499,6 +503,8 @@ const LYR = [
   { id: 'ilus', code: '—', name: 'Arbustos, carros e pessoas (ilustrativo)', sw: '#8a8f94', on: true },
 ];
 if (Q_ALTA) LYR.push({ id: 'ent', code: '—', name: 'Entorno ilustrativo (terreno e vegetação)', sw: '#6f8f4a', on: true });
+const MODS_DEF = await lerModulos(BASE, Q_ALTA);   // escola, entorno medido…: ver js/modelo3d/modulos.js
+for (const d of MODS_DEF) for (const c of d.camadas || []) if (/^[a-z]\w*$/i.test(c.id) && !LYR.some(l => l.id === c.id)) LYR.push({ id: c.id, code: esc(c.code || '—'), name: esc(c.name || c.id), sw: /^#[0-9a-f]{3,8}$/i.test(c.sw) ? c.sw : '#8a8f94', on: c.on !== false });
 const GRP = {}; for (const l of LYR) { GRP[l.id] = new THREE.Group(); GRP[l.id].name = l.id; GRP[l.id].visible = l.on; scene.add(GRP[l.id]); }
 const pickables = [], searchIdx = [];
 const normTxt = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -1194,6 +1200,16 @@ function consolidar(gid) {
 { const t0 = performance.now(); const n = ['siv', 'dre', 'urb', 'sih', 'est'].reduce((a, g) => a + consolidar(g), 0);
   window.__consolidados = { pecas: n, ms: Math.round(performance.now() - t0) }; }
 
+// ---------- módulos de fora (js/modelo3d/modulos.js): o visor empresta a cena, a busca e o toque
+const MODS = criarModulos(MODS_DEF, { THREE, M, V, ALN, camera, controls, renderer, scene, alta: Q_ALTA, versao: VER, grupo: GRP, addTo, lerArquivo, invalidar, invalidarSombra,
+  gz: (x, y) => { const h = sampleTop(x, y, TOP); return h ? h.z : groundZ(x, y); },
+  esconder: (id, sim) => { if (GRP[id]) { GRP[id].visible = !sim; const c = $('L_' + id); if (c) c.checked = !sim; invalidarSombra(); invalidar(); } },
+  tirar: o => { const no = x => { while (x) { if (x === o) return true; x = x.parent; } return false; };
+    for (let i = pickables.length - 1; i >= 0; i--) if (no(pickables[i])) pickables.splice(i, 1);
+    for (let i = searchIdx.length - 1; i >= 0; i--) if (no(searchIdx[i].o)) searchIdx.splice(i, 1); } });
+window.__mods = MODS;
+window.addEventListener('pagehide', e => { if (!e.persisted) MODS.descartar(); });
+
 // ---------- title, layers UI
 $('ttl').textContent = M.title || 'Modelo 3D'; $('sub').textContent = M.subtitle || '';
 $('tbPD').textContent = ALN.PD ? `${estStr(ALN.PD.m0)} → ${estStr(ALN.PD.m1)}` : '—';
@@ -1202,7 +1218,7 @@ const lyrlist = $('lyrlist');
 for (const l of LYR) {
   const row = document.createElement('label'); row.className = 'lyr'; row.htmlFor = 'L_' + l.id;
   row.innerHTML = `<span class="sw" style="background:${l.sw}"></span><span class="code">${l.code}</span><span>${l.name}</span><input type="checkbox" id="L_${l.id}" ${l.on ? 'checked' : ''}>`;
-  lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { GRP[l.id].visible = ev.target.checked; invalidarSombra(); });
+  lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { GRP[l.id].visible = ev.target.checked; invalidarSombra(); invalidar(); });
   if ((l.id === 'rdo' || l.id === 'fot') && !EMBED) row.hidden = true;   // fora do app não há RDO para mostrar
 }
 const hud = $('hud'); const tHud = $('toggleHud');
@@ -1302,6 +1318,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (window.__measureClick && window.__measureClick(hit)) return;
   const pin = pinNoPonto(e.clientX, e.clientY, hit);
   if (pin != null) { showInfo(RDO.infos[pin]); return; }
+  const fm = hit && MODS.toque(hit); if (fm) { showInfo(fm); return; }
   showInfo(hit ? infoOf(hit.object, hit.object.userData.faceB ? hit.object.userData.faceB[hit.faceIndex] : hit.instanceId) : null);
 });
 // ---------- mouse navigation (AutoCAD-style)
@@ -2083,6 +2100,7 @@ window.addEventListener('message', e => {
     $('carimbo').hidden = !cb; $('carimboT').textContent = cb ? String(cb.t || '') : ''; $('carimboS').textContent = cb ? String(cb.s || '') : '';
     // já, e não num setTimeout: o 'ir' que o app manda logo depois tem de achar as faixas NOVAS
     clearTimeout(RDO.timer); montarRDO();
+    { const iso = /^\d{4}-\d{2}-\d{2}$/.test(d.data || '') ? d.data : null; if (iso !== RDO.data) { RDO.data = iso; MODS.data(iso); } }
   } else if (d.tipo === 'miniaturas') mostrarMiniaturas(d);
   else if (d.tipo === 'ir') irPara(d);
   else if (d.tipo === 'soltar') { RDO.sel = null; RDO.aberta = null; marcarSel(); info.hidden = true; }   // o app fechou a estaca
@@ -2423,9 +2441,11 @@ renderer.setAnimationLoop(() => {
   }
   if (aguaNoQuadro(now) && now - ultimoQuadro > 33) { SOLID.agua.normalMap.offset.set((now * 1.2e-5) % 1, (now * 0.8e-5) % 1); invalidar(1); }
   if (carregando && now - ultimoQuadro > 250) invalidar(1);
+  MODS.vigia(now);
   if (sujo <= 0) { quadroAnterior = false; return; }
   sujo--; ultimoQuadro = now;
   prepararQuadro(now);
+  if (MODS.passo(now)) invalidar(1);
   renderNow();
   if (APRES.grav) gravacaoQuadro();
   // o aviso de "pesada" mede quadros SEGUIDOS (câmera andando), não o intervalo entre dois toques

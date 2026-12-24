@@ -652,6 +652,17 @@ meio-dia, as 17h pareciam meio-dia com sombra comprida. Trocar a hora refaz
 o reflexo do céu e LIBERA o anterior (`envRT.dispose()`; antes cada troca
 deixava um na GPU).
 
+**O que mora AO LADO da avenida entra por módulo** (`js/modelo3d/modulos.js`:
+o cabeçalho é o contrato; a declaração é o `modelo3d/<obra>/modulos.json`):
+escola em 4D, entorno medido. Cada um tem o seu arquivo, as suas camadas no
+painel e a sua ficha no toque e na busca; recebe a `data` da linha do tempo,
+abre quando a câmera ou o alvo chega perto da `caixa` dele e sai da memória a
+três raios dali. Módulo que quebra não derruba a avenida. O visor também é
+feito de peças (`chao`, `verde`, `vida`, `mobiliario`, `luz`): peça nova entra
+na `M3D_VISOR` do `tela.js`. Arquivo novo na pasta do modelo pede
+`ferramentas/modelo3d-listar.py`: o que está em `cel/` vai para o celular,
+`tex/` só para o modo Alta. `tests/modelo3d-modulos.ui.test.js`.
+
 **O modelo entra pela `ferramentas/modelo3d-importar.py`** (`<pasta publicada>
 modelo3d/<obra>/`): os trechos viram `.bin` ("M3DP": milímetro em diferença,
 bytes embaralhados, gzip — 15 MB de JSON → 2,4 MB), as texturas viram WebP
