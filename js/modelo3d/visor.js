@@ -298,7 +298,7 @@ function updSun(force) {
   }
   const t = SOMBRA.centro || controls.target; _sr.crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(); _su.crossVectors(sunDir, _sr).normalize();
   const tx = 2 * SH / sun.shadow.mapSize.x; const a = Math.round(t.dot(_sr) / tx) * tx, b = Math.round(t.dot(_su) / tx) * tx, c = t.dot(sunDir);
-  if (!force && Math.hypot(a - sunKey.a, b - sunKey.b) < 18 && Math.abs(c - sunKey.c) < 18) return;
+  if (!force && Math.hypot(a - sunKey.a, b - sunKey.b) < Math.max(18, SH * .2) && Math.abs(c - sunKey.c) < Math.max(18, SH * .2)) return;
   sunKey.a = a; sunKey.b = b; sunKey.c = c; invalidarSombra();
   _st.copy(_sr).multiplyScalar(a).addScaledVector(_su, b).addScaledVector(sunDir, c);
   sun.target.position.copy(_st); sun.target.updateMatrixWorld(); sun.position.copy(_st).addScaledVector(sunDir, SOL_D);
@@ -1188,14 +1188,26 @@ $('ttl').textContent = M.title || 'Modelo 3D'; $('sub').textContent = M.subtitle
 $('tbPD').textContent = ALN.PD ? `${estStr(ALN.PD.m0)} → ${estStr(ALN.PD.m1)}` : '—';
 $('tbPE').textContent = ALN.PE ? `${estStr(ALN.PE.m0)} → ${estStr(ALN.PE.m1)}` : '—';
 const lyrlist = $('lyrlist');
-for (const l of LYR) {
-  const row = document.createElement('label'); row.className = 'lyr'; row.htmlFor = 'L_' + l.id;
-  row.innerHTML = `<span class="sw" style="background:${l.sw}"></span><span class="code">${l.code}</span><span>${l.name}</span><input type="checkbox" id="L_${l.id}" ${l.on ? 'checked' : ''}>`;
-  lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { GRP[l.id].visible = ev.target.checked; invalidarSombra(); invalidar(); });
-  if ((l.id === 'rdo' || l.id === 'fot') && !EMBED) row.hidden = true;   // fora do app não há RDO para mostrar
-}
+/* o painel diz o que cada camada É, em grupos: o código da disciplina (5F, 5H…)
+   só quem projeta lê */
+const LYR_DIZ = { geo: 'guias, sarjetas, canteiros e muros', pav: 'asfalto, piso de concreto e ciclovia', urb: 'calçadas, rampas, piso tátil e abrigos', pai: 'árvores e grama do projeto', dre: 'tubos, poços, bocas de lobo e bueiro',
+  sih: 'faixas, setas e travessias pintadas', siv: 'placas, colunas e focos de semáforo', ilu: 'postes e luminárias', ter: 'terreno levantado, cortes e aterros', exi: 'o que já existia, do levantamento', edi: 'casas e prédios em volta',
+  est: 'plaquinhas com a estaca e a cota', rdo: 'estacas com serviço no app', fot: 'pinos nas estacas com foto', ilus: 'só para dar escala', ent: 'bairro e mata até o horizonte' };
+const LYR_GRUPO = l => ['rdo', 'fot', 'est'].includes(l.id) ? 1 : ['geo', 'pav', 'urb', 'pai', 'dre', 'sih', 'siv', 'ilu', 'ter'].includes(l.id) ? 0 : 2;
+const verCamada = (id, on) => { GRP[id].visible = on; $('L_' + id).checked = on; };
+['Projeto da avenida', 'Obra', 'Em volta'].forEach((nome, gi) => {
+  const h = document.createElement('h2'); h.textContent = nome; lyrlist.appendChild(h);
+  for (const l of LYR.filter(l => LYR_GRUPO(l) === gi)) {
+    const row = document.createElement('label'); row.className = 'lyr'; row.htmlFor = 'L_' + l.id;
+    row.innerHTML = `<span class="sw" style="background:${l.sw}"></span><span class="nm">${l.name.replace(/ \((ilustrativo|terreno e vegetação|OSM\/PMSP|RDO)\)/, '')}<small>${LYR_DIZ[l.id] || ''}</small></span><span class="code">${l.code === '—' ? '' : l.code}</span><input type="checkbox" id="L_${l.id}" ${l.on ? 'checked' : ''}>`;
+    lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { GRP[l.id].visible = ev.target.checked; invalidarSombra(); invalidar(); });
+    if ((l.id === 'rdo' || l.id === 'fot') && !EMBED) row.hidden = true;   // fora do app não há RDO para mostrar
+  }
+});
+$('lyrTudo').onclick = () => { for (const l of LYR) verCamada(l.id, l.on); setOpacity(1); invalidarSombra(); };
+$('lyrProj').onclick = () => { for (const l of LYR) verCamada(l.id, l.on && LYR_GRUPO(l) !== 2 || l.id === 'ent'); invalidarSombra(); };
 const hud = $('hud'); const tHud = $('toggleHud');
-tHud.addEventListener('click', () => { const c = hud.classList.toggle('collapsed'); tHud.setAttribute('aria-expanded', String(!c)); });
+tHud.addEventListener('click', () => { const c = hud.classList.toggle('collapsed'); tHud.setAttribute('aria-expanded', String(!c)); $('toggleHudT').textContent = c || innerWidth > 760 ? 'Camadas' : 'Fechar'; });
 if (window.innerWidth > 760 && !EMBED) hud.classList.remove('collapsed');   // dentro do app o painel nasce recolhido: a tela é do modelo
 function setOpacity(v) {
   const list = [...SURF_MATS, 'barreira', 'sk_cbuq', 'sk_bgtc', 'sk_bgs', 'sk_ccr', 'sk_brita', 'sk_subleito', 'sk_solo', 'sk_humus', 'sk_concreto', 'sk_cmagro'];
@@ -1203,6 +1215,7 @@ function setOpacity(v) {
   for (const m of Object.values(PAINT)) { m.transparent = v < 1; m.opacity = Math.min(1, v + .2); m.needsUpdate = true; }
   // com a superfície transparente, a rede acende: o tubo cinza sumia contra o chão
   MAT.dren.emissive.setHex(0x0a63ff); MAT.dren.emissiveIntensity = v < .95 ? 1.5 * (1 - v) : 0; MAT.dren.color.setHex(v < .95 ? 0x2a5a8c : 0x8f9492);
+  mTubo.emissive.setHex(0x0a63ff); mTubo.emissiveIntensity = v < .95 ? .9 * (1 - v) : 0;
   $('opacv').textContent = Math.round(v * 100) + '%'; $('opac').value = Math.round(v * 100);
 }
 $('opac').addEventListener('input', e => setOpacity(e.target.value / 100));
@@ -1234,7 +1247,7 @@ if (!Object.keys(VIEWS).length) { const E = M.extent || { xmin: -50, xmax: 50, y
 const vbar = $('views');
 for (const [k, v] of Object.entries(VIEWS)) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.view = k; b.textContent = v.nome; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => goView(k)); vbar.appendChild(b); }
 let vistaFatia = false, vistaCam = null;   // o corte da vista "Corte das camadas" só vale nela
-function pressView(k) { if (vistaFatia && k !== 'corte') { vistaFatia = false; fatiaConfig(null); } vistaCam = null; for (const b of vbar.querySelectorAll('.chip[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === k); }
+function pressView(k) { if (vistaFatia && k !== 'corte') { vistaFatia = false; fatiaConfig(null); } vistaCam = null; for (const b of vbar.querySelectorAll('.chip[data-view]')) { const on = b.dataset.view === k; b.setAttribute('aria-pressed', on); if (on && vbar.scrollWidth > vbar.clientWidth) vbar.scrollTo({ left: b.offsetLeft - (vbar.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } }
 /* A tela em pé vê uma fatia estreita da cena: cada vista tem a sua câmera para
    retrato e para paisagem (LUZ.VISTAS; sem ela, a do índice, recuada). */
 const emPe = () => stage.clientWidth < stage.clientHeight * .85;
@@ -2127,10 +2140,20 @@ window.__rdo = { montar: montarRDO, ir: irPara, get n() { return RDO.infos.lengt
 
 // ---------- progressive tile loading (nearest to the camera target first)
 const TILES = (M.tiles || []).map(t => ({ ...t, st: 'pend' })); let tileVer = 0;
+/* A TELA DE CARREGAMENTO desenha o traçado de verdade da avenida (o eixo da PD),
+   que vai se enchendo conforme os trechos chegam. */
+const carga = $('loading');
+if (carga && ALN.PD) {
+  const xy = ALN.PD.xy, n = ALN.PD.n; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < n; i++) { a = Math.min(a, xy[2 * i]); b = Math.max(b, xy[2 * i]); c = Math.min(c, xy[2 * i + 1]); d = Math.max(d, xy[2 * i + 1]); }
+  const k = 200 / Math.max(b - a, d - c), t = []; for (let i = 0; i < n; i += 6) t.push(((xy[2 * i] - (a + b) / 2) * k + 110).toFixed(1) + ' ' + (110 - (xy[2 * i + 1] - (c + d) / 2) * k).toFixed(1));
+  for (const p of carga.querySelectorAll('.tr')) p.setAttribute('d', 'M' + t.join('L'));
+}
+function cargaPasso(f) { if (!carga) return; carga.style.setProperty('--p', Math.max(.04, f).toFixed(3)); $('loadingPc').textContent = Math.round(f * 100) + '%'; }
+function cargaFim() { if (!carga || carga.dataset.fim) return; carga.dataset.fim = '1'; carga.classList.add('sai'); setTimeout(() => carga.remove(), 600); }
 const prog = $('prog'), progT = $('progT'), progB = $('progB');
 function updProg() {
   tileVer++; const N = TILES.length; if (!N) { prog.hidden = true; return; }
-  const ok = TILES.filter(t => t.st === 'ok').length, fail = TILES.filter(t => t.st === 'fail').length, done = ok + fail; progB.style.width = (100 * done / N) + '%';
+  const ok = TILES.filter(t => t.st === 'ok').length, fail = TILES.filter(t => t.st === 'fail').length, done = ok + fail; progB.style.width = (100 * done / N) + '%'; cargaPasso(done / N);
   if (done < N) { prog.hidden = false; prog.classList.remove('warn'); progT.textContent = `Carregando trechos ${Math.min(N, done + 1)}/${N}`; return; }
   if (fail) { prog.hidden = false; prog.classList.add('warn'); progT.textContent = `${ok} de ${N} trechos carregados · ${fail} com falha`; prog.title = 'Falharam: ' + TILES.filter(t => t.st === 'fail').map(t => t.id).join(', '); }
   else { progT.textContent = `${N}/${N} trechos carregados`; setTimeout(() => prog.hidden = true, 2500); }
@@ -2153,7 +2176,8 @@ function porLonge(saias, extra) {
   } catch (e) { console.warn('Terreno de longe não montado:', e && e.message); }
 }
 function firstTileDone() {
-  if (firstDone) return; firstDone = true; const l = $('loading'); if (l) l.remove(); window.__ready = true;
+  if (firstDone) return; firstDone = true; if (carga) carga.style.pointerEvents = 'none'; window.__ready = true;
+  setTimeout(cargaFim, 2200);   // sinal bom: o traçado se completa; sinal ruim: abre com o que já chegou
 }
 async function loadTiles() {
   updProg();
@@ -2169,7 +2193,7 @@ async function loadTiles() {
     }
     updProg(); firstTileDone(); if (dockMode === 'sec') drawSection(); await tick();
   }
-  firstTileDone();
+  firstTileDone(); cargaFim();
   if (!Q_ALTA) { const sd = []; scene.traverse(o => { if (o.userData.sideSkirt) sd.push(o.geometry); }); porLonge(sd); }
   window.__allTiles = true;
 }
@@ -2194,7 +2218,9 @@ if (Q_ALTA) {
 }
 const renderNow = () => { if (composer) { const u = acab.uniforms; u.uEx.value = renderer.toneMappingExposure; u.uT.value.x = 1 / renderer.domElement.width; u.uT.value.y = 1 / renderer.domElement.height; composer.render(); } else renderer.render(scene, camera); };
 // resize / loop
-window.addEventListener('resize', () => { camera.aspect = stage.clientWidth / stage.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(stage.clientWidth, stage.clientHeight); if (composer) composer.setSize(stage.clientWidth, stage.clientHeight); invalidar(); });
+for (const ev of ['pointerdown', 'wheel']) renderer.domElement.addEventListener(ev, () => { vistaCam = null; }, { passive: true });   // mexeu na câmera: girar o aparelho não a tira do lugar
+let _emPe = emPe();
+window.addEventListener('resize', () => { if (emPe() !== _emPe) { _emPe = emPe(); if (vistaCam && !APRES.on) goView(vistaCam, true); } camera.aspect = stage.clientWidth / stage.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(stage.clientWidth, stage.clientHeight); if (composer) composer.setSize(stage.clientWidth, stage.clientHeight); invalidar(); });
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const _d = new THREE.Vector3();
 /* ---------- DESENHA SÓ QUANDO ALGO MUDA
@@ -2273,7 +2299,7 @@ const cineUI = $('cineUI');
    nova com modelo ganha a apresentação dela sem ninguém escrever roteiro. */
 function roteiroApresentacao() {
   const P = [], tr = TRECHOS.map(t => ({ nome: t.nome, desc: t.desc || '', pos: t.pos, tgt: t.tgt }));
-  const vv = k => VIEWS[k] ? { pos: [VIEWS[k].pos.x, -VIEWS[k].pos.z, VIEWS[k].pos.y], tgt: [VIEWS[k].tgt.x, -VIEWS[k].tgt.z, VIEWS[k].tgt.y] } : null;
+  const vv = k => { if (!VIEWS[k]) return null; const c = camVista(k); return { pos: [c.pos.x, -c.pos.z, c.pos.y], tgt: [c.tgt.x, -c.tgt.z, c.tgt.y] }; };
   const geral = vv('geral') || vv(Object.keys(VIEWS)[0]);
   const lerp3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -2285,33 +2311,44 @@ function roteiroApresentacao() {
     ks.forEach((k, i) => { const v = vv(k); P.push({ id: k, dur: 6, cam: { pos: [recua({ pos: v.pos, tgt: v.tgt }, .15, 4), v.pos], alvo: [v.tgt, v.tgt] }, ease: [.45, .45], legenda: { t: i ? VIEWS[k].nome : titulo, s: i ? '' : sub }, corte: i > 0 }); });
     return { planos: P };
   }
+  const FOV = emPe() ? 56 : 45, longe = emPe() ? .22 : .08, HORA = 16, k9 = i => `Trecho ${i + 1} de ${tr.length}`;
+  const passa = (t, i) => {   // cada trecho: um arco lento em volta do assunto, sempre para o mesmo lado
+    const a = recua(t, longe + .10, 3), l = lateral(t, dist(t.pos, t.tgt) * .20); return [a.map((v, j) => v - l[j]), recua(t, longe, 1), recua(t, longe - .08, 0).map((v, j) => v + l[j])];
+  };
   // abertura: do alto, descendo até o primeiro trecho
-  const t0 = tr[0], ini = recua(t0, .2, 6);
-  if (geral) P.push({ id: 'abertura', dur: 8, cam: { pos: [geral.pos, lerp3(geral.pos, ini, .55).map((v, i) => i === 2 ? v + 40 : v), ini], alvo: [geral.tgt, lerp3(geral.tgt, t0.tgt, .6), t0.tgt] }, ease: [.2, .5], legenda: { t: titulo, s: sub } });
+  const t0 = tr[0], ini = passa(t0, 0)[0];
+  if (geral) P.push({ id: 'abertura', dur: 8.5, cam: { pos: [recua(geral, .12, 14), geral.pos, lerp3(geral.pos, ini, .6).map((v, i) => i === 2 ? v + 26 : v), ini], alvo: [geral.tgt, lerp3(geral.tgt, t0.tgt, .25), lerp3(geral.tgt, t0.tgt, .8), t0.tgt] }, ease: [.12, .45], legenda: { t: titulo, s: sub, k: 'Modelo 3D da obra' } });
   // o motorista entra antes do cruzamento principal (o trecho com "cruzamento" no nome, ou o do meio)
   let kMot = tr.findIndex(t => /cruzamento/i.test(t.nome)); if (kMot < 0) kMot = Math.floor(tr.length * .6);
   tr.forEach((t, i) => {
-    const a = recua(t, .12, 3), b = recua(t, -.06, 0).map((v, j) => v + lateral(t, dist(t.pos, t.tgt) * .07)[j]);
+    const pts = passa(t, i), leg = { t: t.nome, s: t.desc, k: k9(i) };
     if (i === kMot && ALN.PD) {
       const A = ALN.PD, m = A.proj([t.tgt[0], t.tgt[1]])[0];
-      P.push({ id: 'motorista', dur: 11, corte: true, camadas: { est: false }, cam: { eixo: 'PD', m: [Math.max(A.m0 + 5, m - 160), Math.max(A.m0 + 20, m - 15)], lado: 1.8, alt: 1.25, olhar: 28, altAlvo: 1.0 }, ease: [.15, .3], legenda: { t: 'Na pista', s: 'PD chegando ao ' + t.nome.replace(/^Cruzamento\s*/i, 'cruzamento ') } });
-      P.push({ id: 'trecho-' + i, dur: 6, corte: true, cam: { pos: [a, b], alvo: [t.tgt, t.tgt] }, ease: [.4, .4], legenda: { t: t.nome, s: t.desc } });
+      P.push({ id: 'motorista', dur: 9, corte: true, camadas: { est: false }, cam: { eixo: 'PD', m: [Math.max(A.m0 + 5, m - 150), Math.max(A.m0 + 20, m - 15)], lado: 1.8, alt: 1.5, olhar: 30, altAlvo: 1.5 }, ease: [.12, .3], legenda: { t: 'Na pista', s: 'PD chegando ao ' + t.nome.replace(/^Cruzamento\s*/i, 'cruzamento '), k: 'Como quem dirige' } });
+      P.push({ id: 'trecho-' + i, dur: 5.5, corte: true, cam: { pos: pts, alvo: [t.tgt, t.tgt] }, ease: [.15, .3], legenda: leg });
+      // por baixo: a rede de drenagem e as camadas do pavimento, no mesmo lugar
+      const vd = VIEWS.drenagem && camVista('drenagem'), cm = v => [v.x, -v.z, v.y];
+      if (TUBOS.length && vd) { const p = { pos: cm(vd.pos), tgt: cm(vd.tgt) }, Lt = TUBOS.reduce((q, u) => q + Math.hypot(u.a[0] - u.b[0], u.a[1] - u.b[1]), 0);
+        P.push({ id: 'drenagem', dur: 6, corte: true, opac: .2, camadas: { est: false, ilus: false, pai: false }, cam: { pos: [recua(p, .25, 4), recua(p, -.12, 0)], alvo: [p.tgt, p.tgt] }, ease: [.1, .3], legenda: { t: 'A rede de drenagem', s: `${TUBOS.length} tubos no modelo · ${fmt(Lt, 0)} m`, k: 'Por baixo da pista' } }); }
+      const vf = (LUZ.VISTAS[OBRA_ID] || {}).corte, vc = vf && vf.fatia && camVista('corte');
+      if (vc) { const p = { pos: cm(vc.pos), tgt: cm(vc.tgt) };
+        P.push({ id: 'camadas', dur: 5.5, corte: true, camadas: { est: false, ilus: false }, fatia: { eixo: 'PD', ...vf.fatia }, cam: { pos: [recua(p, .9, 1.5), recua(p, .05, 0)], alvo: [p.tgt, p.tgt] }, ease: [.1, .5], legenda: { t: 'As camadas do pavimento', s: 'corte na PD ' + estStr(vf.fatia.m), k: 'Por baixo da pista' } }); }
     } else {
       if (i > 0) {   // voo até o trecho: sobe um pouco no meio, para não atravessar telhado
-        const prev = P[P.length - 1], de = prev.cam.pos[prev.cam.pos.length - 1], alvoDe = prev.cam.alvo[prev.cam.alvo.length - 1];
-        const meio = lerp3(de, a, .5); meio[2] += Math.min(60, dist(de, a) * .18);
-        P.push({ id: 'voo-' + i, dur: Math.max(2.5, Math.min(4.5, dist(de, a) / 70)), cam: { pos: [de, meio, a], alvo: [alvoDe, t.tgt] }, ease: [.5, .5] });
-      }
-      P.push({ id: 'trecho-' + i, dur: 5.5, cam: { pos: [a, b], alvo: [t.tgt, t.tgt] }, ease: [.4, .4], legenda: { t: t.nome, s: t.desc } });
+        const prev = P[P.length - 1], cortou = !!prev.fatia, de = prev.cam.pos[prev.cam.pos.length - 1], alvoDe = prev.cam.alvo[prev.cam.alvo.length - 1];
+        if (!cortou) { const meio = lerp3(de, pts[0], .5); meio[2] += Math.min(45, dist(de, pts[0]) * .16);
+          P.push({ id: 'voo-' + i, dur: Math.max(2.2, Math.min(3.8, dist(de, pts[0]) / 60)), cam: { pos: [de, meio, pts[0]], alvo: [alvoDe, t.tgt] }, ease: [.4, .4] }); }
+        P.push({ id: 'trecho-' + i, dur: 5, corte: cortou, cam: { pos: pts, alvo: [t.tgt, t.tgt] }, ease: [cortou ? .15 : .35, .35], legenda: leg });
+      } else P.push({ id: 'trecho-' + i, dur: 5, cam: { pos: pts, alvo: [t.tgt, t.tgt] }, ease: [.35, .35], legenda: leg });
     }
   });
-  // fecho: sobe para ver a avenida inteira, com o que o RDO já lançou (se o app mandou)
-  const ult = P[P.length - 1], de = ult.cam.pos[ult.cam.pos.length - 1];
+  // fecho: a luz do fim da tarde, a avenida inteira e, se o app mandou, o que o RDO já lançou
   if (geral) {
-    const temRDO = RDO.infos.length > 0;
-    P.push({ id: 'fecho', dur: 8, cam: { pos: [de, lerp3(de, geral.pos, .5).map((v, i) => i === 2 ? v + 30 : v), geral.pos], alvo: [ult.cam.alvo[ult.cam.alvo.length - 1], geral.tgt] }, ease: [.4, .3],
-      camadas: temRDO ? { rdo: true } : {}, legenda: temRDO ? { t: 'O que o RDO já lançou', s: String((RDO.dados && RDO.dados.resumo) || '') } : { t: titulo, s: sub } });
+    const temRDO = RDO.infos.length > 0, g1 = recua(geral, -.22, -10);
+    P.push({ id: 'fecho', dur: 9, corte: true, hora: 17.6, cam: { pos: [g1, lerp3(g1, geral.pos, .5), recua(geral, .06, 10)], alvo: [lerp3(geral.tgt, geral.pos, .12).map((v, i) => i === 2 ? geral.tgt[2] : v), geral.tgt] }, ease: [.08, .55],
+      camadas: temRDO ? { rdo: true } : {}, legenda: temRDO ? { t: 'O que o RDO já lançou', s: String((RDO.dados && RDO.dados.resumo) || ''), k: titulo, fim: true } : { t: titulo, s: sub, k: 'A avenida inteira', fim: true } });
   }
+  for (const p of P) { p.fov = p.fov ?? FOV; p.hora = p.hora ?? HORA; }
   return { planos: P };
 }
 function legendaAparece(L) {   // entra subindo; sai esmaecendo (no voo entre trechos a tela fica limpa)
@@ -2320,8 +2357,10 @@ function legendaAparece(L) {   // entra subindo; sai esmaecendo (no voo entre tr
   if (!L) { if (!box.hidden) { box.classList.remove('on'); box.classList.add('sai'); legendaAparece._h = setTimeout(() => { box.hidden = true; box.classList.remove('sai'); }, 450); } return; }
   box.classList.remove('on', 'sai'); void box.offsetWidth;   // reinicia a entrada
   t.textContent = String(L.t || ''); s.textContent = String(L.s || ''); s.hidden = !L.s;
+  $('cineK').textContent = String(L.k || ''); $('cineK').hidden = !L.k; box.classList.toggle('fim', !!L.fim);
   box.hidden = false; box.classList.add('on');
 }
+window.__roteiro = roteiroApresentacao;   // para conferir os planos quadro a quadro
 async function apresentar({ gravar = false } = {}) {
   // dois toques seguidos em "Gravar" abriam duas apresentações (o módulo vem por import, e o "on" só valia depois)
   if (APRES.on || APRES.abrindo) return;
@@ -2357,6 +2396,7 @@ function pararApresentacao(fim) {
     setOpacity(a.opac); planeMesh.visible = a.plano; marker.visible = a.anel; mGroup.visible = a.med;
     if (a.clip) { applyClip(true); if (dockMode === 'sec') drawSection(); }
   }
+  setSun(true);   // o fecho é às 17h30: a hora de quem usa volta
   document.documentElement.classList.remove('cine-on'); cineUI.hidden = true; legendaAparece(null);
   if (APRES.grav) gravacaoFim(!!fim);
   telaAcesa(false);
@@ -2406,11 +2446,16 @@ function gravacaoQuadro() {
   const v = +$('cineVeu').style.opacity || 0; if (v > 0) { g.fillStyle = `rgba(0,0,0,${v})`; g.fillRect(0, 0, W, H); }
   const L = APRES.leg >= 0 && APRES.planos[APRES.leg] && APRES.planos[APRES.leg].legenda;
   if (L) {
-    const u = H / 1080, x = 64 * u, y = H - 96 * u;
-    g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14 * u;
-    g.fillStyle = '#c85e14'; g.fillRect(x, y - 62 * u, 46 * u, 4 * u);
-    g.fillStyle = '#fff'; g.font = `700 ${Math.round(44 * u)}px "Space Grotesk", sans-serif`; g.fillText(String(L.t || ''), x, y - 16 * u);
-    if (L.s) { g.font = `500 ${Math.round(24 * u)}px "JetBrains Mono", monospace`; g.fillStyle = 'rgba(255,255,255,.88)'; g.fillText(String(L.s), x, y + 22 * u); }
+    // em pé o quadro é estreito: a legenda quebra em linhas em vez de sair pela direita
+    const u = Math.min(H / 1080, W / 620), x = 48 * u, larg = W - 2 * x; g.save();
+    { const gr = g.createLinearGradient(0, H * .55, 0, H); gr.addColorStop(0, 'rgba(8,10,12,0)'); gr.addColorStop(1, 'rgba(8,10,12,.62)'); g.fillStyle = gr; g.fillRect(0, H * .55, W, H * .45); }
+    const linhas = (txt, fonte) => { g.font = fonte; const out = []; let l = ''; for (const w of String(txt).split(/\s+/)) { const n = l ? l + ' ' + w : w; if (l && g.measureText(n).width > larg) { out.push(l); l = w; } else l = n; } if (l) out.push(l); return out; };
+    const F1 = `700 ${Math.round(44 * u)}px "Space Grotesk", sans-serif`, F2 = `500 ${Math.round(23 * u)}px "JetBrains Mono", monospace`, F0 = `600 ${Math.round(21 * u)}px "Space Grotesk", sans-serif`;
+    const l1 = linhas(L.t || '', F1), l2 = L.s ? linhas(L.s, F2) : []; let y = H - 74 * u - l2.length * 31 * u - (l1.length - 1) * 50 * u;
+    g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14 * u;
+    if (L.k) { g.font = F0; g.fillStyle = '#ffb27a'; g.fillText(String(L.k), x, y - 52 * u); } else { g.fillStyle = '#f0893c'; g.fillRect(x, y - 62 * u, 46 * u, 4 * u); }
+    g.fillStyle = '#fff'; g.font = F1; for (const l of l1) { g.fillText(l, x, y); y += 50 * u; } y -= 14 * u;
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.font = F2; for (const l of l2) { g.fillText(l, x, y); y += 31 * u; }
     g.restore();
   }
 }
@@ -2476,7 +2521,7 @@ goView(firstView, true); updSun(true);
 window.__goto = (pos, tgt) => { tween = null; camera.position.copy(V(...pos)); controls.target.copy(V(...tgt)); controls.update(); hint(tgt[0], tgt[1]); };
 window.__tiles = () => TILES.map(t => ({ id: t.id, st: t.st }));
 window.__cam = () => { const x = camera.position.x, y = -camera.position.z; const n = nearestAxis(x, y); return { pos: [x, y, camera.position.y].map(v => +v.toFixed(2)), axis: n && `${n.P} ${estStr(n.m)} D=${n.D.toFixed(2)}` }; };
-$('loadingSub').textContent = TILES.length ? 'carregando o primeiro trecho…' : '';
+$('loadingSub').textContent = TILES.length ? 'Chegando trecho a trecho' : '';
 const tilesDone = loadTiles();
 $('qBtn').textContent = 'Qualidade: ' + (Q_ALTA ? 'Alta' : 'Leve') + ' → mudar para ' + (Q_ALTA ? 'Leve' : 'Alta');
 $('qBtn').onclick = () => { try { localStorage.setItem(Q_KEY, Q_ALTA ? 'leve' : 'alta'); } catch { } const u = new URL(location.href); u.searchParams.delete('q'); try { location.replace(u.toString()); } catch { location.reload(); } };

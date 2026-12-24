@@ -254,6 +254,7 @@ export function criarCine(ctx) {
     varreduraDesligar(); brilhoDesfazer(); if (R && R.fatiaM != null) { ctx.fatia(null); R.fatiaM = null; }
     if (R && R.camadasAntes) for (const k in GRP) GRP[k].visible = R.camadasAntes[k];
     if (R) { R.ultimo = null; R.camadasAntes = null; R.op = null; R.nv = undefined; R.ex = undefined; }
+    _sol.h = null; _sol.regen = null;   // a próxima apresentação manda no sol de novo
     ctx.nevoa(null); ctx.exposicao(null); ctx.nevoaCor(null); if (R && R.sombra !== 'null') { ctx.sombra(null); R.sombra = 'null'; }
     camera.up.set(0, 1, 0); if (camera.fov !== 45) { camera.fov = 45; camera.updateProjectionMatrix(); }
     ctx.opacidade(1); ctx.invalidarSombra(); ctx.invalidar(3);
