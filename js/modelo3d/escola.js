@@ -266,6 +266,14 @@ export async function criarEscola(ctx) {
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= aoC; reflectedLight.indirectSpecular *= aoC;'); };
   mChao.customProgramCacheKey = () => 'escola-chao-2';
   const chao = new THREE.Mesh(chaoG, mChao); chao.name = 'escola_chao'; chao.receiveShadow = true; chao.castShadow = true; grupo.add(chao);
+  /* o chão medido do entorno fica mais alto (ou mais baixo) que o do projeto: na borda, o barranco que fecha o degrau. Cotas do entorno em
+     `encosto`, medidas por ferramentas/modelo3d-encosto.mjs */
+  if (J.encosto) { const Y = new Map(J.encosto.i.map((i, k) => [i, J.encosto.y[k] / 100])), p = [], c = [], q = (x, r) => x >= 0 && r >= 0 && x < W && r < T.h && Q[r * W + x], G = MT.grama[6], B = SOLO.aterro;
+    const face = (a, b) => { if (!Y.has(a) || !Y.has(b)) return; const v = [a, b].map(i => { const f = T.cobre[i] ? T.piso[i] : T.h2[i], e = Y.get(i); return [X[i], T.z - (i / W | 0) * T.passo, Math.min(f, e, H0[i], H1[i]) - .06, Math.max(f, e) + .015]; }); if (v[0][3] - v[0][2] < .08 && v[1][3] - v[1][2] < .08) return;
+      const [A, D] = v; for (const [w, alto] of [[A, 0], [D, 0], [A, 1], [D, 0], [D, 1], [A, 1]]) { p.push(w[0], w[2 + alto], w[1]); const t = alto ? 1 : .25 * Math.sin(w[0] * 7 + w[1] * 5) ** 2; c.push(...G.map((g, k) => (g * t + B[k] * (1 - t)) * (alto ? .55 : .7))); } };
+    for (let r = 0; r <= T.h - 1; r++) for (let x = 0; x < W; x++) { const i = r * W + x; if (r < T.h - 1 && !!q(x, r) !== !!q(x - 1, r)) face(i, i + W); if (x < W - 1 && !!q(x, r) !== !!q(x, r - 1)) face(i, i + 1); }
+    if (p.length) { const g = guarda(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, k) => k % 3 === 1 ? 1 : 0), 3));
+      const m = new THREE.Mesh(g, guarda(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }))); m.name = 'escola_encosto'; m.receiveShadow = true; grupo.add(m); } }
   const viz = new Int32Array(NC).fill(-1); for (let i = W; i < NC - W; i++) if (!T.cobre[i]) viz[i] = [i - 1, i - W, i - W - 1, i + 1, i + W, i - 2].find(j => T.cobre[j]) ?? -1;
   const WD = .35, CAPA = .30, meia = THREE.DataUtils.toHalfFloat;
   function terra() {
@@ -303,7 +311,10 @@ export async function criarEscola(ctx) {
         const b = e.bb; g.boundingSphere = new THREE.Sphere(new V3((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2), Math.hypot(b[3] - b[0], b[4] - b[1] + 1.8, b[5] - b[2]) / 2); const m = new THREE.Mesh(g, mB); m.name = e.id; m.raycast = () => {}; m.receiveShadow = true; m.visible = false; m.userData.k = k; grupo.add(m); barras.push(m); });
       if (t != null) aplica(); }).catch(e => { obra = null; throw e; });
   }
+  // o entorno medido tem os muros de antes da obra (com as pinturas): ficam de pé até a demolição do cronograma e não existem na obra pronta
+  const med = ctx.grupo.med.userData, antesDaDemolicao = sim => { if (!!med.escolaAntes === sim) return; med.escolaAntes = sim; if (med.antesDaObra) med.antesDaObra(sim); };
   function aplica() {
+    antesDaDemolicao(t != null && t <= pl.B.A09.es);
     J.elems.forEach((e, k) => { const a = k * 4, on = naPista.has(k) ? 0 : t == null ? (e.p === 'pronto' ? 1 : 0) : e.on ? prog(e.on) : 1, of = e.off ? (t == null ? 1 : prog(e.off)) : 0; aE[a] = on; aE[a + 1] = of; aE[(512 + k) * 4] = t != null && ((on > 0 && on < 1) || (of > 0 && of < 1)) ? .22 : 0; }); tE.needsUpdate = true; U.uObra.value = t == null ? 0 : 1;
     for (const m of barras) { const e = J.elems[m.userData.k], c = e.conc != null ? ID[e.conc] : -1; m.visible = t != null && aE[m.userData.k * 4] > 0 && !(c >= 0 && aE[c * 4] >= 1); }
     const o = pecas.find(m => m.name === 'escola_obra'); if (o) o.visible = t != null;
@@ -327,7 +338,7 @@ export async function criarEscola(ctx) {
         const k = h.object.geometry.attributes.aEl.getX(h.face.a), e = J.elems[k], a = k * 4; if (!(aE[a] > 0) || aE[a + 1] >= 1) continue; const at = e.on && pl.B[e.on[0]], sa = e.off && pl.B[e.off[0]], L = [], dt = s => s.split('-').reverse().join('/'); if (e.info) L.push(['Peça', e.info]); L.push(['Topo', (750 + e.y[1]).toFixed(2).replace('.', ',') + ' m']);
         if (at) L.push(['Previsto', `${at.nome} · ${dt(pl.dias[at.es])} a ${dt(pl.dias[at.ef - 1])}`]); if (sa) L.push(['Sai em', `${sa.nome} · ${dt(pl.dias[sa.es])}`]); L.push(['Executado', 'não está aqui: veja os lançamentos do RDO']); return { dist: h.distance, ponto: h.point, info: { disc: 'Escola · previsto no cronograma', t: e.nome || e.id, rows: L, src: 'modelo 4D da escola' } }; }
       return null; },
-    dispor() { morto = true; grupo.removeFromParent(); for (const x of lixo) x.dispose?.(); tex.c.dispose(); tex.n.dispose(); } };
+    dispor() { morto = true; antesDaDemolicao(false); grupo.removeFromParent(); for (const x of lixo) x.dispose?.(); tex.c.dispose(); tex.n.dispose(); } };
 }
 
 /* ---------- o encaixe no visor (js/modelo3d/modulos.js) ---------- */

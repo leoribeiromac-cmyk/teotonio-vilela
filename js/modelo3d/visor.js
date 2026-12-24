@@ -1231,10 +1231,12 @@ const MODS = criarModulos(MODS_DEF, { THREE, M, V, ALN, camera, controls, render
   lerPacote: async u => { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return desempacotar(await gunzip(await r.arrayBuffer())); },
   /** some com as peças repetidas (árvore, carro, arbusto) cujo pé cai em testa(x, z); devolve quem as repõe */
   semInstancias: (camadas, testa) => {
+    // a mesma peça pode ser tirada por dois módulos (o entorno e o cronograma da escola): só volta quando o último a soltar
     const volta = [], m = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
-    for (const id of camadas) GRP[id]?.traverse(o => { if (!o.isInstancedMesh) return; const g = [];
-      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const e = m.elements; if ((e[0] || e[1] || e[2]) && testa(e[12], e[14])) { g.push([i, m.clone()]); o.setMatrixAt(i, zero); } }
-      if (g.length) { o.instanceMatrix.needsUpdate = true; volta.push(() => { for (const [i, k] of g) o.setMatrixAt(i, k); o.instanceMatrix.needsUpdate = true; }); } });
+    for (const id of camadas) GRP[id]?.traverse(o => { if (!o.isInstancedMesh) return; const F = o.userData.tiradas ??= new Map(), g = [];
+      for (let i = 0; i < o.count; i++) { const ja = F.get(i); if (ja) m.copy(ja.m); else o.getMatrixAt(i, m); const e = m.elements; if (!(e[0] || e[1] || e[2]) || !testa(e[12], e[14])) continue;
+        g.push(i); if (ja) ja.n++; else { F.set(i, { m: m.clone(), n: 1 }); o.setMatrixAt(i, zero); } }
+      if (g.length) { o.instanceMatrix.needsUpdate = true; volta.push(() => { for (const i of g) { const q = F.get(i); if (q && !--q.n) { o.setMatrixAt(i, q.m); F.delete(i); } } o.instanceMatrix.needsUpdate = true; }); } });
     return () => volta.splice(0).forEach(f => f()); },
   mascara: (qual, tex, caixa) => { const m = MASCARA['m' + qual], c = MASCARA['c' + qual].value, antes = m.value, vt = c.clone(); m.value = tex; c.set(...caixa); return () => { m.value = antes; c.copy(vt); }; },
   tirar: o => { const no = x => { while (x) { if (x === o) return true; x = x.parent; } return false; };

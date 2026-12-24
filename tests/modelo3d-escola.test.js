@@ -26,6 +26,8 @@ const modulo = f => import('data:text/javascript;base64,' + fs.readFileSync(path
 
   ok('nem comentário de contrato ou de preço nas fichas', !J.elems.some(e => /preço|contrato|TA \d|a confirmar/i.test(e.info || '')));
 
+  ok('a cota do chão medido na borda está guardada (ferramentas/modelo3d-encosto.mjs)', J.encosto && J.encosto.i.length > 500 && J.encosto.i.length === J.encosto.y.length);
+
   console.log('\nPEÇAS');
   const ids = new Set(J.elems.map(e => e.id)), at = new Set(J.cronograma.atividades.map(a => a.id));
   ok('a avenida do 4D não veio (guias e pista são as do modelo)', !J.elems.some(e => /GUIA/.test(e.id)));

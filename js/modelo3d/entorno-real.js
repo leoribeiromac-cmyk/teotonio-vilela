@@ -604,12 +604,15 @@ async function abrirModulo(ctx) {
     }), ctx.modeloPronto()]);                                     // baixa enquanto a avenida termina; entra depois: o terreno e as casas que ele troca já têm de estar na cena
   g.position.copy(des); ctx.por('med', g); g.updateMatrixWorld(true);
   const api = g.userData.api; let volta = cobre(g, ctx, des), solto = false; api.noCaminho(false); api.detalhe(ctx.camera, 0);
+  // o muro azul, as pinturas e o portão que o projeto demole: a escola (escola.js) diz se o dia dela é de antes da demolição. Sem ela, não aparecem
+  const med = ctx.grupo.med.userData, antes = sim => { api.esconder(['ES-MURO2', 'ES-MURO2-OCULTO', 'ES-PORTAO-EE'], !sim); ctx.invalidarSombra(); ctx.invalidar(3); };
+  med.antesDaObra = antes; antes(!!med.escolaAntes);
   // parte do chão medido só chega na segunda etapa: a planta dele é refeita, senão o terreno do modelo fica por cima (a cunha laranja atrás da escola)
   api.tudoPronto.then(() => { if (solto) return; volta(); volta = cobre(g, ctx, des); ctx.invalidarSombra(); ctx.invalidar(3); }, () => {});
   return {
     passo() { const mudou = api.detalhe(ctx.camera); if (api.chegou) api.chegou(ctx.camera); return !!mudou; },
     tocar(raio, camera, tela) { const h = api.tocar(raio, camera, tela); return h && { ...h, info: h.info || ficha(api.elementos[h.el]) }; },
-    descartar() { solto = true; volta(); api.dispor(); },
+    descartar() { solto = true; delete med.antesDaObra; volta(); api.dispor(); },
   };
 }
   // planta do chão medido, em quadros de 0,5 m: onde ele existe, saem o terreno, as casas de OSM, a vegetação sorteada e os arbustos do modelo

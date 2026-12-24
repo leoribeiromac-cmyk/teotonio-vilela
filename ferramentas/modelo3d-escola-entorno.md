@@ -45,6 +45,14 @@ O módulo mostra a peça do 4D e esconde a do app. A decisão de qual vale é da
 No trecho norte, entre as estacas 232 e 239, a pista de projeto fica 0,25 a 0,88 m acima do terreno de
 23/10. É o projeto: não se corrige.
 
+## Onde a escola e o entorno se encontram
+
+- **Muro azul, pinturas e portão antigos** (`ES-MURO2`, `ES-MURO2-OCULTO`, `ES-PORTAO-EE`): são os que o projeto demole. Só
+  aparecem com o cronograma previsto aberto, até começar a demolição (A09). Quem manda é a escola (`med.escolaAntes`).
+- **Degrau do chão**: o medido fica até 1,3 m acima do chão de projeto atrás do muro D. O barranco que fecha isso sai de
+  `escola/index.json` › `encosto`. Reimportou a escola ou trocou o entorno: `node ferramentas/modelo3d-encosto.mjs` e
+  depois `modelo3d-listar.py` (o importador da escola apaga o `encosto`; o teste acusa).
+
 ## Privacidade dos atlas
 
 A limpeza é feita na ORIGEM (o pacote do entorno), não aqui. Só a versão 1798126065-54e1 ou mais nova
