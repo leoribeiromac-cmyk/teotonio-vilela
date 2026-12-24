@@ -459,3 +459,47 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   grupo.userData = { api, manifesto: man, get bytes() { return lidos[1] + lidos[2]; } };
   return grupo;
 }
+
+/* ---------- o encaixe no visor (js/modelo3d/modulos.js) ---------- */
+export { abrirModulo as abrir };
+async function abrirModulo(ctx) {
+  await ctx.modeloPronto();                                       // o terreno e as casas que ele troca já têm de estar na cena
+  const { THREE } = ctx, des = new THREE.Vector3(...ctx.def.desloc);
+  const g = await carregarEntorno(THREE, new URL('entorno-real/', ctx.dados).href, {
+      desloc: des, etapas: true, estado: 'projeto', leve: !ctx.alta, juntar: true, detalheChao: ctx.alta ? 1 : .8, sombras: true, anisotropia: ctx.alta ? 8 : 4,
+      mascara: { uniforms: { mEsc: ctx.MASCARA.mEsc, cEsc: ctx.MASCARA.cEsc, mEnt: ctx.MASCARA.mEnt, cEnt: ctx.MASCARA.cEnt }, glsl: ctx.MASC_GLSL },
+      luzFoto: 1 / ctx.renderer.toneMappingExposure, folhagem: { ganho: 1.75, sat: 1 },          // a luz que veio na foto não passa pelo sol daqui: compensa a exposição do visor
+      camadas: ['edificacoes', 'muros', 'terreno', 'terreno_escola', 'corte_projeto', 'fundo', 'mata', 'fundo_mata', 'arvores_lote', 'arvores', 'fundo_arvores', 'postes', 'fios'],
+      invalidar: () => ctx.invalidar(2), aoEtapa: () => { ctx.invalidarSombra(); ctx.invalidar(3); }, aquecer: t => ctx.renderer.initTexture(t),
+    });
+  g.position.copy(des); ctx.por('med', g); g.updateMatrixWorld(true);
+  const api = g.userData.api, volta = cobre(g, ctx, des); api.noCaminho(false); api.detalhe(ctx.camera, 0);
+  return {
+    passo() { const mudou = api.detalhe(ctx.camera); if (api.chegou) api.chegou(ctx.camera); return !!mudou; },
+    tocar(raio, camera, tela) { const h = api.tocar(raio, camera, tela); return h && { ...h, info: h.info || ficha(api.elementos[h.el]) }; },
+    descartar() { volta(); api.dispor(); },
+  };
+}
+  // planta do chão medido, em quadros de 0,5 m: onde ele existe, saem o terreno, as casas de OSM, a vegetação sorteada e os arbustos do modelo
+function cobre(g, ctx, des) {
+  const { THREE, GRP } = { ...ctx, GRP: ctx.grupo };
+    const L = .5, x0 = -420, z1 = 420, W = 1680, H = 1680, a = new Uint8Array(W * H), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    g.traverse(o => { if (!o.isMesh || !o.geometry.index || !o.userData.chao) return; const P = o.geometry.attributes.position, I = o.userData.chao; o.updateMatrix();
+      for (let i = 0; i < I.length; i += 3) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, I[i + k]).applyMatrix4(o.matrix); const [A, B, C] = v.map(p => [(p.x - x0) / L, (z1 - p.z) / L]), d = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if (Math.abs(d) < 1e-6) continue;
+        for (let y = Math.max(0, Math.ceil(Math.min(A[1], B[1], C[1]) - .5)); y <= Math.min(H - 1, Math.floor(Math.max(A[1], B[1], C[1]) - .5)); y++) for (let x = Math.max(0, Math.ceil(Math.min(A[0], B[0], C[0]) - .5)); x <= Math.min(W - 1, Math.floor(Math.max(A[0], B[0], C[0]) - .5)); x++) { const px = x + .5, py = y + .5, s = ((px - A[0]) * (C[1] - A[1]) - (py - A[1]) * (C[0] - A[0])) / d, t = ((B[0] - A[0]) * (py - A[1]) - (B[1] - A[1]) * (px - A[0])) / d; if (s >= 0 && t >= 0 && s + t <= 1) a[y * W + x] = 255; } } });
+    const tex = new THREE.DataTexture(a, W, H, THREE.RedFormat, THREE.UnsignedByteType); tex.unpackAlignment = 1; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
+    const tem = (x, z) => { const i = Math.floor((x - des.x - x0) / L), j = Math.floor((z1 - (z - des.z)) / L); return i >= 0 && j >= 0 && i < W && j < H && a[j * W + i] > 0; };
+    const desfaz = [ctx.mascara('Ent', tex, [x0 + des.x, z1 + des.z, W * L, H * L]), () => tex.dispose()];
+    desfaz.push(ctx.semInstancias(['edi', 'ent', 'ilus'], tem));
+    for (const id of ['edi']) GRP[id]?.traverse(o => {
+      if (id === 'edi' && o.isMesh && o.userData.faceB) {                                      // casas de OSM juntas numa malha: some a casa que tem chão medido embaixo
+        const P = o.geometry.attributes.position, F = o.userData.faceB, q = new Map(); for (let f = 0; f < F.length; f++) for (let k = 0; k < 3; k++) { const s = q.get(F[f]) || q.set(F[f], [0, 0]).get(F[f]); s[1]++; if (tem(P.getX(f * 3 + k), P.getZ(f * 3 + k))) s[0]++; }
+        const copia = P.array.slice(); let n = 0; for (let f = 0; f < F.length; f++) { const s = q.get(F[f]); if (s[0] > s[1] * .35) { n++; for (let k = 3; k < 9; k++) P.array[f * 9 + k] = P.array[f * 9 + k % 3]; } } if (n) { P.needsUpdate = true; desfaz.push(() => { P.array.set(copia); P.needsUpdate = true; }); } } });
+    return () => desfaz.forEach(f => f());
+  }
+  function ficha(e) {
+    if (!e) return null; const s = { medido: 'medido nas fotos do voo', estimado: 'estimado', ilustrativo: 'ilustrativo', 'sem foto': 'sem foto', projeto: 'projeto' }[e.sit] || e.sit;
+    const L = [['Situação', s]]; if (e.em) L.push(['Erro provável', String(e.em).replace('.', ',') + ' m']); if (e.h) L.push(['Altura', String(e.h).replace('.', ',') + ' m']);
+    return { disc: 'Entorno medido', t: e.nome || e.id, rows: L, src: 'fotos do voo de 23/10/2026 · contorno: © colaboradores do OpenStreetMap (ODbL) e mapa digital da Prefeitura de São Paulo' };
+  }
+

@@ -213,3 +213,28 @@ export async function criarEscola(ctx) {
       return null; },
     dispor() { morto = true; grupo.removeFromParent(); for (const x of lixo) x.dispose?.(); tex.c.dispose(); tex.n.dispose(); } };
 }
+
+/* ---------- o encaixe no visor (js/modelo3d/modulos.js) ---------- */
+// os muros B, C e D e a rampa do modelo saem: os da escola são os mesmos, com o que veio depois
+const REPETE = /^(Muros B e C –|Muro D –|Entrada da rampa da escola|Rampa de pedestres da escola)/;
+export async function abrir(ctx) {
+  await ctx.modeloPronto();                                       // as peças que ele troca já têm de estar na cena
+  const api = await criarEscola({ ...ctx, base: new URL('escola/', ctx.dados).href, des: new ctx.THREE.Vector3(...ctx.def.desloc), Q_ALTA: ctx.alta });
+  ctx.por('esc', api.grupo); api.grupo.updateMatrixWorld(true);
+  const saem = ctx.pickables.filter(o => o.visible && o.userData.info && REPETE.test(o.userData.info.t)); for (const o of saem) o.visible = false;
+  const desfaz = ctx.mascara('Esc', api.mascara.tex, api.mascara.caixa);
+  let painel = null, rdo = null, frente = null;
+  // no cronograma, as árvores que o projeto ainda vai plantar e os carros ilustrativos saem da frente da obra
+  const d = ctx.def.desloc, limpaFrente = sim => { if (sim && !frente) frente = ctx.semInstancias(['pai', 'ilus'], (x, z) => x - d[0] > -24 && x - d[0] < 12 && z - d[2] > -52 && z - d[2] < 34); else if (!sim && frente) { frente(); frente = null; } ctx.invalidarSombra(); ctx.invalidar(3); };
+  /* Com a linha do tempo do RDO ligada, a escola volta ao que era antes da obra: ali só vale o que foi
+     LANÇADO, e mostrar muro pronto numa data passada seria dizer que ele existia. */
+  const assenta = () => { if (!painel || !painel.aberto) limpaFrente(false); if (!painel || !painel.aberto) api.mostrarDia(rdo ? 0 : null).catch(() => { }); };
+  return {
+    escola: api,
+    data(iso) { rdo = iso; if (iso && painel) painel.fechar(); assenta(); },
+    tocar: raio => api.tocar(raio),
+    async botao() { if (!painel) { const m = await import(new URL('./escola-prevista.js' + ctx.versao, import.meta.url).href); painel = painel || m.criarPainel(api, ctx, assenta); } limpaFrente(true); painel.abrir(); },
+    fecharBotao() { if (painel) painel.fechar(); },
+    descartar() { if (painel) painel.dispor(); if (frente) frente(); desfaz(); for (const o of saem) o.visible = true; api.dispor(); },
+  };
+}

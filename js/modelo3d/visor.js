@@ -42,6 +42,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+// os módulos do visor levam a mesma ?v= dele (e estão na lista do botão Offline, em tela.js)
+const VER = new URL(import.meta.url).search;
+const peca = n => import(new URL('./' + n + '.js' + VER, import.meta.url).href);
+const [{ lerModulos, criarModulos }, CHAO, VERDE, VIDA, MOBI, LUZ] = await Promise.all(['modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz'].map(peca));
 
 const $ = id => document.getElementById(id);
 // ---------- de onde vem o modelo: modelo3d/<obra>/ (o id só leva letra, número e traço)
@@ -493,15 +497,14 @@ const LYR = [
   { id: 'ter', code: '5T', name: 'Terreno e taludes', sw: '#5f7a38', on: true },
   { id: 'exi', code: 'CAD', name: 'Cadastro existente', sw: '#9c8f7e', on: false },
   { id: 'edi', code: 'OSM', name: 'Edificações existentes (OSM/PMSP)', sw: '#cdb89c', on: true },
-  { id: 'med', code: 'MED', name: 'Entorno medido (fotos do voo)', sw: '#b98a63', on: true },
-  { id: 'esc', code: '4D', name: 'Escola: muros, escada e rampas (previsto)', sw: '#4d79b8', on: true },
   { id: 'est', code: 'EST', name: 'Estacas das pistas', sw: '#c85e14', on: true },
   { id: 'rdo', code: 'RDO', name: 'Serviços lançados (RDO)', sw: '#e0662a', on: true },
   { id: 'fot', code: 'FOT', name: 'Fotos do RDO', sw: '#2f6fd0', on: true },
   { id: 'ilus', code: '—', name: 'Arbustos, carros e pessoas (ilustrativo)', sw: '#8a8f94', on: true },
 ];
 if (Q_ALTA) LYR.push({ id: 'ent', code: '—', name: 'Entorno ilustrativo (terreno e vegetação)', sw: '#6f8f4a', on: true });
-let MODULOS = null;   // escola e entorno medido (modulos.js), depois que os trechos chegam
+const MODS_DEF = await lerModulos(BASE, Q_ALTA);   // escola, entorno medido…: ver js/modelo3d/modulos.js
+for (const d of MODS_DEF) for (const c of d.camadas || []) if (/^[a-z]\w*$/i.test(c.id) && !LYR.some(l => l.id === c.id)) LYR.push({ id: c.id, code: esc(c.code || '—'), name: esc(c.name || c.id), sw: /^#[0-9a-f]{3,8}$/i.test(c.sw) ? c.sw : '#8a8f94', on: c.on !== false });
 const GRP = {}; for (const l of LYR) { GRP[l.id] = new THREE.Group(); GRP[l.id].name = l.id; GRP[l.id].visible = l.on; scene.add(GRP[l.id]); }
 const pickables = [], searchIdx = [];
 const normTxt = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -1206,6 +1209,28 @@ function consolidar(gid) {
 { const t0 = performance.now(); const n = ['siv', 'dre', 'urb', 'sih', 'est'].reduce((a, g) => a + consolidar(g), 0);
   window.__consolidados = { pecas: n, ms: Math.round(performance.now() - t0) }; }
 
+// ---------- módulos de fora (js/modelo3d/modulos.js): o visor empresta a cena, a busca e o toque
+const MODS = criarModulos(MODS_DEF, { THREE, M, V, ALN, camera, controls, renderer, scene, alta: Q_ALTA, versao: VER, grupo: GRP, addTo, lerArquivo, invalidar, invalidarSombra,
+  gz: (x, y) => { const h = sampleTop(x, y, TOP); return h ? h.z : groundZ(x, y); },
+  esconder: (id, sim) => { if (GRP[id]) { GRP[id].visible = !sim; const c = $('L_' + id); if (c) c.checked = !sim; invalidarSombra(); invalidar(); } },
+  // para quem SUBSTITUI peças do modelo: a máscara de chão, as peças tocáveis e o leitor de .bin
+  modeloPronto: () => new Promise(r => { const v = () => carregando ? setTimeout(v, 200) : r(); v(); }),
+  dados: new URL(BASE, location.href).href, pickables, MASC_GLSL, MASCARA, painel: $('views'), voar: (p, q) => { pressView(null); stopDrive(); flyTo(V(...p), V(...q)); }, avisarApp,
+  lerPacote: async u => { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return desempacotar(await gunzip(await r.arrayBuffer())); },
+  /** some com as peças repetidas (árvore, carro, arbusto) cujo pé cai em testa(x, z); devolve quem as repõe */
+  semInstancias: (camadas, testa) => {
+    const volta = [], m = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const id of camadas) GRP[id]?.traverse(o => { if (!o.isInstancedMesh) return; const g = [];
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const e = m.elements; if ((e[0] || e[1] || e[2]) && testa(e[12], e[14])) { g.push([i, m.clone()]); o.setMatrixAt(i, zero); } }
+      if (g.length) { o.instanceMatrix.needsUpdate = true; volta.push(() => { for (const [i, k] of g) o.setMatrixAt(i, k); o.instanceMatrix.needsUpdate = true; }); } });
+    return () => volta.splice(0).forEach(f => f()); },
+  mascara: (qual, tex, caixa) => { const m = MASCARA['m' + qual], c = MASCARA['c' + qual].value, antes = m.value, vt = c.clone(); m.value = tex; c.set(...caixa); return () => { m.value = antes; c.copy(vt); }; },
+  tirar: o => { const no = x => { while (x) { if (x === o) return true; x = x.parent; } return false; };
+    for (let i = pickables.length - 1; i >= 0; i--) if (no(pickables[i])) pickables.splice(i, 1);
+    for (let i = searchIdx.length - 1; i >= 0; i--) if (no(searchIdx[i].o)) searchIdx.splice(i, 1); } });
+window.__mods = MODS;
+window.addEventListener('pagehide', e => { if (!e.persisted) MODS.descartar(); });
+
 // ---------- title, layers UI
 $('ttl').textContent = M.title || 'Modelo 3D'; $('sub').textContent = M.subtitle || '';
 $('tbPD').textContent = ALN.PD ? `${estStr(ALN.PD.m0)} → ${estStr(ALN.PD.m1)}` : '—';
@@ -1214,7 +1239,7 @@ const lyrlist = $('lyrlist');
 for (const l of LYR) {
   const row = document.createElement('label'); row.className = 'lyr'; row.htmlFor = 'L_' + l.id;
   row.innerHTML = `<span class="sw" style="background:${l.sw}"></span><span class="code">${l.code}</span><span>${l.name}</span><input type="checkbox" id="L_${l.id}" ${l.on ? 'checked' : ''}>`;
-  lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { GRP[l.id].visible = ev.target.checked; invalidarSombra(); if (MODULOS) MODULOS.camada(l.id, ev.target.checked); });
+  lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { GRP[l.id].visible = ev.target.checked; invalidarSombra(); invalidar(); });
   if ((l.id === 'rdo' || l.id === 'fot') && !EMBED) row.hidden = true;   // fora do app não há RDO para mostrar
 }
 const hud = $('hud'); const tHud = $('toggleHud');
@@ -1311,11 +1336,12 @@ renderer.domElement.addEventListener('pointerup', e => {
   // não a ficha "elemento ilustrativo"; só tocando o ilustrativo sozinho é que a ficha dele aparece
   ray.setFromCamera(ndc, camera); const hits = ray.intersectObjects(pickables.filter(isVis), true);
   let hit = hits.find(h => !ehIlustrativo(h.object)) || hits[0];
-  const hm = MODULOS && MODULOS.tocar(ray, { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height });   // escola e entorno medido
+  const hm = MODS.tocar(ray, { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height });   // escola e entorno medido
   if (hm && !(hit && hit.distance <= hm.dist)) hit = { object: { userData: { info: hm.info }, parent: null }, distance: hm.dist, point: hm.ponto };
   if (window.__measureClick && window.__measureClick(hit)) return;
   const pin = pinNoPonto(e.clientX, e.clientY, hit);
   if (pin != null) { showInfo(RDO.infos[pin]); return; }
+  const fm = hit && MODS.toque(hit); if (fm) { showInfo(fm); return; }
   showInfo(hit ? infoOf(hit.object, hit.object.userData.faceB ? hit.object.userData.faceB[hit.faceIndex] : hit.instanceId) : null);
 });
 // ---------- mouse navigation (AutoCAD-style)
@@ -2097,6 +2123,7 @@ window.addEventListener('message', e => {
     $('carimbo').hidden = !cb; $('carimboT').textContent = cb ? String(cb.t || '') : ''; $('carimboS').textContent = cb ? String(cb.s || '') : '';
     // já, e não num setTimeout: o 'ir' que o app manda logo depois tem de achar as faixas NOVAS
     clearTimeout(RDO.timer); montarRDO();
+    { const iso = /^\d{4}-\d{2}-\d{2}$/.test(d.data || '') ? d.data : null; if (iso !== RDO.data) { RDO.data = iso; MODS.data(iso); } }
   } else if (d.tipo === 'miniaturas') mostrarMiniaturas(d);
   else if (d.tipo === 'ir') irPara(d);
   else if (d.tipo === 'soltar') { RDO.sel = null; RDO.aberta = null; marcarSel(); info.hidden = true; }   // o app fechou a estaca
@@ -2328,6 +2355,7 @@ async function apresentar({ gravar = false } = {}) {
   APRES.antes = { pos: camera.position.clone(), alvo: controls.target.clone(), hora: +$('sunH').value,
                   opac: +$('opac').value / 100, plano: planeMesh.visible, clip: clipOn, anel: marker.visible, med: mGroup.visible };
   planeMesh.visible = false; marker.visible = false; mGroup.visible = false; if (clipOn) applyClip(false);
+  MODS.fecharBotoes();
   APRES.on = true; APRES.abrindo = false; APRES.t0 = performance.now(); APRES.pausaEm = 0; APRES.dur = R.dur; APRES.planos = c.planos; APRES.leg = -1;
   controls.enabled = false; document.documentElement.classList.add('cine-on'); cineUI.hidden = false;
   $('cineGrav').hidden = !APRES.grav;
@@ -2423,7 +2451,7 @@ if (PARAMS.get('cine') === '1') {
 function prepararQuadro(now) {
   sky.position.copy(camera.position); if (sky.userData.dome) sky.userData.dome.position.copy(camera.position); updSun();
   camera.getWorldDirection(_d); const bearing = Math.atan2(_d.x, -_d.z); needle.setAttribute('transform', `rotate(${-bearing * 180 / Math.PI})`);
-  mmMaybe(now); if (MODULOS) MODULOS.quadro(now);
+  mmMaybe(now);
 }
 renderer.setAnimationLoop(() => {
   if (window.__pause || document.hidden) return;   // test harness: no frames while loading · aba escondida: nada
@@ -2437,9 +2465,11 @@ renderer.setAnimationLoop(() => {
   }
   if (aguaNoQuadro(now) && now - ultimoQuadro > 33) { SOLID.agua.normalMap.offset.set((now * 1.2e-5) % 1, (now * 0.8e-5) % 1); invalidar(1); }
   if (carregando && now - ultimoQuadro > 250) invalidar(1);
+  MODS.vigia(now);
   if (sujo <= 0) { quadroAnterior = false; return; }
   sujo--; ultimoQuadro = now;
   prepararQuadro(now);
+  if (MODS.passo(now)) invalidar(1);
   renderNow();
   if (APRES.grav) gravacaoQuadro();
   // o aviso de "pesada" mede quadros SEGUIDOS (câmera andando), não o intervalo entre dois toques
@@ -2461,12 +2491,6 @@ $('qBtn').onclick = () => { try { localStorage.setItem(Q_KEY, Q_ALTA ? 'leve' : 
 if (Q_ALTA) { window.__hqDone = false; plantDone = plantEZ(); Promise.all([tilesDone.then(() => loadEntorno()).then(() => loadEdif()), plantDone]).then(() => { window.__hqDone = true; carregando = false; invalidar(3); invalidarSombra(); }); $('sunH').value = 9.5; setSun(true); }
 else { window.__edifDone = false; tilesDone.then(() => loadEdif()).then(() => { window.__edifDone = true; carregando = false; invalidar(3); invalidarSombra(); }); }
 window.__gz = (x, y) => groundZ(x, y);
-/* ---------- MÓDULOS DE CENA: a escola em 4D e o entorno medido
-   Baixados só quando a câmera chega perto ou a camada é ligada (modulos.js). O que o
-   módulo SUBSTITUI no modelo sai enquanto ele está na cena e volta quando ele sai. */
-const CTX_MOD = { THREE, scene, GRP, camera, renderer, invalidar, invalidarSombra, Q_ALTA, V, dados: new URL(BASE, location.href).href, pickables, MASCARA, MASC_GLSL,
-  lerPacote: async u => { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return desempacotar(await gunzip(await r.arrayBuffer())); } };
-if (M.modulos !== false && PARAMS.get('modulos') !== '0') tilesDone.then(() => import(new URL('./modulos.js' + new URL(import.meta.url).search, import.meta.url).href)).then(m => { MODULOS = m.criarModulos(CTX_MOD); window.__modulos = MODULOS; invalidar(2); }).catch(e => console.warn('Módulos não carregados:', e && e.message));
 // pronto para receber o RDO: o app só manda depois disto (antes, ninguém escutava)
 avisarApp({ tipo: 'pronto', eixos: Object.fromEntries(AXES.map(k => [k, [ALN[k].m0, ALN[k].m1]])) });
 // ---------- edificações existentes (OpenStreetMap / mapa digital da PMSP): blocos LOD1 extrudados pela altura do OSM

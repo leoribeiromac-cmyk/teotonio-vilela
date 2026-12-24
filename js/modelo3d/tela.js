@@ -414,6 +414,8 @@ function m3dSincronizar() {
   var D = m3dDados();
   _m3dUltimo = D;
   m3dEnviar({ tipo: 'execucao', faixas: D.faixas, rotulos: m3dRotulosEixos(), carimbo: m3dCarimbo(D),
+    // a data que o 3D está mostrando (null = a obra inteira): é o relógio dos módulos em 4D
+    data: M3D.periodo === 'linha' ? (M3D.ate || m3dHoje()) : M3D.periodo === 'dia' ? (M3D.dia || null) : null,
     resumo: D.faixas.length + ' estaca' + (D.faixas.length !== 1 ? 's' : '') + ' com serviço · ' + m3dDescFiltro() });
   // a transparência só muda quando a frente muda: a linha do tempo sincroniza
   // a cada quadro, e o visor recompilaria os materiais todas as vezes
@@ -1020,6 +1022,8 @@ var M3D_VENDOR = ['vendor/three/three.module.min.js', 'vendor/three/addons/contr
   'vendor/three/addons/shaders/PoissonDenoiseShader.js', 'vendor/three/addons/math/SimplexNoise.js',
   'vendor/three/addons/libs/fflate.module.js'];   // o gzip dos navegadores antigos
 window.M3D_VENDOR = M3D_VENDOR;
+/* As peças do visor (js/modelo3d/): todas levam a ?v= dele. Arquivo novo entra aqui. */
+var M3D_VISOR = ['visor', 'cine', 'modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz', 'escola-prevista'];
 /* Leve ou Alta: a escolha que o visor guardou neste aparelho (Ferramentas ›
    Tela › Qualidade) e, sem escolha, o mesmo palpite que ele faz. */
 function m3dAparelhoFraco() {
@@ -1043,10 +1047,14 @@ window.m3dGuardarOffline = async function () {
     }).map(function (a) { return pasta + a.f; });
     var ver = (document.querySelector('script[src*="js/modelo3d/tela.js"]') || { src: '' }).src.replace(/.*\?v=/, '');
     // o cinema (Apresentar a obra) é importado pelo visor com a mesma ?v= dele
-    var lista = ['modelo3d.html', 'js/modelo3d/visor.js?v=' + ver, 'js/modelo3d/cine.js?v=' + ver,
-      // a escola e o entorno medido são módulos à parte, baixados quando a câmera chega perto
-      'js/modelo3d/modulos.js?v=' + ver, 'js/modelo3d/escola.js?v=' + ver, 'js/modelo3d/entorno-real.js?v=' + ver]
+    var lista = ['modelo3d.html', pasta + 'modulos.json'].concat(M3D_VISOR.map(function (n) { return 'js/modelo3d/' + n + '.js?v=' + ver; }))
       .concat(M3D_VENDOR).concat(alta ? ['vendor/three/ez-tree/ez-tree.es.js'] : []).concat(arqs);
+    // os módulos de fora (escola, entorno…): o código e os dados que cada um declara
+    var mods = await fetch(pasta + 'modulos.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
+    (Array.isArray(mods) ? mods : []).forEach(function (d) {
+      if (!d || !d.arquivo || (d.qualidade === 'alta' && !alta)) return;
+      lista.push(d.arquivo + '?v=' + ver); lista = lista.concat(d.dados || []);
+    });
     var feitos = 0, falhas = 0;
     var mostra = function () { if (b) b.innerHTML = ic('ampulheta') + ' ' + feitos + '/' + lista.length; };
     mostra();
@@ -1130,6 +1138,9 @@ window.addEventListener('message', function (e) {
     if (M3D.apresentando) m3dParar();
     var b = document.getElementById('m3dBtnApresentar');
     if (b) { b.innerHTML = ic(M3D.apresentando ? 'pausa' : 'play') + '<span class="m3d-rot"> ' + (M3D.apresentando ? 'Parar' : 'Apresentar') + '</span>'; b.setAttribute('aria-pressed', String(M3D.apresentando)); }
+  } else if (d.tipo === 'previsto') {
+    // o cronograma PREVISTO da escola abriu no 3D: a linha do que foi LANÇADO sai, para uma data só valer na tela
+    if (d.on) { m3dParar(); if (M3D.periodo === 'linha') m3dFiltro('periodo', 'tudo'); }
   } else if (d.tipo === 'falhou') {
     M3D.falhou = true;
     var r = document.getElementById('m3dResumo');

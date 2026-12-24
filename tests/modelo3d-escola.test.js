@@ -36,7 +36,8 @@ const modulo = f => import('data:text/javascript;base64,' + fs.readFileSync(path
   const F = bin('escola/ferro.bin'); ok('ferro.bin: toda barra pertence a uma armação', J.elems.filter(e => e.p === 'ferro').reduce((s, e) => s + e.sn, 0) === F.n && F.b.length === F.n * 6);
 
   console.log('\nLUGAR');
-  const D = JSON.parse('[' + fs.readFileSync(path.join(RAIZ, 'js/modelo3d/modulos.js'), 'utf8').match(/DESLOC = \[([^\]]+)\]/)[1] + ']');
+  const DEF = JSON.parse(fs.readFileSync(path.join(RAIZ, 'modelo3d/teotonio/modulos.json'), 'utf8')), D = DEF.find(d => d.id === 'escola').desloc;
+  ok('a escola e o entorno medido usam a mesma posição', DEF.every(d => d.desloc.join() === D.join()));
   // o muro D e os muros B e C do modelo do app (dos trechos t01 e t02), na caixa das peças da escola
   const caixa = (arq, re) => { const b = [9e9, 9e9, -9e9, -9e9]; for (const m of bin(arq).mesh) if (m.info && re.test(m.info.t)) for (let i = 0; i < m.p.length; i += 3) { const x = m.p[i], z = -m.p[i + 1]; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } return b; };
   const pec = re => { const b = [9e9, 9e9, -9e9, -9e9]; for (const e of J.elems) if (e.p === 'pronto' && e.m === 'concreto' && re.test(e.id)) { b[0] = Math.min(b[0], e.bb[0] + D[0]); b[1] = Math.min(b[1], e.bb[2] + D[2]); b[2] = Math.max(b[2], e.bb[3] + D[0]); b[3] = Math.max(b[3], e.bb[5] + D[2]); } return b; };
