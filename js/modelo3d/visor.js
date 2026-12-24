@@ -798,9 +798,10 @@ function camVista(k) {
   return { pos, tgt: v.tgt.clone() };
 }
 function goView(k, instant) {
-  const v0 = VIEWS[k]; if (!v0) return; const v = { ...v0, ...camVista(k) }; if (k === 'drenagem') { v.layers = { ilus: false, est: false, ...v.layers }; v.opac = Math.min(v.opac, .2); } pressView(k); $('trechoSel').value = '';
-  // o que a vista anterior escondeu (as árvores, na Drenagem) volta ao sair dela
+  const v0 = VIEWS[k]; if (!v0) return;
+  // o que a vista anterior escondeu (as árvores, na Drenagem) volta ao sair dela — antes do corte, que esconde o que estiver à vista
   if (goView.antes) { for (const id in goView.antes) if (GRP[id].visible === false) { GRP[id].visible = goView.antes[id]; $('L_' + id).checked = goView.antes[id]; } goView.antes = null; }
+  const v = { ...v0, ...camVista(k) }; if (k === 'drenagem') { v.layers = { ilus: false, est: false, ...v.layers }; v.opac = Math.min(v.opac, .2); } pressView(k); $('trechoSel').value = '';
   if (!instant && !RDO.sel) info.hidden = true;   // a ficha era do que estava à vista antes
   if (Object.keys(v.layers).length) { goView.antes = {}; for (const id in v.layers) if (GRP[id]) goView.antes[id] = GRP[id].visible; }
   setOpacity(v.opac); for (const l of LYR) { const want = v.layers[l.id] ?? (k === 'drenagem' ? l.on : null); if (want !== null && want !== undefined) { GRP[l.id].visible = want; $('L_' + l.id).checked = want; } }

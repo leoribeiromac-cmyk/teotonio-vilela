@@ -144,7 +144,7 @@ const RECEITA = {
   c_brita: `vec2 q = parede(nmundo()); vec4 g = grao(q * .26, .2); c = vec3(.215, .205, .190) * (.18 + 1.6 * g.b); chN = (g.rg - .5) * 2.; chR = .95; c *= 1. - .4 * exp(-abs(vC.y) * 70.);`,
   c_subl: `vec2 q = parede(nmundo()); vec4 a = texture2D(cN, q / 2.3), g = grao(q * .8, a.a); c = vec3(.275, .118, .058) * (.60 + .75 * g.b) * (1. + .32 * (a.r - .5)); c *= 1. - .30 * linha(perto(vC.y, .20), .005); c *= 1. - .3 * exp(-abs(vC.y) * 40.); chN = (g.rg - .5) * 1.2; chR = .97;`,
   /* córrego urbano: água barrenta e escura, com esteira de espuma no sentido do fluxo */
-  agua: `vec4 n = texture2D(cN, vW.xz / 7.3), m = texture2D(cN, GIR * vW.xz / vec2(.9, 3.7)); c = mix(vec3(.040, .044, .026), vec3(.072, .066, .040), n.r); float es = smoothstep(.70, .90, m.g * .6 + n.b * .4); c = mix(c, vec3(.30, .30, .26), es * .32); chN = vec2(0.); chR = .07 + .3 * es;`,
+  agua: `vec4 n = texture2D(cN, vW.xz / 7.3), m = texture2D(cN, GIR * vW.xz / vec2(.9, 3.7)); c = mix(vec3(.105, .104, .060), vec3(.175, .155, .092), n.r); float es = smoothstep(.70, .90, m.g * .6 + n.b * .4); c = mix(c, vec3(.30, .30, .26), es * .32); chN = vec2(0.); chR = .07 + .3 * es;`,
 };
 /* piso tátil: L = lado do ladrilho, n = relevos por lado; bolinha (alerta) ou barra (direcional) */
 const tatil = (cor, L, n, barra) => `vec2 p = vC.xy, id = floor(p / ${L}), f = fract(p / ${L}) * ${L}; vec4 nv = texture2D(cN, vW.xz / 1.7), pe = pele(vW.xz, .1); c = vec3(${cor}) * (.86 + .28 * h12(id + 3.)) * (.80 + .4 * pe.b); float passo = ${L} / ${n}, w = max(fwidth(p.x), fwidth(p.y)), vis = clamp(1.5 - w / passo * 2.2, 0., 1.); vec2 g = (fract(f / passo) - .5) * passo;
