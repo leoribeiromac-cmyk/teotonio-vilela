@@ -463,15 +463,14 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
 /* ---------- o encaixe no visor (js/modelo3d/modulos.js) ---------- */
 export { abrirModulo as abrir };
 async function abrirModulo(ctx) {
-  await ctx.modeloPronto();                                       // o terreno e as casas que ele troca já têm de estar na cena
   const { THREE } = ctx, des = new THREE.Vector3(...ctx.def.desloc);
-  const g = await carregarEntorno(THREE, new URL('entorno-real/', ctx.dados).href, {
+  const [g] = await Promise.all([carregarEntorno(THREE, new URL('entorno-real/', ctx.dados).href, {
       desloc: des, etapas: true, estado: 'projeto', leve: !ctx.alta, juntar: true, detalheChao: ctx.alta ? 1 : .8, sombras: true, anisotropia: ctx.alta ? 8 : 4,
       mascara: { uniforms: { mEsc: ctx.MASCARA.mEsc, cEsc: ctx.MASCARA.cEsc, mEnt: ctx.MASCARA.mEnt, cEnt: ctx.MASCARA.cEnt }, glsl: ctx.MASC_GLSL },
       luzFoto: 1 / ctx.renderer.toneMappingExposure, folhagem: { ganho: 1.75, sat: 1 },          // a luz que veio na foto não passa pelo sol daqui: compensa a exposição do visor
       camadas: ['edificacoes', 'muros', 'terreno', 'terreno_escola', 'corte_projeto', 'fundo', 'mata', 'fundo_mata', 'arvores_lote', 'arvores', 'fundo_arvores', 'postes', 'fios'],
       invalidar: () => ctx.invalidar(2), aoEtapa: () => { ctx.invalidarSombra(); ctx.invalidar(3); }, aquecer: t => ctx.renderer.initTexture(t),
-    });
+    }), ctx.modeloPronto()]);                                     // baixa enquanto a avenida termina; entra depois: o terreno e as casas que ele troca já têm de estar na cena
   g.position.copy(des); ctx.por('med', g); g.updateMatrixWorld(true);
   const api = g.userData.api, volta = cobre(g, ctx, des); api.noCaminho(false); api.detalhe(ctx.camera, 0);
   return {

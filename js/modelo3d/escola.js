@@ -218,8 +218,8 @@ export async function criarEscola(ctx) {
 // os muros B, C e D e a rampa do modelo saem: os da escola são os mesmos, com o que veio depois
 const REPETE = /^(Muros B e C –|Muro D –|Entrada da rampa da escola|Rampa de pedestres da escola)/;
 export async function abrir(ctx) {
-  await ctx.modeloPronto();                                       // as peças que ele troca já têm de estar na cena
-  const api = await criarEscola({ ...ctx, base: new URL('escola/', ctx.dados).href, des: new ctx.THREE.Vector3(...ctx.def.desloc), Q_ALTA: ctx.alta });
+  const [api] = await Promise.all([criarEscola({ ...ctx, base: new URL('escola/', ctx.dados).href, des: new ctx.THREE.Vector3(...ctx.def.desloc), Q_ALTA: ctx.alta }),
+    ctx.modeloPronto()]);                                         // baixa enquanto a avenida termina; entra depois: as peças que ele troca já têm de estar na cena
   ctx.por('esc', api.grupo); api.grupo.updateMatrixWorld(true);
   const saem = ctx.pickables.filter(o => o.visible && o.userData.info && REPETE.test(o.userData.info.t)); for (const o of saem) o.visible = false;
   const desfaz = ctx.mascara('Esc', api.mascara.tex, api.mascara.caixa);
