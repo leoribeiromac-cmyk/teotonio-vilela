@@ -5,7 +5,281 @@
  * Software proprietário. O código estar visível não autoriza uso, cópia
  * nem obra derivada — ver LICENSE, na raiz do repositório.
  */
-/* CHÃO — asfalto, concreto, passeio, ciclovia, grama, terra, muros, água e pintura de solo.
+/* CHÃO — asfalto, concreto, passeio, ciclovia, solo, muros, água e pintura de solo.
    Peça do visor do modelo 3D: o visor.js importa este arquivo com a mesma ?v=
-   dele e o botão "Offline" (tela.js, M3D_VISOR) o guarda. */
-export {};
+   dele e o botão "Offline" (tela.js, M3D_VISOR) o guarda.
+
+   COMO FUNCIONA. Nada aqui é imagem baixada: três texturas pequenas nascem no
+   aparelho (grão de agregado, pele de concreto, nuvem de ruído) e o DESENHO
+   (emenda, junta serrada, placa, módulo de guia, furo de tirante, trilha de
+   roda, piso tátil) é conta no fragmento, em metros. Por isso serve ao celular
+   e ao computador com o mesmo código, não pesa no 4G e não se repete.
+   Cada superfície leva o atributo aC (vec4), preenchido ao abrir o trecho:
+     pista e passeio: x = estaca (m) · y = afastamento do eixo (m; o da PE com o
+       sinal trocado, para as faixas das duas pistas caírem no mesmo lado) ·
+       z = distância à guia (m, até 1,3) · w = 1 na faixa da pista
+     guia: x = comprimento ao longo dela · y = altura sobre o pé · z = abaixo do topo
+     muro: x = estaca · y = altura sobre o chão ao lado · z = abaixo do topo
+     piso tátil: x = ao longo da tira · y = através dela
+   SÓ APARÊNCIA: cota, medida e posição são do projeto e não mudam aqui. */
+
+/* ---------- texturas geradas ---------- */
+const sorte = s => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+function ruido(S, per, semente) {   // ruído de valor que fecha nas bordas
+  const r = sorte(semente), L = new Float32Array(per * per), o = new Float32Array(S * S); for (let i = 0; i < L.length; i++) L[i] = r();
+  const I = new Int32Array(S), F = new Float32Array(S); for (let x = 0; x < S; x++) { const q = x * per / S, i = Math.floor(q), f = q - i; I[x] = i; F[x] = f * f * (3 - 2 * f); }
+  for (let y = 0; y < S; y++) { const a = I[y] * per, b = (I[y] + 1) % per * per, v = F[y];
+    for (let x = 0; x < S; x++) { const c = I[x], d = (c + 1) % per, u = F[x]; o[y * S + x] = (L[a + c] * (1 - u) + L[a + d] * u) * (1 - v) + (L[b + c] * (1 - u) + L[b + d] * u) * v; } }
+  return o;
+}
+function fbm(S, per, oit, semente, g = .55) {
+  const o = new Float32Array(S * S); let a = 1; for (let k = 0; k < oit && per < S; k++, per *= 2, a *= g) { const n = ruido(S, per, semente + 31 * k); for (let i = 0; i < o.length; i++) o[i] += a * n[i]; }
+  let m = 0, d = 0; for (const v of o) m += v; m /= o.length; for (const v of o) d += (v - m) * (v - m); d = Math.sqrt(d / o.length) || 1;
+  for (let i = 0; i < o.length; i++) o[i] = Math.min(1, Math.max(0, .5 + (o[i] - m) / d * .2)); return o;   // média ,5 e desvio ,2: os limiares do desenho valem para qualquer semente
+}
+function pedrisco(S, n, semente) {   // agregado: células de Worley → altura e tom de cada pedra
+  const r = sorte(semente), px = new Float32Array(n * n), py = new Float32Array(n * n), tom = new Float32Array(n * n), alt = new Float32Array(n * n), h = new Float32Array(S * S), t = new Float32Array(S * S), c = S / n;
+  for (let i = 0; i < n * n; i++) { px[i] = .1 + r() * .8; py[i] = .1 + r() * .8; const q = r(); tom[i] = q < .62 ? .16 + r() * .22 : q < .9 ? .42 + r() * .22 : .72 + r() * .28; alt[i] = .35 + r() * .65; }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const gx = x / c, gy = y / c, i0 = Math.floor(gx), j0 = Math.floor(gy); let f1 = 9, f2 = 9, k1 = 0;
+    for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) { const k = ((j + n) % n) * n + (i + n) % n, dx = i + px[k] - gx, dy = j + py[k] - gy, d = dx * dx + dy * dy; if (d < f1) { f2 = f1; f1 = d; k1 = k; } else if (d < f2) f2 = d; }
+    const b = Math.min(1, (Math.sqrt(f2) - Math.sqrt(f1)) * 2.6), o = y * S + x; h[o] = b * alt[k1]; t[o] = tom[k1] * (.35 + .65 * b);
+  }
+  return { h, t };
+}
+function rgba(S, h, forca, B, A) {   // relevo em RG (inclinação), dois dados em B e A
+  const o = new Uint8Array(S * S * 4), q = v => Math.max(0, Math.min(255, Math.round(v * 255)));
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x, dx = h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S], dy = h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x];
+    o[4 * i] = q(.5 - dx * forca); o[4 * i + 1] = q(.5 - dy * forca); o[4 * i + 2] = q(B[i]); o[4 * i + 3] = q(A[i]); }
+  return o;
+}
+function pronta(THREE, dados, S, aniso) {
+  const t = new THREE.DataTexture(dados, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
+}
+
+/* ---------- desenho em GLSL ---------- */
+const VERT = 'attribute vec4 aC; varying vec4 vC; varying vec3 vW;';
+const COMUM = `
+varying vec4 vC; varying vec3 vW; uniform sampler2D cG, cC, cN;
+vec2 chN; float chR; float chD;   // inclinação do relevo, rugosidade e distância da câmera
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float linha(float x, float w) { float a = fwidth(x) * .8 + 1e-5; return (1. - smoothstep(w - a, w + a, abs(x))) * clamp(w / a, 0., 1.); }
+float perto(float x, float p) { return abs(fract(x / p + .5) - .5) * p; }   // distância à junta mais próxima do passo p
+vec3 nmundo() { return normalize((vec4(vNormal, 0.) * viewMatrix).xyz); }
+vec2 parede(vec3 n) { return abs(n.y) > .7 ? vW.xz : abs(n.x) > abs(n.z) ? vW.zy : vW.xy; }
+const mat2 GIR = mat2(.799, .601, -.601, .799);
+/* o mesmo grão lido em dois giros e trocado por mancha: a repetição não se arma */
+vec4 grao(vec2 p, float m) { vec4 a = texture2D(cG, p * ESC_G), b = texture2D(cG, GIR * p * ESC_G * .83 + .37); b.rg = (b.rg - .5) * GIR + .5; return mix(a, b, smoothstep(.44, .56, m)); }
+vec4 pele(vec2 p, float m) { vec4 a = texture2D(cC, p * .47), b = texture2D(cC, GIR * p * .39 + .21); b.rg = (b.rg - .5) * GIR + .5; return mix(a, b, smoothstep(.42, .58, m)); }
+/* concreto: areia, mancha de cura e poro. claro = refletância média */
+vec3 concreto(vec2 p, float claro, out vec4 n1, out vec4 n2) {
+  n1 = texture2D(cN, p / 9.7 + .13); n2 = texture2D(cN, GIR * p / 2.3 + .57); vec4 a = pele(p, n1.a);
+  vec3 c = claro * mix(vec3(1.10, 1., .87), vec3(1.04, 1., .94), n1.b); c *= .72 + .56 * a.b; c *= 1. + .30 * (n1.r - .5) + .22 * (n2.g - .5); c *= 1. - .34 * a.a;
+  chN = (a.rg - .5) * .9; chR = .86 - .10 * (n2.r - .5); return c; }
+/* CBUQ: ligante escuro e neutro, brita à vista de perto, emenda de faixa e de dia de serviço, trilha de roda, óleo e pó junto à sarjeta */
+vec3 cbuq(vec2 p, vec4 k) {
+  vec4 n0 = texture2D(cN, p / 61.), n1 = texture2D(cN, GIR * p / 13.7 + .3), n2 = texture2D(cN, p / 2.7 + .7); vec4 g = grao(p, n1.a);
+  vec3 c = vec3(.066, .0615, .0555) * (.42 + 1.34 * g.b); c *= 1. + .24 * (n0.r - .5) + .24 * (n1.g - .5) + .20 * (n2.b - .5); chN = (g.rg - .5) * 1.15; chR = .90 - .10 * g.b;
+  float s = k.x, d = k.y, v = k.w, fx = step(-1.55, d) + step(1.52, d); float q = (s + fx * 37.) / 86., dia = floor(q); float pano = h12(vec2(dia, fx + 3.));
+  c *= mix(1., .80 + .40 * pano, v * .85);
+  float ej = max(linha(d + 1.55 + .02 * (n2.r - .5), .012), linha(d - 1.52 + .02 * (n2.g - .5), .012)), et = linha((fract(q + .5) - .5) * 86. + .05 * (n2.r - .5), .016); float em = max(ej * (.55 + .45 * n2.a), et) * v;
+  float bej = exp(-pow(min(abs(d + 1.62), abs(d - 1.45)) / .09, 2.)) * v; c *= 1. - .10 * bej; c = mix(c, vec3(.016), em * .8);
+  float ce = fx < .5 ? -3.3 : fx < 1.5 ? .35 : 3.2, x = abs(d - ce), roda = exp(-pow((x - .82) / .27, 2.)) * v, eixo = exp(-pow(x / .33, 2.)) * v;
+  c *= 1. + roda * (.03 + .20 * n1.b); chR -= .11 * roda * (.3 + n1.r); chN *= 1. - .45 * roda; float ol = eixo * smoothstep(.46, .80, n1.r * .5 + n2.r * .5); c *= 1. - .34 * ol; chR -= .08 * ol;
+  float po = smoothstep(1.25, .40, k.z + (n2.g - .5) * 1.1) * smoothstep(1.28, .85, k.z) * v; c = mix(c, vec3(.128, .110, .086) * (.7 + .6 * g.b), po * (.20 + .42 * n1.b)); c *= 1. - .22 * smoothstep(.62, .44, k.z) * v;
+  return c; }
+`;
+const RECEITA = {
+  asfalto: 'c = cbuq(vW.xz, vC);',
+  /* placa de concreto com junta serrada e selada, vassoura através da faixa e borracha na trilha */
+  rigido: `vec4 a, b; c = concreto(vW.xz, .235, a, b); vec2 p = vC.xy; vec2 id = floor(vec2(p.x / 5., (p.y + 1.52) / 3.05)); c *= .86 + .26 * h12(id + 5.);
+    float v = texture2D(cC, vec2(p.x * 3.1, p.y * .10)).b, v2 = texture2D(cC, vec2(p.x * 7.3, p.y * .23 + .4)).b, vs = (v - .5) + .7 * (v2 - .5); c *= 1. + .42 * vs; chN.x += vs * .30;
+    float ce = p.y > 1.52 ? 3.2 : .35, x = abs(p.y - ce); c *= 1. - .22 * exp(-pow((x - .85) / .3, 2.)) * (.4 + b.r); c *= 1. - .35 * exp(-pow(x / .3, 2.)) * smoothstep(.5, .8, a.g * .5 + b.b * .5);
+    float jt = perto(p.x, 5.), jl = perto(p.y + 1.52, 3.05), j = max(linha(jt, .006), linha(jl, .006)); c *= 1. - .22 * exp(-min(jt, jl) * 26.); c = mix(c, vec3(.022), j * .92); chN *= 1. - j; c *= 1. - .25 * smoothstep(.6, .42, vC.z);`,
+  /* passeio desempenado: placa concretada a cada 1,80 m, tom de cada betonada, junta suja, mancha e pó */
+  passeio: `vec4 a, b; c = concreto(vW.xz, .262, a, b); vec2 pl = vec2(1.8, 1.8), p = vC.xy + vec2(0., .35), id = floor(p / pl); float h = h12(id + 3.), h2 = h12(id + 17.);
+    c *= mix(.80, 1.13, h) * mix(vec3(1.05, 1., .92), vec3(.97, 1., 1.02), h2); vec2 bd = pl * .5 - abs(fract(p / pl) - .5) * pl; float m = min(bd.x, bd.y);
+    float des = texture2D(cC, (GIR * vW.xz) * vec2(.9, .16) + h).b - .5; c *= 1. + .22 * des; chN.x += .12 * des;
+    float j = max(linha(bd.x, .005), linha(bd.y, .005)); c *= 1. - (.10 + .20 * b.g) * exp(-m * 17.); c = mix(c, vec3(.050, .043, .034), j * .85); chN *= 1. - j;
+    float su = smoothstep(.54, .84, a.r * .5 + b.r * .5); c *= 1. - .30 * su; c = mix(c, vec3(.17, .135, .095), .34 * smoothstep(.55, .85, a.g * .6 + b.b * .4)); c *= 1. - .20 * exp(-vC.z * 9.);`,
+  plataforma: `vec4 a, b; c = concreto(vW.xz, .30, a, b); vec2 pl = vec2(1.5, 1.5), p = vC.xy, id = floor(p / pl); c *= mix(.88, 1.08, h12(id + 9.)); vec2 bd = pl * .5 - abs(fract(p / pl) - .5) * pl; float m = min(bd.x, bd.y), j = max(linha(bd.x, .004), linha(bd.y, .004));
+    c *= 1. - .16 * exp(-m * 20.); c = mix(c, vec3(.06, .055, .048), j * .8); c *= 1. - .22 * smoothstep(.5, .85, a.r * .5 + b.g * .5); chR -= .12;`,
+  sarjeta: `vec4 a, b; c = concreto(vW.xz, .215, a, b); float s = vC.x, z = vC.z; float j = linha(perto(s, 3.), .006); c *= .90 + .2 * h12(vec2(floor(s / 3.), 7.)); float fio = smoothstep(.30, .02, z + (b.g - .5) * .16);
+    c = mix(c, vec3(.066, .056, .043) * (.7 + .6 * b.b), fio * (.46 + .36 * a.g)); c *= 1. - .35 * exp(-z * 30.); c = mix(c, vec3(.075, .070, .062), smoothstep(.36, .47, z + (b.r - .5) * .10) * .55); chR -= .22 * fio; c = mix(c, vec3(.040), j * .8);`,
+  guia: `vec3 N = nmundo(); vec4 a, b; vec2 q = parede(N); c = concreto(q, .285, a, b); float s = vC.x, M = 1.; vec2 id = vec2(floor(s / M), 3.); c *= .84 + .30 * h12(id); float jd = perto(s, M), j = linha(jd, .005);
+    c *= 1. - .22 * exp(-jd * 40.); c = mix(c, vec3(.045, .040, .034), j * .9); float pe = exp(-max(vC.y, 0.) * 26.); c *= mix(1., .42, pe * step(abs(N.y), .7)); c = mix(c, vec3(.115, .088, .060), .42 * smoothstep(.10, .0, vC.y + (b.g - .5) * .07) * step(abs(N.y), .7));
+    float ar = exp(-max(vC.z, 0.) * 55.) * step(abs(N.y), .7); c *= 1. + .26 * ar; c *= 1. - .16 * step(.7, N.y) * smoothstep(.45, .75, b.r);`,
+  rampa: `vec4 a, b; c = concreto(vW.xz, .27, a, b); float r = perto(vC.y, .055), w = clamp(1.4 - fwidth(vC.y) / .03, 0., 1.); c *= 1. - .30 * w * smoothstep(.012, .004, r); c *= 1. - .22 * smoothstep(.5, .8, a.g * .5 + b.r * .5);`,
+  /* ciclovia: acabamento vermelho sobre a base, com grão, passada de roda, emenda e desbotado */
+  ciclovia: `vec4 n1 = texture2D(cN, vW.xz / 11.3), n2 = texture2D(cN, GIR * vW.xz / 1.9 + .4); vec4 g = grao(vW.xz, n1.a); vec2 p = vC.xy; c = mix(vec3(.265, .043, .030), vec3(.315, .070, .050), n1.r) * (.62 + .86 * g.b); c *= 1. + .26 * (n2.g - .5);
+    c *= .90 + .2 * h12(vec2(floor(p.x / 12.), 5.)); float ga = smoothstep(.70, .92, n2.r * .6 + n1.g * .4 + (g.b - .4) * .25); c = mix(c, vec3(.105, .080, .070), ga * .55); float j = linha(perto(p.x, 6.), .005); c *= 1. - .7 * j;
+    c = mix(c, vec3(.15, .105, .075), .40 * smoothstep(.55, .06, vC.z + (n2.b - .5) * .4)); c *= 1. - .25 * exp(-vC.z * 16.); chN = (g.rg - .5) * .8; chR = .80;`,
+  tampaBL: `vec4 a, b; c = concreto(vW.xz, .23, a, b); c *= 1. - .3 * smoothstep(.5, .8, b.r * .6 + a.g * .4);`,
+  /* pintura: película com microesfera; o desgaste é um furo na película (aparece o piso de baixo) */
+  pintura: `vec4 n1 = texture2D(cN, vW.xz / 7.1), n2 = texture2D(cN, GIR * vW.xz / .83 + .2); vec4 g = grao(vW.xz, n1.a); float d = vC.y, x = min(min(abs(abs(d + 3.3) - .82), abs(abs(d - .35) - .82)), abs(abs(d - 3.2) - .82)); float roda = exp(-pow(x / .30, 2.)) * vC.w;
+    float gas = n1.r * .34 + n2.g * .36 + g.b * .30 + .11 * roda; float lod = clamp(fwidth(vW.x) + fwidth(vW.z), 0., 1.); if (lod < .05 && gas > .69) discard; c *= .80 + .24 * g.b; c *= 1. - .26 * smoothstep(.44, .66, gas); c = mix(c, vec3(.17, .16, .145), .22 * n1.g + .12 * roda); chN = (g.rg - .5) * .55; chR = .52 + .2 * n2.r;`,
+  /* muro de concreto moldado: painel de forma 2,44 × 1,22, furo de tirante, junta de concretagem, escorrimento do topo e pé manchado de terra */
+  muro: `vec3 N = nmundo(); vec4 a, b; bool topo = abs(N.y) > .7; vec2 q = topo ? vW.xz : vec2(vC.x, vW.y); c = concreto(q, .245, a, b); if (!topo) { vec2 pn = vec2(2.44, 1.22), p = vec2(vC.x, vC.z), id = floor(p / pn), f = fract(p / pn) * pn; c *= .84 + .30 * h12(id + 2.);
+      vec2 bd = min(f, pn - f); float jv = linha(bd.x, .005), jh = linha(bd.y, .004), ved = texture2D(cC, vec2(p.x * .22, p.y * 1.9) + h12(id)).b - .5; c *= 1. + .20 * ved; c *= 1. - .14 * exp(-min(bd.x, bd.y) * 30.); c *= 1. - .55 * max(jv, jh); chN.y += (jh - jv) * .15;
+      vec2 t = vec2(abs(f.x - 1.22) - .61, abs(f.y - .61) - .305); float r = length(t), fu = 1. - smoothstep(.013, .016 + fwidth(r), r), ha = smoothstep(.055, .02, r); c *= 1. - .16 * ha; c = mix(c, vec3(.045), fu * clamp(.02 / (fwidth(r) + 1e-4), 0., 1.));
+      float es = texture2D(cN, vec2(p.x * .42, p.y * .035)).r * .55 + texture2D(cN, vec2(p.x * 1.7, p.y * .05 + .3)).g * .45, des = smoothstep(.50, .78, es) * exp(-max(p.y, 0.) * .75); c = mix(c, c * vec3(.40, .40, .38), des * .85);
+      float jd = linha(perto(vC.x, 12.2), .010); c = mix(c, vec3(.03), jd * .9);
+      float y = vC.y + (b.g - .5) * .30 + (a.r - .5) * .35; c = mix(c, vec3(.165, .088, .050) * (.8 + .5 * b.b), .72 * smoothstep(.42, -.05, y)); c *= 1. - .40 * exp(-max(vC.y, 0.) * 9.); } else c *= 1. - .35 * smoothstep(.45, .75, b.r * .5 + a.g * .5);`,
+  /* bueiro, caixa e ala: concreto úmido, com a linha d'água e o escorrido */
+  dren: `vec3 N = nmundo(); vec2 q = parede(N); vec4 a, b; c = concreto(q, .215, a, b); if (abs(N.y) < .7) { float es = texture2D(cN, vec2(q.x * .6, q.y * .05)).g; c *= 1. - .42 * smoothstep(.50, .78, es); c *= 1. - .30 * linha(perto(q.y, 1.22), .004); c *= 1. - .22 * linha(perto(q.x, 2.44), .004); } c = mix(c, vec3(.088, .080, .050), .45 * smoothstep(.52, .80, a.r * .6 + b.b * .4));`,
+  /* pedra argamassada: pedra de mão de verdade, uma a uma, com rejunte claro */
+  pedra: `vec3 N = nmundo(); vec2 q = parede(N) / .34, i0 = floor(q), f0 = fract(q); float d1 = 9., d2 = 9.; vec2 id = vec2(0.), r1 = vec2(0.); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), k = i0 + g, r = g + .14 + .72 * vec2(h12(k), h12(k + 31.)) - f0; float d = length(r * vec2(1., 1.12)); if (d < d1) { d2 = d1; d1 = d; id = k; r1 = r; } else if (d < d2) d2 = d; }
+    float bo = d2 - d1; vec4 n = texture2D(cN, q * .21), g = texture2D(cG, q * .31); float h = h12(id + 7.), w = fwidth(q.x) + fwidth(q.y), pe = smoothstep(.05, .13 + w, bo); vec3 pd = mix(vec3(.085, .082, .076), vec3(.215, .200, .172), h) * mix(vec3(1.), vec3(1.14, .98, .80), h12(id + 3.)); pd *= .62 + .62 * g.b + .3 * (n.g - .5); vec3 ma = vec3(.205, .195, .175) * (.75 + .5 * n.r);
+    c = mix(ma * (.55 + .45 * smoothstep(.0, .05, bo)), pd, pe); chN = (r1 * -1.0 * smoothstep(.45, .1, bo) * .9 + (g.rg - .5) * .8) * pe * clamp(1.5 - w * 3., 0., 1.); c = mix(c, vec3(.040, .055, .024), .55 * smoothstep(.55, .80, n.b)); chR = .92;`,
+  /* (a chapa de baixo do modelo aparece pelas frestas entre passeio, guia e rampa: ali ela é argamassa, não terra)
+     solo à vista: laterita em camadas, com torrão, raiz e veio claro */
+  solo: `vec3 N = nmundo(); vec2 q = parede(N); vec4 a = texture2D(cN, vec2(q.x / 17., q.y / 3.1)), b = texture2D(cN, q / 1.9 + .3), g = grao(q * .55, a.a), pl = pele(q * .8, b.a); float t = clamp(texture2D(cN, vec2(q.x / 61. + .2, (q.y + (a.r - .5) * .9) / 4.7)).g * 1.5 - .25, 0., 1.); c = mix(vec3(.205, .082, .040), vec3(.300, .150, .076), t); c = mix(c, vec3(.165, .064, .034), .45 * smoothstep(.40, .75, b.r)); c *= (.80 + .34 * g.b) * (.62 + .76 * pl.b); c *= 1. + .30 * (b.g - .5) + .30 * (a.g - .5);
+    if (abs(N.y) < .7) { float su = texture2D(cN, vec2(q.x * .55, q.y * .06)).b; c *= 1. - .16 * smoothstep(.52, .80, su); chN.x += (su - .5) * .3; } chN = (g.rg - .5) * .55 + (pl.rg - .5) * 1.3; chR = .97; if (abs(N.y) > .93) { vec4 k1, k2; c = concreto(vW.xz, .19, k1, k2); }`,
+  humus: `vec2 q = parede(nmundo()); vec4 b = texture2D(cN, q / 1.3), g = grao(q * .7, b.a); c = vec3(.050, .034, .021) * (.55 + .95 * g.b) * (1. + .5 * (b.r - .5)); chN = (g.rg - .5) * 1.5; chR = .98;`,
+  /* camadas do pavimento na face do corte: y do atributo = profundidade dentro da camada (m) */
+  c_cbuq: `vec2 q = parede(nmundo()); vec4 g = grao(q * 1.05, .2), n = texture2D(cN, q / 1.7); c = vec3(.040, .039, .037) * (.35 + 1.75 * g.b) * (1. + .3 * (n.r - .5)); c = mix(c, vec3(.011), .85 * linha(perto(vC.y, .04), .0022)); chN = (g.rg - .5) * 1.3; chR = .8;`,
+  c_bgtc: `vec2 q = parede(nmundo()); vec4 g = grao(q * .62, .2), n = texture2D(cN, q / 1.9); c = vec3(.270, .252, .215) * (.45 + 1.05 * g.b) * (1. + .3 * (n.g - .5)); c *= 1. - .35 * exp(-abs(vC.y) * 60.); chN = (g.rg - .5) * 1.5; chR = .95;`,
+  c_bgs: `vec2 q = parede(nmundo()); vec4 g = grao(q * .40, .2), n = texture2D(cN, q / 1.9); c = mix(vec3(.230, .175, .115), vec3(.300, .245, .175), g.b) * (.35 + 1.25 * g.b) * (1. + .3 * (n.b - .5)); c *= 1. - .35 * exp(-abs(vC.y) * 60.); chN = (g.rg - .5) * 1.9; chR = .96;`,
+  c_conc: `vec4 a, b; vec2 q = parede(nmundo()); c = concreto(q, .33, a, b); vec4 g = grao(q * .45, .2); c *= .78 + .42 * g.b; c *= 1. - .30 * exp(-abs(vC.y) * 60.);`,
+  c_brita: `vec2 q = parede(nmundo()); vec4 g = grao(q * .26, .2); c = vec3(.215, .205, .190) * (.18 + 1.6 * g.b); chN = (g.rg - .5) * 2.; chR = .95; c *= 1. - .4 * exp(-abs(vC.y) * 70.);`,
+  c_subl: `vec2 q = parede(nmundo()); vec4 a = texture2D(cN, q / 2.3), g = grao(q * .8, a.a); c = vec3(.275, .118, .058) * (.60 + .75 * g.b) * (1. + .32 * (a.r - .5)); c *= 1. - .30 * linha(perto(vC.y, .20), .005); c *= 1. - .3 * exp(-abs(vC.y) * 40.); chN = (g.rg - .5) * 1.2; chR = .97;`,
+  /* córrego urbano: água barrenta e escura, com esteira de espuma no sentido do fluxo */
+  agua: `vec4 n = texture2D(cN, vW.xz / 7.3), m = texture2D(cN, GIR * vW.xz / vec2(.9, 3.7)); c = mix(vec3(.040, .044, .026), vec3(.072, .066, .040), n.r); float es = smoothstep(.70, .90, m.g * .6 + n.b * .4); c = mix(c, vec3(.30, .30, .26), es * .32); chN = vec2(0.); chR = .07 + .3 * es;`,
+};
+/* piso tátil: L = lado do ladrilho, n = relevos por lado; bolinha (alerta) ou barra (direcional) */
+const tatil = (cor, L, n, barra) => `vec2 p = vC.xy, id = floor(p / ${L}), f = fract(p / ${L}) * ${L}; vec4 nv = texture2D(cN, vW.xz / 1.7), pe = pele(vW.xz, .1); c = vec3(${cor}) * (.86 + .28 * h12(id + 3.)) * (.80 + .4 * pe.b); float passo = ${L} / ${n}, w = max(fwidth(p.x), fwidth(p.y)), vis = clamp(1.5 - w / passo * 2.2, 0., 1.); vec2 g = (fract(f / passo) - .5) * passo;
+  ${barra ? `float x = abs(g.y), h = 1. - smoothstep(passo * .20, passo * .34, x); float pt = min(f.x, ${L} - f.x); h *= smoothstep(.006, .016, pt); chN = vec2(0., sign(g.y)) * smoothstep(passo * .16, passo * .24, x) * smoothstep(passo * .38, passo * .30, x);`
+    : `float r = length(g), h = 1. - smoothstep(passo * .22, passo * .36, r); chN = (g / (r + 1e-4)) * smoothstep(passo * .12, passo * .26, r) * smoothstep(passo * .42, passo * .32, r);`}
+  chN = -chN * -1.25 * vis; float so = 1. - h; c *= mix(.86, mix(.62, 1.22, h), vis); vec2 bd = min(f, ${L} - f); c *= 1. - .55 * max(linha(bd.x, .0025), linha(bd.y, .0025)); c = mix(c, vec3(.12, .095, .07), .30 * smoothstep(.45, .8, nv.r) * (1. - .6 * h * vis)); chR = .72;`;
+RECEITA.tatil_alerta_amarela = tatil('.56, .335, .035', '.40', '6.', false);
+RECEITA.tatil_alerta_azul = tatil('.055, .150, .330', '.25', '4.', false);
+RECEITA.tatil_direcional_azul = tatil('.055, .150, .330', '.25', '3.', true);
+
+/* ============================================================ */
+export function criarChao({ THREE, alta, aniso = 4, ALN }) {
+  const SG = alta ? 1024 : 512, NG = alta ? 210 : 112;   // pedra de ~10 mm nos dois
+  const pd = pedrisco(SG, NG, 7), a1 = fbm(SG, 64, 3, 12); for (let i = 0; i < pd.h.length; i++) { pd.h[i] = pd.h[i] * .8 + a1[i] * .35; pd.t[i] = Math.min(1, pd.t[i] * (.78 + .44 * a1[i])); }
+  const SC = 512, f1 = fbm(SC, 8, 5, 21, .8), f2 = fbm(SC, 64, 3, 33, .8), poro = new Float32Array(SC * SC), hc = new Float32Array(SC * SC); { const r = sorte(5);
+    for (let k = 0; k < 420; k++) { const x = r() * SC, y = r() * SC, R = .55 + r() * r() * 1.5; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const X = (Math.floor(x) + i + SC) % SC, Y = (Math.floor(y) + j + SC) % SC, d = Math.hypot(i, j); const v = Math.max(0, Math.min(1, R - d)); if (v > poro[Y * SC + X]) poro[Y * SC + X] = v; } } }
+  for (let i = 0; i < hc.length; i++) hc[i] = f2[i] * .55 + f1[i] * .5 - poro[i] * .6;
+  const tom = new Float32Array(SC * SC); for (let i = 0; i < tom.length; i++) tom[i] = f1[i] * .5 + f2[i] * .5;
+  const SN = 256, N4 = [101, 211, 307, 401].map((s, i) => fbm(SN, [5, 6, 4, 7][i], 5, s, .58)), nv = new Uint8Array(SN * SN * 4); for (let i = 0; i < SN * SN; i++) for (let k = 0; k < 4; k++) nv[4 * i + k] = N4[k][i] * 255;
+  const U = { cG: { value: pronta(THREE, rgba(SG, pd.h, .62, pd.t, pd.h), SG, aniso) }, cC: { value: pronta(THREE, rgba(SC, hc, 1.0, tom, poro), SC, aniso) }, cN: { value: pronta(THREE, nv, SN, aniso) } };
+  const ESC = (SG / NG) > 0 ? (1 / (NG * .0105)).toFixed(5) : '1.';
+
+  /* Veste o material com a receita. A cópia (varredura do cinema, seção) leva a roupa junto:
+     o clone() do three.js não copia o onBeforeCompile. */
+  const TINTA = nome => !alta ? '' : nome === 'ciclovia' ? 'c *= vec3(.62, .84, .90);' : /tatil|solo|humus|c_subl|c_bgs|agua|pintura/.test(nome) ? '' : nome === 'asfalto' ? 'c *= vec3(.80, .90, 1.05);' : 'c *= vec3(.70, .785, .90); chN *= .62;';   // a luz da Alta é mais quente que a do Leve: sem isto o cinza virava bege
+  function veste(m, nome, { forca = 1 } = {}) {
+    if (!RECEITA[nome]) return m;
+    for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'aoMap']) if (nome !== 'agua') m[k] = null;
+    m.userData.chao = nome;
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT).replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = aC; vW = (modelMatrix * vec4(transformed, 1.)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + COMUM.replace(/ESC_G/g, ESC))
+        .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; chN = vec2(0.); chR = .9; chD = length(vViewPosition); ${RECEITA[nome]} ${TINTA(nome)} diffuseColor.rgb = max(c, vec3(.004)); }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(chR, .05, 1.);')
+        // o reflexo rasante do céu azulava asfalto e concreto: superfície áspera e suja quase não espelha
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + (nome === 'agua' ? '' : `\nmaterial.specularColor *= ${nome === 'pintura' ? '.5' : nome === 'asfalto' ? '.24' : '.38'};`))
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec3 gn = nmundo(); vec2 r = chN * ${(1.25 * forca).toFixed(3)}; vec3 dw = abs(gn.y) > .7 ? vec3(r.x, 0., r.y) : abs(gn.x) > abs(gn.z) ? vec3(0., r.y, r.x) : vec3(r.x, r.y, 0.); normal = normalize(normal + mat3(viewMatrix) * dw); }`);
+    };
+    m.customProgramCacheKey = () => 'chao|' + nome + '|' + forca;
+    m.clone = function () { const c = this.constructor.prototype.clone.call(this); return veste(c, nome, { forca }); };
+    m.needsUpdate = true; return m;
+  }
+  /* Talude sem vegetação: onde o terreno é íngreme (ou a mancha pede), aparece a laterita.
+     Encadeia no que o material já tiver — a grama é de outra peça. */
+  function soloNoTalude(m) {
+    const ob = m.onBeforeCompile, ck = m.customProgramCacheKey;
+    m.onBeforeCompile = (sh, r) => {
+      ob.call(m, sh, r); Object.assign(sh.uniforms, { cG2: U.cG, cN2: U.cN });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vChT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvChT = (modelMatrix * vec4(transformed, 1.)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vChT; uniform sampler2D cG2, cN2;')
+        .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 gn = normalize((vec4(vNormal, 0.) * viewMatrix).xyz); vec4 a = texture2D(cN2, vChT.xz / 13.), b = texture2D(cN2, vChT.xz / 2.1 + .3), g = texture2D(cG2, vChT.xz * .5); float k = smoothstep(.80, .60, gn.y + (a.r - .5) * .22 + (b.g - .5) * .16); vec3 s = mix(vec3(.200, .084, .042), vec3(.285, .145, .078), a.g) * (.78 + .4 * g.b) * (1. + .5 * (b.r - .5)); diffuseColor.rgb = mix(diffuseColor.rgb, s, k * .92); }`);
+    };
+    m.customProgramCacheKey = () => (ck ? ck.call(m) : '') + '|solo'; m.needsUpdate = true; return m;
+  }
+
+  /* ---------- atributos ---------- */
+  // projeção rápida: 1 amostra em 8 e depois as vizinhas da melhor (os eixos da pista são suaves)
+  const EIXOS = ['PD', 'PE'].filter(k => ALN[k]).map(k => { const A = ALN[k], n = A.n, X = Float64Array.from({ length: n }, (_, i) => A.xy[2 * i]), Y = Float64Array.from({ length: n }, (_, i) => A.xy[2 * i + 1]); return { X, Y, n, A, sinal: k === 'PE' ? -1 : 1, est: Float64Array.from({ length: n }, (_, i) => (A.m0 + (A.m1 - A.m0) * i / (n - 1))) }; });
+  const R3 = [0, 0, 0];
+  function projeta(E, x, y) {
+    const { X, Y, n, est } = E; let b = 0, bd = Infinity; for (let i = 0; i < n; i += 8) { const d = (X[i] - x) ** 2 + (Y[i] - y) ** 2; if (d < bd) { bd = d; b = i; } }
+    let bi = 0, bf = 0; bd = Infinity;
+    for (let i = Math.max(0, b - 9), f1_ = Math.min(n - 2, b + 9); i <= f1_; i++) { const dx = X[i + 1] - X[i], dy = Y[i + 1] - Y[i], l2 = dx * dx + dy * dy || 1; let f = ((x - X[i]) * dx + (y - Y[i]) * dy) / l2; f = Math.max(i === 0 ? -1e4 : 0, Math.min(i === n - 2 ? 1e4 : 1, f)); const d = (X[i] + f * dx - x) ** 2 + (Y[i] + f * dy - y) ** 2; if (d < bd) { bd = d; bi = i; bf = f; } }
+    const dx = X[bi + 1] - X[bi], dy = Y[bi + 1] - Y[bi], l = Math.hypot(dx, dy) || 1; R3[0] = est[bi] + bf * (est[bi + 1] - est[bi]); R3[1] = ((x - X[bi]) * dy - (y - Y[bi]) * dx) / l; R3[2] = Math.sqrt(bd); return R3;
+  }
+  function daPista(x, y) { let m = null; EIXOS.forEach((E, k) => { const r = projeta(E, x, y); if (!m || r[2] < m[2]) m = [r[0], r[1] * E.sinal, r[2], k]; }); return m || [x, y, 99, 0]; }
+  // pontos da guia do trecho numa grade de 60 cm, para a distância à guia
+  function gradeDaGuia(malhas) {
+    const G = new Map(), K = (i, j) => i * 100003 + j; for (const p of malhas) for (let i = 0; i < p.length; i += 3) { const k = K(Math.floor(p[i] / .65), Math.floor(p[i + 1] / .65)); let c = G.get(k); if (!c) G.set(k, c = []); c.push(p[i], p[i + 1]); }
+    return (x, y) => { let b = 1.3 * 1.3; const ci = Math.floor(x / .65), cj = Math.floor(y / .65); for (let i = ci - 2; i <= ci + 2; i++) for (let j = cj - 2; j <= cj + 2; j++) { const c = G.get(K(i, j)); if (c) for (let q = 0; q < c.length; q += 2) { const d = (c[q] - x) ** 2 + (c[q + 1] - y) ** 2; if (d < b) b = d; } } return Math.sqrt(b); };
+  }
+  /* pista, passeio, ciclovia, pintura: aC pela estaca. O triângulo que cai metade em cada eixo
+     ganha vértices próprios — senão a estaca pularia de uma pista para a outra dentro dele. */
+  function atribuiPista(geo, dGuia) {
+    const P = geo.attributes.position.array, n = P.length / 3, C = [], eixo = new Uint8Array(n);
+    const poe = (i, k) => { const x = P[3 * i], y = -P[3 * i + 2]; let r; if (k == null) { r = daPista(x, y); eixo[i] = r[3]; } else { const q = projeta(EIXOS[k], x, y); r = [q[0], q[1] * EIXOS[k].sinal, q[2]]; } C.push(r[0], r[1], dGuia ? dGuia(x, y) : 1.3, r[2] < 6.2 ? 1 : 0); };
+    for (let i = 0; i < n; i++) poe(i);
+    if (geo.index && EIXOS.length > 1) {
+      const I = geo.index.array, novos = [], feito = new Map();
+      for (let t = 0; t < I.length; t += 3) { const k = eixo[I[t]]; if (eixo[I[t + 1]] === k && eixo[I[t + 2]] === k) continue; for (let q = 1; q < 3; q++) { const i = I[t + q]; if (eixo[i] === k) continue; const ch = i * 2 + k; let j = feito.get(ch); if (j == null) { j = n + novos.length; novos.push(i); feito.set(ch, j); poe(i, k); } I[t + q] = j; } }
+      if (novos.length) for (const [nome, a] of Object.entries(geo.attributes)) { const w = a.itemSize, o = new Float32Array(a.array.length + novos.length * w); o.set(a.array); novos.forEach((i, q) => { for (let c = 0; c < w; c++) o[a.array.length + q * w + c] = a.array[i * w + c]; }); geo.setAttribute(nome, new THREE.BufferAttribute(o, w)); }
+    }
+    geo.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(C), 4)); return geo;
+  }
+  /* Triângulo comprido (praça, esquina) entorta a junta: a estaca só é exata nos vértices. Divide
+     as arestas longas pelo meio, a mesma divisão dos dois lados: a superfície não muda de lugar. */
+  function refina(p, I, L = 1.6) {
+    let P = Array.from(p), T = Array.from(I); for (let volta = 0; volta < 4; volta++) {
+      const meio = new Map(), o = []; const m = (a, b) => { const d = Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1]); if (d <= L) return -1; const k = a < b ? a * 4194304 + b : b * 4194304 + a; let v = meio.get(k); if (v == null) { v = P.length / 3; P.push((P[3 * a] + P[3 * b]) / 2, (P[3 * a + 1] + P[3 * b + 1]) / 2, (P[3 * a + 2] + P[3 * b + 2]) / 2); meio.set(k, v); } return v; };
+      for (let t = 0; t < T.length; t += 3) { let a = T[t], b = T[t + 1], c = T[t + 2], x = m(a, b), y = m(b, c), z = m(c, a); const n = (x >= 0) + (y >= 0) + (z >= 0);
+        if (!n) { o.push(a, b, c); continue; } if (n === 3) { o.push(a, x, z, x, b, y, z, y, c, x, y, z); continue; }
+        while (n === 1 ? x < 0 : z >= 0) { [a, b, c] = [b, c, a]; [x, y, z] = [y, z, x]; }   // roda até x (ou x e y) serem os partidos
+        if (n === 1) o.push(a, x, c, x, b, c); else o.push(x, b, y, a, x, y, a, y, c); }
+      const cresceu = o.length > T.length; T = o; if (!cresceu || !meio.size) break; }
+    return { p: new Float32Array(P), i: Uint32Array.from(T) };
+  }
+  const solda = p => { const M = new Map(), n = p.length / 3, id = new Uint32Array(n); let q = 0; for (let i = 0; i < n; i++) { const k = (Math.round(p[3 * i] * 200) * 262144 + Math.round(p[3 * i + 1] * 200)) * 8192 + Math.round(p[3 * i + 2] * 200); let v = M.get(k); if (v == null) M.set(k, v = q++); id[i] = v; } return [id, q]; };
+  const solta = (aV, I, n) => { const o = new Float32Array((I ? I.length : n) * 4); for (let k = 0; k < o.length / 4; k++) { const v = I ? I[k] : k; for (let c = 0; c < 4; c++) o[4 * k + c] = aV[4 * v + c]; } return new THREE.BufferAttribute(o, 4); };
+  /* guia: comprimento acumulado andando pela malha (serve na curva da esquina, onde a estaca não anda) */
+  function atribuiGuia(p, I) {
+    const n = p.length / 3, a = new Float32Array(4 * n), [id, q] = solda(p), viz = Array.from({ length: q }, () => []), X = new Float32Array(q), Y = new Float32Array(q); for (let i = 0; i < n; i++) { X[id[i]] = p[3 * i]; Y[id[i]] = p[3 * i + 1]; }
+    for (let t = 0; t + 2 < (I ? I.length : n); t += 3) { const v = [0, 1, 2].map(k => id[I ? I[t + k] : t + k]); for (let k = 0; k < 3; k++) { viz[v[k]].push(v[(k + 1) % 3]); viz[v[(k + 1) % 3]].push(v[k]); } }
+    const D = new Float32Array(q).fill(1e9); for (let s = 0; s < q; s++) { if (D[s] < 1e8) continue; D[s] = 0; let f = [s]; for (let volta = 0; f.length && volta < 4000; volta++) { const g = []; for (const u of f) for (const v of viz[u]) { const d = D[u] + Math.hypot(X[u] - X[v], Y[u] - Y[v]); if (d < D[v] - 1e-3) { D[v] = d; g.push(v); } } f = g; } }
+    const [lo, hi] = altura(p, .35); for (let i = 0; i < n; i++) { a[4 * i] = D[id[i]]; a[4 * i + 1] = p[3 * i + 2] - lo(i); a[4 * i + 2] = hi(i) - p[3 * i + 2]; a[4 * i + 3] = 1; } return solta(a, I, n);
+  }
+  function altura(p, cel) {   // cota mais baixa e mais alta da própria peça em volta de cada ponto
+    const L = new Map(), H = new Map(), K = (i, j) => i * 100003 + j, n = p.length / 3; for (let i = 0; i < n; i++) { const k = K(Math.floor(p[3 * i] / cel), Math.floor(p[3 * i + 1] / cel)), z = p[3 * i + 2]; if (!(L.get(k) <= z)) L.set(k, z); if (!(H.get(k) >= z)) H.set(k, z); }
+    const em = (M, pior, f) => i => { let b = pior; const a = Math.floor(p[3 * i] / cel), c = Math.floor(p[3 * i + 1] / cel); for (let x = a - 1; x <= a + 1; x++) for (let y = c - 1; y <= c + 1; y++) { const v = M.get(K(x, y)); if (v != null) b = f(b, v); } return b; }; return [em(L, Infinity, Math.min), em(H, -Infinity, Math.max)];
+  }
+  /* muro: altura contada do chão mais baixo dos dois lados (num arrimo, a face que se vê) (chao(x, y) = cota da superfície já montada, ou NaN) */
+  function atribuiMuro(p, I, chao) {
+    const n = p.length / 3, [lo, hi] = altura(p, 1.1), m = I ? I.length : n, o = new Float32Array(4 * m), S = new Float32Array(n); for (let i = 0; i < n; i++) { const r = daPista(p[3 * i], p[3 * i + 1]); S[i] = r[0]; }
+    for (let t = 0; t + 2 < m; t += 3) { const v = [0, 1, 2].map(k => I ? I[t + k] : t + k), A = v.map(k => [p[3 * k], p[3 * k + 1], p[3 * k + 2]]); const e = [0, 1, 2].map(c => A[1][c] - A[0][c]), f = [0, 1, 2].map(c => A[2][c] - A[0][c]); let nx = e[1] * f[2] - e[2] * f[1], ny = e[2] * f[0] - e[0] * f[2]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+      for (let k = 0; k < 3; k++) { const i = v[k], q = t + k; let z = Infinity; for (const af of [.5, -.5, 1, -1]) { const h = chao(p[3 * i] + nx * af, p[3 * i + 1] + ny * af); if (h < z) z = h; } if (!Number.isFinite(z) || z > p[3 * i + 2] + 6) z = lo(i); o[4 * q] = S[i]; o[4 * q + 1] = p[3 * i + 2] - z; o[4 * q + 2] = hi(i) - p[3 * i + 2]; o[4 * q + 3] = 1; } }
+    return new THREE.BufferAttribute(o, 4);
+  }
+  /* piso tátil: a tira reta tem o próprio eixo; a rede em curva segue a estaca, tira por tira */
+  function geoTatil(p, I) {
+    const [id] = solda(p), nt = I.length / 3, ar = new Map(), pai = Int32Array.from({ length: nt }, (_, i) => i), acha = i => { while (pai[i] !== i) i = pai[i] = pai[pai[i]]; return i; }, dono = new Map();
+    for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) { const a = id[I[3 * t + k]], b = id[I[3 * t + (k + 1) % 3]], ch = a < b ? a * 4194304 + b : b * 4194304 + a, e = ar.get(ch); if (e) e.push(t); else ar.set(ch, [t, I[3 * t + k], I[3 * t + (k + 1) % 3]]); const d = dono.get(a); if (d == null) dono.set(a, t); else pai[acha(t)] = acha(d); }
+    const cx = new Float64Array(nt), cy = new Float64Array(nt), tx = new Float64Array(nt), ty = new Float64Array(nt), tl = new Float64Array(nt), viz = Array.from({ length: nt }, () => []);
+    for (const e of ar.values()) { if (e.length > 3) { const [a, , , b] = e; viz[a].push(b); viz[b].push(a); continue; } const [t, a, b] = e, dx = p[3 * b] - p[3 * a], dy = p[3 * b + 1] - p[3 * a + 1], l = Math.hypot(dx, dy); if (l < .02) continue; const an = 2 * Math.atan2(dy, dx); tx[t] += l * Math.cos(an); ty[t] += l * Math.sin(an); tl[t] += l; }
+    for (let t = 0; t < nt; t++) { const r = acha(t); cx[r] += tx[t]; cy[r] += ty[t]; } const cl = new Float64Array(nt); for (let t = 0; t < nt; t++) cl[acha(t)] += tl[t];
+    const pos = new Float32Array(nt * 9), C = new Float32Array(nt * 12), canto = new Map();
+    const reta = r => cl[r] > 0 && Math.hypot(cx[r], cy[r]) / cl[r] > .80, eixoDe = r => { const a = Math.atan2(cy[r], cx[r]) / 2; return [Math.cos(a), Math.sin(a)]; };
+    for (let t = 0; t < nt; t++) { const r = acha(t); if (!reta(r)) continue; const [ux, uy] = eixoDe(r); let c = canto.get(r); if (!c) canto.set(r, c = [Infinity, Infinity]); for (let k = 0; k < 3; k++) { const i = I[3 * t + k], x = p[3 * i], y = p[3 * i + 1]; c[0] = Math.min(c[0], x * ux + y * uy); c[1] = Math.min(c[1], x * uy - y * ux); } }
+    for (let t = 0; t < nt; t++) { const r = acha(t), k0 = canto.get(r); let troca = false, ax = 0;
+      if (!k0) { let sx = tx[t], sy = ty[t]; const ja = new Set([t]); let f = [t]; for (let q = 0; q < 3; q++) { const g = []; for (const a of f) for (const b of viz[a]) if (!ja.has(b)) { ja.add(b); sx += tx[b]; sy += ty[b]; g.push(b); } f = g; }
+        const i = I[3 * t], m = daPista(p[3 * i], p[3 * i + 1]); ax = m[3]; const A = EIXOS[ax] && EIXOS[ax].A, d = A ? A.dir(m[0]) : [1, 0], dif = Math.atan2(sy, sx) - 2 * Math.atan2(d[1], d[0]); troca = Math.cos(dif) < 0; }
+      for (let k = 0; k < 3; k++) { const i = I[3 * t + k], x = p[3 * i], y = p[3 * i + 1], q = 3 * t + k; pos[3 * q] = x; pos[3 * q + 1] = p[3 * i + 2]; pos[3 * q + 2] = -y; let u, v;
+        if (k0) { const [ux, uy] = eixoDe(r); u = x * ux + y * uy - k0[0]; v = x * uy - y * ux - k0[1]; } else { const s = EIXOS[ax] ? projeta(EIXOS[ax], x, y) : [x, y]; u = troca ? s[1] : s[0]; v = troca ? s[0] : s[1]; }
+        C[4 * q] = u; C[4 * q + 1] = v; C[4 * q + 2] = 1.3; } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(C, 4)); g.computeVertexNormals();
+    const N = g.attributes.normal.array; for (let t = 0; t < nt; t++) if (N[9 * t + 1] < 0) { for (const [a, w] of [[pos, 3], [C, 4]]) for (let c = 0; c < w; c++) { const i = (3 * t + 1) * w + c, j = (3 * t + 2) * w + c, q = a[i]; a[i] = a[j]; a[j] = q; } } g.computeVertexNormals(); return g;
+  }
+  return { U, veste, soloNoTalude, gradeDaGuia, atribuiPista, atribuiGuia, atribuiMuro, geoTatil, refina };
+}
