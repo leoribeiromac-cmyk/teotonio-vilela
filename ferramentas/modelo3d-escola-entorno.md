@@ -22,3 +22,29 @@ no `sw.js` e rodar `tests/modelo3d*.test.js`.
 - **Imagem feita de foto não entra no git** (`.gitignore`): sem ela, cor lisa. Teste do manifesto confere.
 - **Fichas**: o importador tira comentário interno (contrato, preço, pendência, bastidor do levantamento).
 - Antes de ir para a `main`: subir `VERSAO` do `sw.js` e as `?v=` junto (os módulos usam a mesma).
+
+## Divergências entre o modelo do app e o 4D da escola (os dois valores; ninguém escolheu)
+
+O módulo mostra a peça do 4D e esconde a do app. A decisão de qual vale é da engenharia.
+
+| Peça | Modelo do app | 4D da escola |
+|---|---|---|
+| Ponta sul dos muros B e C (z do 4D) | ≈ 18,40 (5C-107 e 5C-201 rev. 1) | ≈ 20,25: B1 e C1 deslocados 1,80 m para o sul; laje até 21,89 |
+| Topo do muro B3 | até 757,600 | 758,40 |
+| Alteamento do B2 | não tem (máx. 757,600) | 758,20 |
+| Chegada da rampa no portão | 756,900 | 757,17 |
+| Laje da rampa | 0,25 m (fundo na 754,45) | 0,60 m (fundo na 754,10) |
+| Ponta norte do muro D (z) | −41,81 | −41,60 / −41,46 |
+| Base do passeio | — | 14 cm abaixo do passeio pronto do app |
+| Prolongamento do C4, perna leste, retorno (topos até 759,30), escada | não tem | tem |
+| Fechamentos em bloco 14 (topos 758,50 / 759,90 / 760,00) | não tem | tem |
+| Acesso provisório e de veículos | não tem | tem |
+
+No trecho norte, entre as estacas 232 e 239, a pista de projeto fica 0,25 a 0,88 m acima do terreno de
+23/10. É o projeto: não se corrige.
+
+## Privacidade dos atlas
+
+`ferramentas/modelo3d-privacidade.py <pasta entorno-real>` escurece e borra os interiores que ainda
+apareciam. As caixas valem para UMA versão de cada atlas (md5): versão nova pede olhar de novo, ampliado.
+Conferidos ampliados na versão 1798119955-ef6b: nenhuma pessoa, rosto, placa de carro ou telefone.
