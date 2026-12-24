@@ -1201,6 +1201,8 @@ function setOpacity(v) {
   const list = [...SURF_MATS, 'barreira', 'sk_cbuq', 'sk_bgtc', 'sk_bgs', 'sk_ccr', 'sk_brita', 'sk_subleito', 'sk_solo', 'sk_humus', 'sk_concreto', 'sk_cmagro'];
   for (const k of list) { const m = MAT[k]; if (!m) continue; m.transparent = v < 1; m.opacity = k.startsWith('sk_') ? v * .55 : v; m.depthWrite = v >= 1; m.needsUpdate = true; }
   for (const m of Object.values(PAINT)) { m.transparent = v < 1; m.opacity = Math.min(1, v + .2); m.needsUpdate = true; }
+  // com a superfície transparente, a rede acende: o tubo cinza sumia contra o chão
+  MAT.dren.emissive.setHex(0x0a63ff); MAT.dren.emissiveIntensity = v < .95 ? 1.5 * (1 - v) : 0; MAT.dren.color.setHex(v < .95 ? 0x2a5a8c : 0x8f9492);
   $('opacv').textContent = Math.round(v * 100) + '%'; $('opac').value = Math.round(v * 100);
 }
 $('opac').addEventListener('input', e => setOpacity(e.target.value / 100));
@@ -1231,12 +1233,30 @@ for (const [k, v] of Object.entries(M.views || {})) { if (!v || !v.pos || !v.tgt
 if (!Object.keys(VIEWS).length) { const E = M.extent || { xmin: -50, xmax: 50, ymin: -50, ymax: 50 }; const cx = (E.xmin + E.xmax) / 2, cy = (E.ymin + E.ymax) / 2, R = Math.max(E.xmax - E.xmin, E.ymax - E.ymin); VIEWS.geral = { pos: V(cx - Uv[0] * R * .5 + Rv[0] * R * .45, cy - Uv[1] * R * .5 + Rv[1] * R * .45, R * .45), tgt: V(cx, cy, 3), opac: 1, layers: {}, nome: 'Visão geral' }; }
 const vbar = $('views');
 for (const [k, v] of Object.entries(VIEWS)) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.view = k; b.textContent = v.nome; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => goView(k)); vbar.appendChild(b); }
-function pressView(k) { for (const b of vbar.querySelectorAll('.chip[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === k); }
+let vistaFatia = false, vistaCam = null;   // o corte da vista "Corte das camadas" só vale nela
+function pressView(k) { if (vistaFatia && k !== 'corte') { vistaFatia = false; fatiaConfig(null); } vistaCam = null; for (const b of vbar.querySelectorAll('.chip[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === k); }
+/* A tela em pé vê uma fatia estreita da cena: cada vista tem a sua câmera para
+   retrato e para paisagem (LUZ.VISTAS; sem ela, a do índice, recuada). */
+const emPe = () => stage.clientWidth < stage.clientHeight * .85;
+function camVista(k) {
+  const v = VIEWS[k], L = (LUZ.VISTAS[OBRA_ID] || {})[k], c = L && (emPe() ? L.r || L.d : L.d);
+  if (c && L.fatia && ALN.PD) {   // corte: a pista é aberta numa estaca e a câmera olha a face
+    const m = L.fatia.m, p = ALN.PD.pos(m), d = ALN.PD.dir(m), z = ALN.PD.z(m), q = a => V(p[0] + d[0] * a[0] + d[1] * a[1], p[1] + d[1] * a[0] - d[0] * a[1], z + a[2]);
+    return { pos: q(c[0]), tgt: q(c[1]), fatia: L.fatia };
+  }
+  if (c) return { pos: V(...c[0]), tgt: V(...c[1]) };
+  const pos = v.pos.clone(); if (emPe()) pos.sub(v.tgt).multiplyScalar(LUZ.DIST_RETRATO).add(v.tgt);
+  return { pos, tgt: v.tgt.clone() };
+}
 function goView(k, instant) {
-  const v = VIEWS[k]; if (!v) return; pressView(k); $('trechoSel').value = '';
+  const v0 = VIEWS[k]; if (!v0) return; const v = { ...v0, ...camVista(k) }; if (k === 'drenagem') { v.layers = { ilus: false, est: false, ...v.layers }; v.opac = Math.min(v.opac, .2); } pressView(k); $('trechoSel').value = '';
+  // o que a vista anterior escondeu (as árvores, na Drenagem) volta ao sair dela
+  if (goView.antes) { for (const id in goView.antes) if (GRP[id].visible === false) { GRP[id].visible = goView.antes[id]; $('L_' + id).checked = goView.antes[id]; } goView.antes = null; }
+  if (Object.keys(v.layers).length) { goView.antes = {}; for (const id in v.layers) if (GRP[id]) goView.antes[id] = GRP[id].visible; }
   setOpacity(v.opac); for (const l of LYR) { const want = v.layers[l.id] ?? (k === 'drenagem' ? l.on : null); if (want !== null && want !== undefined) { GRP[l.id].visible = want; $('L_' + l.id).checked = want; } }
   if (k === 'drenagem') { GRP.dre.visible = true; $('L_dre').checked = true; }
-  invalidarSombra();
+  if (v.fatia) { vistaFatia = true; fatiaConfig(v.fatia); }
+  vistaCam = k; invalidarSombra();
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (instant || reduce) { tween = null; camera.position.copy(v.pos); controls.target.copy(v.tgt); controls.update(); hint(v.tgt.x, -v.tgt.z); return; }
   flyTo(v.pos.clone(), v.tgt.clone());
@@ -1521,6 +1541,7 @@ function matFatia(nome) {
   let m = _matFatia.get(nome); if (m) return m;
   if (!_graoFatia) _graoFatia = canvasTex(128, (g, S) => speckle(g, S, '#8a8a8a', 2600, ['#727272', '#a3a3a3', '#5e5e5e'], .4, 1.3, 91));
   m = new THREE.MeshStandardMaterial({ color: new THREE.Color(COR_CAMADA[nome] || COR_CAMADA.solo).multiplyScalar(1.12), map: _graoFatia, roughness: .95, side: THREE.DoubleSide });
+  m.emissive.copy(m.color); m.emissiveMap = _graoFatia; m.emissiveIntensity = .75;   // a face do corte fica sempre à sombra: sem isto as camadas sumiam no preto
   m.name = 'fatia_' + nome; m.userData.tile = 1.2; _matFatia.set(nome, m); return m;
 }
 /* A TAMPA: a face cortada na estaca m, de t0 a t1 (m, + à direita do eixo),
@@ -2169,7 +2190,7 @@ if (Q_ALTA) {
     gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
     gtao.blendIntensity = .9; composer.addPass(gtao);
   } catch (e) { console.warn('Oclusão de ambiente indisponível:', e && e.message); gtao = null; }
-  acab = new ShaderPass(LUZ.ACABAMENTO); composer.addPass(acab);   // curva de filme, nitidez e vinheta num passe só
+  acab = new ShaderPass(LUZ.ACABAMENTO); acab.material.toneMapped = false; composer.addPass(acab);   // curva de filme, nitidez e vinheta num passe só
 }
 const renderNow = () => { if (composer) { const u = acab.uniforms; u.uEx.value = renderer.toneMappingExposure; u.uT.value.x = 1 / renderer.domElement.width; u.uT.value.y = 1 / renderer.domElement.height; composer.render(); } else renderer.render(scene, camera); };
 // resize / loop
@@ -2412,9 +2433,15 @@ if (PARAMS.get('cine') === '1') {
     return true;
   };
 }
+// placa de estaca: a que encosta na câmera tapava a vista, e a de muito longe era só uma chamada de desenho
+let PLACAS = null; const _pl = new THREE.Vector3();
+function placasDeEstaca() {
+  if (!PLACAS) { PLACAS = []; GRP.est.traverse(o => { if (o.isSprite) PLACAS.push([o, o.getWorldPosition(new THREE.Vector3())]); }); }
+  for (const [o, p] of PLACAS) { const d = _pl.subVectors(p, camera.position).lengthSq(); o.visible = d > 196 && d < 48000; }
+}
 // tudo o que o laço faz antes de desenhar um quadro (o gravador chama o mesmo)
 function prepararQuadro(now) {
-  sky.position.copy(camera.position); updSun();
+  sky.position.copy(camera.position); updSun(); placasDeEstaca();
   camera.getWorldDirection(_d); const bearing = Math.atan2(_d.x, -_d.z); needle.setAttribute('transform', `rotate(${-bearing * 180 / Math.PI})`);
   mmMaybe(now);
 }

@@ -21,9 +21,9 @@
 
 /* ---------- o que se mexe para mudar o olhar ---------- */
 export const OLHAR = {
-  expo: 1.0, sol: 4.3, ceu: .92,
+  expo: 1.36, sol: 4.6, ceu: .92,
   nevoa: .00026,                       // na escala de sempre (é o que os roteiros do cinema mandam)
-  zenite: [.052, .150, .400], meio: [.150, .315, .620], horizonte: [.500, .640, .800],
+  zenite: [.040, .125, .380], meio: [.125, .295, .640], horizonte: [.500, .655, .830],
   poente: [.98, .60, .34],             // horizonte do lado do sol baixo
   chao: [.215, .205, .165],            // o que o chão ao sol devolve para cima
 };
@@ -35,7 +35,8 @@ const f = v => v.toFixed(5), v3 = a => `vec3(${a.map(f).join(', ')})`;
 const FILME = `
   vec3 filme1(vec3 x) { return x * (x * (8.97761 * x + 2.34011) + .54289) / (x * x * (8.84295 * x + 10.24407) + 1.); }
   vec3 filme(vec3 c) { c = max(c, vec3(0.)); float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(c, vec3(l), smoothstep(.8, 6., l) * .5);
-    c = filme1(c); l = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), l + (c - l) * 1.10);
+    c = filme1(c); l = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), l + (c - l) * 1.20);
+    vec3 r = sqrt(min(c, vec3(1.))); r = mix(r, r * r * (3. - 2. * r), .38); c = r * r;
     c *= mix(vec3(.96, .99, 1.07), vec3(1.015, 1.002, .975), smoothstep(.01, .35, l)); return min(c, vec3(1.)); }\n`;
 
 /* O horizonte é UMA função: o céu termina nela e a névoa vai para ela, na mesma
@@ -74,7 +75,7 @@ export function preparar(THREE) {
       #else
         float k = .00026;
       #endif
-      float t = pow(max(d - 25., 0.) * k * 2.9, 1.5) * dens; vec3 e = exp(-min(t, 9.) * vec3(.86, 1., 1.2));
+      float t = pow(max(d - 25., 0.) * k * 2.1, 1.5) * dens; vec3 e = exp(-min(t, 9.) * vec3(.86, 1., 1.2));
       return cor * e + horizonte(v) * fogColor * (1. - e);
     }
   #endif`;
@@ -104,7 +105,7 @@ function assarNuvens(THREE, renderer, lado) {
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `precision highp float; varying vec2 vU; ${RUIDO}
       float dens(vec2 u) { vec2 w = vec2(fbm(u * 6. + 3., 6.), fbm(u * 6. + 41., 6.)) - .5; vec2 q = u + w * .055;
-        float base = fbm(q * 5. + 11., 5.), g = gomo(q * 16. + 5., 16.); return base * .74 + g * .30 - .06; }
+        float base = fbm(q * 5. + 11., 5.), g = gomo(q * 16. + 5., 16.); return base * .74 + g * .30 - .05; }
       void main() { float d = dens(vU); float alta = fbm(vec2(vU.x * 3., vU.y * 9.) + fbm(vU * 5., 5.) * 0.9 + 70., 96.);
         gl_FragColor = vec4(d, dens(vU + vec2(.014, .009)), alta, 1.); }` });
   const c = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; c.add(q);
@@ -123,10 +124,10 @@ export function criarCeu(THREE, renderer, { alta, sunDir }) {
         ${captura ? '' : 'c += uSolC * (pow(s, 900.) * 2.2 + smoothstep(.99975, .99985, s) * 30.);'}
         if (d.y > .004) {
           vec2 q = d.xz / (d.y + .11); vec4 a = texture2D(tNuv, q * .115 + vec2(.13, .41)), b = texture2D(tNuv, q * .34 + vec2(.57, .20));
-          float n = a.r + (b.r - .46) * .34, n2 = a.g + (b.g - .46) * .34, lim = .545;
-          float cob = smoothstep(lim, lim + .085, n), corpo = smoothstep(lim, lim + .26, n);
+          float n = a.r + (b.r - .46) * .34, n2 = a.g + (b.g - .46) * .34, lim = .600;
+          float cob = smoothstep(lim, lim + .06, n), corpo = smoothstep(lim, lim + .22, n);
           float lado = clamp(.60 + (n - n2) * 5.5 - corpo * .22, .18, 1.);           // face virada para o sol clara, miolo e base cinza-azulados
-          vec3 claro = vec3(1.34, 1.30, 1.24) * uLuzN * mix(vec3(1.), uSolC, .45), escuro = mix(uMeio, vec3(.50, .53, .58), .72) * uLuzN;
+          vec3 claro = vec3(2.3, 2.24, 2.12) * uLuzN * mix(vec3(1.), uSolC, .45), escuro = mix(uMeio, vec3(.74, .78, .85), .85) * uLuzN;
           vec3 nu = mix(escuro, claro, lado) + uSolC * pow(s, 10.) * (1. - corpo) * .5;
           float ci = smoothstep(.44, .78, a.b) * .34 * smoothstep(.05, .35, d.y); c = mix(c, vec3(1.02, 1.03, 1.05) * uLuzN * .92, ci);
           float some = smoothstep(.012, .15, d.y); nu = mix(hz * 1.06, nu, smoothstep(.02, .30, d.y)); c = mix(c, nu, cob * some * .96);
@@ -234,19 +235,23 @@ export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta 
   for (const [a, b] of ar) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; let nx = dy / L, ny = -dx / L; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
     const f1 = Number.isFinite(z(mx + nx * .6, my + ny * .6)), f2 = Number.isFinite(z(mx - nx * .6, my - ny * .6)); if (f1 && f2) continue; if (f1) { nx = -nx; ny = -ny; }
     for (const q of [a, b]) { const k = K(q), v = nor.get(k) || { q, x: 0, y: 0, i: null }; v.x += nx * L; v.y += ny * L; nor.set(k, v); } }
-  const FILAS = [0, 3, 9, 20, 34];
+  const FILAS = [0, 4, 14, 34];
   for (const v of nor.values()) { const L = Math.hypot(v.x, v.y) || 1, nx = v.x / L, ny = v.y / L;
     v.i = FILAS.map((d, j) => { const x = v.q[0] + nx * d, y = v.q[1] + ny * d; if (!j) return poe(x, y, v.q[2], 0, 1); const [h, dd] = H(x, y), dentro = z(x, y); let hz = v.q[2] + (h - v.q[2]) * suave(0, 26, d) - .02 * j; if (Number.isFinite(dentro)) hz = Math.min(hz, dentro - 1.2); else if (dd < d * .55) hz -= .4; return poe(x, y, hz, d, 1 - suave(16, 60, dd)); }); }
   for (const [a, b] of ar) { const A = nor.get(K(a)), B = nor.get(K(b)); if (!A || !B) continue; for (let j = 0; j < FILAS.length - 1; j++) idx.push(A.i[j], B.i[j], A.i[j + 1], B.i[j], B.i[j + 1], A.i[j + 1]); }
   // 2) a malha: 12 m perto da obra, abrindo até 3,4 km
-  const eixo = (a0, a1) => { const v = []; for (let u = a0 - 130; u <= a1 + 130; u += 12) v.push(u); let p = 14; let l = v[0], h = v[v.length - 1]; const M = (a0 + a1) / 2; while (h - M < 3400) { p *= 1.2; h += p; l -= p; v.push(h); v.unshift(l); } return v; };
+  const eixo = (a0, a1) => { const v = []; for (let u = a0 - 130; u <= a1 + 130; u += 15) v.push(u); let p = 17; let l = v[0], h = v[v.length - 1]; const M = (a0 + a1) / 2; while (h - M < 3400) { p *= 1.2; h += p; l -= p; v.push(h); v.unshift(l); } return v; };
   const X = eixo(x0, x1), Y = eixo(y0, y1), b0 = pos.length / 3;
-  for (const y of Y) for (const x of X) { const [h, d] = H(x, y), dentro = z(x, y); let hz = h; if (Number.isFinite(dentro)) hz = Math.min(h, dentro) - 7; else hz -= 1.6 * (1 - suave(16, 36, d)); poe(x, y, hz, d, 1 - suave(16, 60, d)); }
+  for (const y of Y) for (const x of X) { const [h, d] = H(x, y), dentro = z(x, y); let hz = h; if (Number.isFinite(dentro)) hz = Math.min(h, dentro) - 7; else hz -= 1.6 * (1 - suave(16, 36, d)); poe(x, y, hz, d, Number.isFinite(dentro) && d > 13 ? -1 : 1 - suave(16, 60, d)); }
   for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < X.length - 1; i++) { const a = b0 + j * X.length + i, b = a + 1, c = a + X.length, d = c + 1; if ((i + j) & 1) idx.push(a, b, c, b, d, c); else idx.push(a, b, d, a, d, c); }
+  for (let t = 0; t < idx.length; t += 3) {   // toda face para cima (a fita dobra nas quinas da borda)
+    const [a, b, c] = [3 * idx[t], 3 * idx[t + 1], 3 * idx[t + 2]]; const cr = (pos[b + 2] - pos[a + 2]) * (pos[c] - pos[a]) - (pos[b] - pos[a]) * (pos[c + 2] - pos[a + 2]); if (cr < 0) { const q = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = q; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aPerto', new THREE.Float32BufferAttribute(per, 1)); g.setAttribute('aMata', new THREE.Float32BufferAttribute(mata, 1)); g.setIndex(idx);
-  g.computeVertexNormals(); { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
+  // a normal sai da própria função das cotas: pelos triângulos, a fita dobrada numa quina da borda dava riscos pretos
+  const nm = new Float32Array(pos.length); for (let i = 0; i < pos.length; i += 3) { const x = pos[i], y = -pos[i + 2], h = H(x, y)[0], gx = (H(x + 5, y)[0] - h) / 5, gy = (H(x, y + 5)[0] - h) / 5, L = Math.hypot(gx, gy, 1); nm[i] = -gx / L; nm[i + 1] = 1 / L; nm[i + 2] = gy / L; }
+  g.setAttribute('normal', new THREE.BufferAttribute(nm, 3));
   const ca = Math.cos(az), sa = Math.sin(az);
-  const mat = new THREE.MeshLambertMaterial({ map: perto, side: THREE.DoubleSide }); mat.name = 'longe';
+  const mat = new THREE.MeshStandardMaterial({ map: perto, roughness: 1, side: THREE.FrontSide }); mat.name = 'longe';
   const tB = pintarBairro(THREE, rnd), tM = pintarMata(THREE, rnd);
   mat.onBeforeCompile = s => { s.uniforms.tB = { value: tB }; s.uniforms.tM = { value: tM };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPerto, aMata; varying float vPe, vMa; varying vec2 vPl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPe = aPerto; vMa = aMata; vPl = vec2(position.x, -position.z);');
@@ -254,15 +259,19 @@ export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta 
       { vec2 q = mat2(${f(ca)}, ${f(sa)}, ${f(-sa)}, ${f(ca)}) * vPl; vec3 b = texture2D(tB, q / 240.).rgb, m = texture2D(tM, vPl / 64.).rgb, m2 = texture2D(tM, vPl / 211. + .3).rgb; m = mix(m, m2, .35) * 1.15;
         float r = texture2D(tM, vPl / 47.).g; float k = smoothstep(.30, .70, vMa + (r - .30) * .9);
         vec3 gr = texture2D(map, vPl / ${f(ladrilho)}).rgb * (.80 + texture2D(tM, vPl / 90.).g * .75);
-        diffuseColor.rgb *= mix(mix(b, m, k), gr, smoothstep(.15, .75, vPe + (r - .3) * .8)); }`); };
+        diffuseColor.rgb *= mix(mix(mix(b, m, k), gr, smoothstep(.15, .75, vPe + (r - .3) * .8)), vec3(.075, .070, .068), smoothstep(-.05, -.4, vPe)); }  /* por baixo da avenida: terra escura, para a drenagem aparecer */`); };
   mat.customProgramCacheKey = () => 'longe';
   const chao = new THREE.Mesh(g, mat); chao.name = 'longe'; chao.receiveShadow = true;
   // 3) mata de longe: copas em volume, uma malha só
-  const tr = []; let guarda = 0; const N = alta ? 2600 : 1500; while (tr.length < N && guarda++ < 40000) { const a = rnd() * 6.283, d = 20 + rnd() ** 1.5 * 760, q = am[(rnd() * am.length) | 0], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (tipo(x, y) < .5 && rnd() < .93) continue; const [h, dd] = H(x, y); if (dd < 22 || Number.isFinite(z(x, y))) continue; tr.push([x, y, h, 3.2 + rnd() * 4.2, rnd()]); }
-  const co = new THREE.IcosahedronGeometry(1, 1), cp = co.attributes.position, cc = new Float32Array(cp.count * 3); for (let i = 0; i < cp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(cp, i), k = .82 + .36 * R1(v.x * 3 + 9, v.y * 3 + v.z * 5 + 9); v.multiplyScalar(k); cp.setXYZ(i, v.x, v.y * .86, v.z); const s = .42 + .58 * suave(-.7, .8, v.y); cc.set([s, s, s], 3 * i); }
-  co.setAttribute('color', new THREE.BufferAttribute(cc, 3)); { const n = co.attributes.normal; for (let i = 0; i < cp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(cp, i).normalize(); n.setXYZ(i, v.x, v.y, v.z); } }
-  const im = new THREE.InstancedMesh(co, new THREE.MeshLambertMaterial({ vertexColors: true }), tr.length), O = new THREE.Object3D(), cor = new THREE.Color();
-  tr.forEach((t, i) => { O.position.set(t[0], t[2] + t[3] * .75, -t[1]); O.rotation.set(0, t[4] * 6.28, 0); O.scale.set(t[3], t[3] * (.85 + t[4] * .4), t[3]); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.setHSL(.22 + t[4] * .07, .36, .15 + ((i * 7) % 10) * .009)); });
+  const tr = []; let guarda = 0; const N = alta ? 2600 : 1000; while (tr.length < N && guarda++ < 40000) { const a = rnd() * 6.283, d = 20 + rnd() ** 1.5 * 760, q = am[(rnd() * am.length) | 0], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (tipo(x, y) < .5 && rnd() < .93) continue; const [h, dd] = H(x, y); if (dd < 22 || Number.isFinite(z(x, y))) continue; tr.push([x, y, h, 3.4 + rnd() * 3.4, rnd()]); }
+  // cada "copa" é um punhado de três, para a mata não virar bolas soltas
+  const cop = [], cc0 = [], cn = [], ico = new THREE.IcosahedronGeometry(1, 0).attributes.position;
+  for (const [ox, oy, oz, R] of [[0, .25, 0, .78], [.72, -.05, .2, .60], [-.45, -.02, .45, .66]]) for (let i = 0; i < ico.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(ico, i), k = R * (.78 + .5 * R1(v.x * 3 + ox * 9 + 9, v.y * 3 + v.z * 5 + 9)); const P = [v.x * k + ox, v.y * k * .9 + oy, v.z * k + oz]; cop.push(...P);
+    const q = new THREE.Vector3(v.x * .75 + P[0] * .4, v.y * .8 + .25, v.z * .75 + P[2] * .4).normalize(); cn.push(q.x, q.y, q.z); const s = .30 + .70 * suave(-.6, .9, P[1]); cc0.push(s, s, s); }
+  const co = new THREE.BufferGeometry(); co.setAttribute('position', new THREE.Float32BufferAttribute(cop, 3)); co.setAttribute('normal', new THREE.Float32BufferAttribute(cn, 3)); co.setAttribute('color', new THREE.Float32BufferAttribute(cc0, 3));
+  const im = new THREE.InstancedMesh(co, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), tr.length), O = new THREE.Object3D(), cor = new THREE.Color();
+  tr.forEach((t, i) => { O.position.set(t[0], t[2] + t[3] * .55, -t[1]); O.rotation.set(0, t[4] * 6.28, 0); O.scale.set(t[3], t[3] * (.85 + t[4] * .4), t[3]); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.setHSL(.23 + t[4] * .06, .42, .13 + ((i * 7) % 10) * .009)); });
   im.name = 'longe'; im.computeBoundingSphere(); im.raycast = () => { };
   return { chao, mata: im, info: { disc: 'Ilustrativo', t: 'Entorno de longe (ilustrativo)', rows: [['Observação', 'continuação suavizada da borda do modelo, com bairro e mata desenhados só para dar horizonte — não é levantamento nem projeto']], src: 'modelo' } };
 }
@@ -270,4 +279,19 @@ export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta 
 /* ---------- VISTAS: a câmera de cada vista no computador (deitada) e no celular em
    pé. Vale por cima do index.json (que vem do pipeline do modelo e é refeito na
    importação); obra sem entrada aqui usa a do índice, com a distância ajustada. */
-export const VISTAS = { teotonio: {} };
+export const VISTAS = {
+  teotonio: {
+    //            deitada                                              em pé
+    geral:     { d: [[-352, -596, 150], [-122, -205, 0]],      r: [[-372, -640, 215], [-128, -205, 0]] },
+    pedestre:  { d: [[-13.5, -23, 5.6], [6, 14, 3.8]],       r: [[-13.5, -23, 5.9], [1, 14, 3.4]] },
+    motorista: { d: [[-31, -46, 4.4], [6, 8, 4.0]],          r: [[-31, -46, 4.6], [6, 8, 3.4]] },
+    drenagem:  { d: [[-28, -52, 24], [4, 4, 0]],             r: [[-30, -56, 27], [4, 6, -3]] },
+    corte:     { fatia: { m: 4440, t0: -34, t1: 20, prof: 9 }, d: [[8, -1, 2.6], [0, -1, -.3]], r: [[10, -1.5, 4], [0, -1.5, -.5]] },
+    muro:      { d: [[29, 46, 9.8], [47, 76, 7.2]],           r: [[28, 48, 9.5], [48, 78, 6.5]] },
+    planta:    { d: [[-52.6, -136.5, 690], [-53.5, -136, 0]], r: [[-54, -136.9, 1030], [-53.5, -136, 0]] },
+    corrego:   { d: [[-87, -39.5, 8.5], [-64, -58, 1.4]],        r: [[-86, -39.5, 8.5], [-66, -60, .8]] },
+    aerea:     { d: [[-54.5, -145.4, 50], [34.8, 48.9, 4]],  r: [[-68, -140, 62], [30, 48, 2]] },
+  },
+};
+/* corte: a câmera é dada na estaca da fatia — [metros à frente, metros à direita, altura sobre o greide] */
+export const DIST_RETRATO = 1.35;   // vista sem câmera própria para a tela em pé: recua
