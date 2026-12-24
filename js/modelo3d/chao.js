@@ -74,8 +74,8 @@ vec4 pele(vec2 p, float m) { vec4 a = texture2D(cC, p * .47), b = texture2D(cC, 
 /* concreto: areia, mancha de cura e poro. claro = refletância média */
 vec3 concreto(vec2 p, float claro, out vec4 n1, out vec4 n2) {
   n1 = texture2D(cN, p / 9.7 + .13); n2 = texture2D(cN, GIR * p / 2.3 + .57); vec4 a = pele(p, n1.a);
-  vec3 c = claro * mix(vec3(1.04, 1., .93), vec3(.97, 1., 1.0), n1.b); c *= .72 + .56 * a.b; c *= 1. + .30 * (n1.r - .5) + .22 * (n2.g - .5); c *= 1. - .55 * a.a;
-  chN = (a.rg - .5) * 1.1; chR = .86 - .10 * (n2.r - .5); return c; }
+  vec3 c = claro * mix(vec3(1.10, 1., .87), vec3(1.04, 1., .94), n1.b); c *= .72 + .56 * a.b; c *= 1. + .30 * (n1.r - .5) + .22 * (n2.g - .5); c *= 1. - .34 * a.a;
+  chN = (a.rg - .5) * .9; chR = .86 - .10 * (n2.r - .5); return c; }
 /* CBUQ: ligante escuro e neutro, brita à vista de perto, emenda de faixa e de dia de serviço, trilha de roda, óleo e pó junto à sarjeta */
 vec3 cbuq(vec2 p, vec4 k) {
   vec4 n0 = texture2D(cN, p / 61.), n1 = texture2D(cN, GIR * p / 13.7 + .3), n2 = texture2D(cN, p / 2.7 + .7); vec4 g = grao(p, n1.a);
@@ -85,7 +85,7 @@ vec3 cbuq(vec2 p, vec4 k) {
   float ej = max(linha(d + 1.55 + .02 * (n2.r - .5), .012), linha(d - 1.52 + .02 * (n2.g - .5), .012)), et = linha((fract(q + .5) - .5) * 86. + .05 * (n2.r - .5), .016); float em = max(ej * (.55 + .45 * n2.a), et) * v;
   float bej = exp(-pow(min(abs(d + 1.62), abs(d - 1.45)) / .09, 2.)) * v; c *= 1. - .10 * bej; c = mix(c, vec3(.016), em * .8);
   float ce = fx < .5 ? -3.3 : fx < 1.5 ? .35 : 3.2, x = abs(d - ce), roda = exp(-pow((x - .82) / .27, 2.)) * v, eixo = exp(-pow(x / .33, 2.)) * v;
-  c *= 1. + roda * (.06 + .22 * n1.b); chR -= .20 * roda * (.5 + n1.r); chN *= 1. - .45 * roda; float ol = eixo * smoothstep(.46, .80, n1.r * .5 + n2.r * .5); c *= 1. - .34 * ol; chR -= .16 * ol;
+  c *= 1. + roda * (.03 + .20 * n1.b); chR -= .11 * roda * (.3 + n1.r); chN *= 1. - .45 * roda; float ol = eixo * smoothstep(.46, .80, n1.r * .5 + n2.r * .5); c *= 1. - .34 * ol; chR -= .16 * ol;
   float po = smoothstep(1.25, .40, k.z + (n2.g - .5) * 1.1) * v; c = mix(c, vec3(.128, .110, .086) * (.7 + .6 * g.b), po * (.20 + .42 * n1.b)); c *= 1. - .22 * smoothstep(.62, .44, k.z) * v;
   return c; }
 `;
@@ -109,7 +109,7 @@ const RECEITA = {
   guia: `vec3 N = nmundo(); vec4 a, b; vec2 q = parede(N); c = concreto(q, .285, a, b); float s = vC.x, M = 1.; vec2 id = vec2(floor(s / M), 3.); c *= .84 + .30 * h12(id); float jd = perto(s, M), j = linha(jd, .005);
     c *= 1. - .22 * exp(-jd * 40.); c = mix(c, vec3(.045, .040, .034), j * .9); float pe = exp(-max(vC.y, 0.) * 26.); c *= mix(1., .42, pe * step(abs(N.y), .7)); c = mix(c, vec3(.115, .088, .060), .42 * smoothstep(.10, .0, vC.y + (b.g - .5) * .07) * step(abs(N.y), .7));
     float ar = exp(-max(vC.z, 0.) * 55.) * step(abs(N.y), .7); c *= 1. + .26 * ar; c *= 1. - .16 * step(.7, N.y) * smoothstep(.45, .75, b.r);`,
-  rampa: `vec4 a, b; c = concreto(vW.xz, .27, a, b); float r = perto(vC.x + vC.y, .06), w = clamp(1.4 - fwidth(vC.x + vC.y) / .03, 0., 1.); c *= 1. - .30 * w * smoothstep(.012, .004, r); c *= 1. - .22 * smoothstep(.5, .8, a.g * .5 + b.r * .5);`,
+  rampa: `vec4 a, b; c = concreto(vW.xz, .27, a, b); float r = perto(vC.y, .055), w = clamp(1.4 - fwidth(vC.y) / .03, 0., 1.); c *= 1. - .30 * w * smoothstep(.012, .004, r); c *= 1. - .22 * smoothstep(.5, .8, a.g * .5 + b.r * .5);`,
   /* ciclovia: acabamento vermelho sobre a base, com grão, passada de roda, emenda e desbotado */
   ciclovia: `vec4 n1 = texture2D(cN, vW.xz / 11.3), n2 = texture2D(cN, GIR * vW.xz / 1.9 + .4); vec4 g = grao(vW.xz, n1.a); vec2 p = vC.xy; c = mix(vec3(.265, .043, .030), vec3(.315, .070, .050), n1.r) * (.62 + .86 * g.b); c *= 1. + .26 * (n2.g - .5);
     c *= .90 + .2 * h12(vec2(floor(p.x / 12.), 5.)); float ga = smoothstep(.70, .92, n2.r * .6 + n1.g * .4 + (g.b - .4) * .25); c = mix(c, vec3(.105, .080, .070), ga * .55); float j = linha(perto(p.x, 6.), .005); c *= 1. - .7 * j;
@@ -132,18 +132,18 @@ const RECEITA = {
     float bo = d2 - d1; vec4 n = texture2D(cN, q * .21), g = texture2D(cG, q * .31); float h = h12(id + 7.), w = fwidth(q.x) + fwidth(q.y), pe = smoothstep(.05, .13 + w, bo); vec3 pd = mix(vec3(.085, .082, .076), vec3(.215, .200, .172), h) * mix(vec3(1.), vec3(1.14, .98, .80), h12(id + 3.)); pd *= .62 + .62 * g.b + .3 * (n.g - .5); vec3 ma = vec3(.205, .195, .175) * (.75 + .5 * n.r);
     c = mix(ma * (.55 + .45 * smoothstep(.0, .05, bo)), pd, pe); chN = (r1 * -1.0 * smoothstep(.45, .1, bo) * .9 + (g.rg - .5) * .8) * pe * clamp(1.5 - w * 3., 0., 1.); c = mix(c, vec3(.040, .055, .024), .55 * smoothstep(.55, .80, n.b)); chR = .92;`,
   /* solo à vista: laterita em camadas, com torrão, raiz e veio claro */
-  solo: `vec3 N = nmundo(); vec2 q = parede(N); vec4 a = texture2D(cN, vec2(q.x / 17., q.y / 3.1)), b = texture2D(cN, q / 1.9 + .3), g = grao(q * .55, a.a); float y = q.y + (a.r - .5) * 1.5, e = floor(y / .62), t = h12(vec2(e, 4.)); c = mix(vec3(.205, .082, .040), vec3(.300, .150, .076), t); c = mix(c, vec3(.150, .056, .030), smoothstep(.55, .8, b.r)); c *= .62 + .80 * g.b; c *= 1. + .4 * (b.g - .5); c *= 1. - .18 * linha((fract(y / .62) - .5) * .62, .018);
-    if (abs(N.y) < .7) { float su = texture2D(cN, vec2(q.x * .55, q.y * .06)).b; c *= 1. - .34 * smoothstep(.52, .80, su); chN.x += (su - .5) * .5; } chN = (g.rg - .5) * 1.5 + (b.rg - .5) * .5; chR = .97;`,
+  solo: `vec3 N = nmundo(); vec2 q = parede(N); vec4 a = texture2D(cN, vec2(q.x / 17., q.y / 3.1)), b = texture2D(cN, q / 1.9 + .3), g = grao(q * .55, a.a); float t = clamp(texture2D(cN, vec2(q.x / 61. + .2, (q.y + (a.r - .5) * .9) / 4.7)).g * 1.5 - .25, 0., 1.); c = mix(vec3(.205, .082, .040), vec3(.300, .150, .076), t); c = mix(c, vec3(.165, .064, .034), .45 * smoothstep(.40, .75, b.r)); c *= .52 + .95 * g.b; c *= 1. + .30 * (b.g - .5) + .30 * (a.g - .5);
+    if (abs(N.y) < .7) { float su = texture2D(cN, vec2(q.x * .55, q.y * .06)).b; c *= 1. - .16 * smoothstep(.52, .80, su); chN.x += (su - .5) * .3; } chN = (g.rg - .5) * 1.5 + (b.rg - .5) * .5; chR = .97; if (N.y > .93) { vec4 k1, k2; c = concreto(vW.xz, .17, k1, k2); }`,
   humus: `vec2 q = parede(nmundo()); vec4 b = texture2D(cN, q / 1.3), g = grao(q * .7, b.a); c = vec3(.050, .034, .021) * (.55 + .95 * g.b) * (1. + .5 * (b.r - .5)); chN = (g.rg - .5) * 1.5; chR = .98;`,
   /* camadas do pavimento na face do corte: y do atributo = profundidade dentro da camada (m) */
   c_cbuq: `vec2 q = parede(nmundo()); vec4 g = grao(q * 1.05, .2), n = texture2D(cN, q / 1.7); c = vec3(.040, .039, .037) * (.35 + 1.75 * g.b) * (1. + .3 * (n.r - .5)); c = mix(c, vec3(.011), .85 * linha(perto(vC.y, .04), .0022)); chN = (g.rg - .5) * 1.3; chR = .8;`,
-  c_bgtc: `vec2 q = parede(nmundo()); vec4 g = grao(q * .62, .2), n = texture2D(cN, q / 1.9); c = vec3(.275, .270, .250) * (.45 + 1.05 * g.b) * (1. + .3 * (n.g - .5)); c *= 1. - .35 * exp(-abs(vC.y) * 60.); chN = (g.rg - .5) * 1.5; chR = .95;`,
+  c_bgtc: `vec2 q = parede(nmundo()); vec4 g = grao(q * .62, .2), n = texture2D(cN, q / 1.9); c = vec3(.270, .252, .215) * (.45 + 1.05 * g.b) * (1. + .3 * (n.g - .5)); c *= 1. - .35 * exp(-abs(vC.y) * 60.); chN = (g.rg - .5) * 1.5; chR = .95;`,
   c_bgs: `vec2 q = parede(nmundo()); vec4 g = grao(q * .40, .2), n = texture2D(cN, q / 1.9); c = mix(vec3(.230, .175, .115), vec3(.300, .245, .175), g.b) * (.35 + 1.25 * g.b) * (1. + .3 * (n.b - .5)); c *= 1. - .35 * exp(-abs(vC.y) * 60.); chN = (g.rg - .5) * 1.9; chR = .96;`,
   c_conc: `vec4 a, b; vec2 q = parede(nmundo()); c = concreto(q, .33, a, b); vec4 g = grao(q * .45, .2); c *= .78 + .42 * g.b; c *= 1. - .30 * exp(-abs(vC.y) * 60.);`,
   c_brita: `vec2 q = parede(nmundo()); vec4 g = grao(q * .26, .2); c = vec3(.215, .205, .190) * (.18 + 1.6 * g.b); chN = (g.rg - .5) * 2.; chR = .95; c *= 1. - .4 * exp(-abs(vC.y) * 70.);`,
   c_subl: `vec2 q = parede(nmundo()); vec4 a = texture2D(cN, q / 2.3), g = grao(q * .8, a.a); c = vec3(.275, .118, .058) * (.60 + .75 * g.b) * (1. + .32 * (a.r - .5)); c *= 1. - .30 * linha(perto(vC.y, .20), .005); c *= 1. - .3 * exp(-abs(vC.y) * 40.); chN = (g.rg - .5) * 1.2; chR = .97;`,
   /* córrego urbano: água barrenta e escura, com esteira de espuma no sentido do fluxo */
-  agua: `vec4 n = texture2D(cN, vW.xz / 7.3), m = texture2D(cN, GIR * vW.xz / vec2(.9, 3.7)); c = mix(vec3(.040, .044, .026), vec3(.072, .066, .040), n.r); float es = smoothstep(.70, .90, m.g * .6 + n.b * .4); c = mix(c, vec3(.30, .30, .26), es * .5); chN = vec2(0.); chR = .07 + .4 * es;`,
+  agua: `vec4 n = texture2D(cN, vW.xz / 7.3), m = texture2D(cN, GIR * vW.xz / vec2(.9, 3.7)); c = mix(vec3(.040, .044, .026), vec3(.072, .066, .040), n.r); float es = smoothstep(.70, .90, m.g * .6 + n.b * .4); c = mix(c, vec3(.30, .30, .26), es * .32); chN = vec2(0.); chR = .07 + .3 * es;`,
 };
 /* piso tátil: L = lado do ladrilho, n = relevos por lado; bolinha (alerta) ou barra (direcional) */
 const tatil = (cor, L, n, barra) => `vec2 p = vC.xy, id = floor(p / ${L}), f = fract(p / ${L}) * ${L}; vec4 nv = texture2D(cN, vW.xz / 1.7), pe = pele(vW.xz, .1); c = vec3(${cor}) * (.86 + .28 * h12(id + 3.)) * (.80 + .4 * pe.b); float passo = ${L} / ${n}, w = max(fwidth(p.x), fwidth(p.y)), vis = clamp(1.5 - w / passo * 2.2, 0., 1.); vec2 g = (fract(f / passo) - .5) * passo;
@@ -159,7 +159,7 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
   const SG = alta ? 1024 : 512, NG = alta ? 210 : 112;   // pedra de ~10 mm nos dois
   const pd = pedrisco(SG, NG, 7), a1 = fbm(SG, 64, 3, 12); for (let i = 0; i < pd.h.length; i++) { pd.h[i] = pd.h[i] * .8 + a1[i] * .35; pd.t[i] = Math.min(1, pd.t[i] * (.78 + .44 * a1[i])); }
   const SC = 512, f1 = fbm(SC, 8, 5, 21, .8), f2 = fbm(SC, 64, 3, 33, .8), poro = new Float32Array(SC * SC), hc = new Float32Array(SC * SC); { const r = sorte(5);
-    for (let k = 0; k < 420; k++) { const x = r() * SC, y = r() * SC, R = .8 + r() * r() * 2.6; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const X = (Math.floor(x) + i + SC) % SC, Y = (Math.floor(y) + j + SC) % SC, d = Math.hypot(i, j); const v = Math.max(0, Math.min(1, R - d)); if (v > poro[Y * SC + X]) poro[Y * SC + X] = v; } } }
+    for (let k = 0; k < 420; k++) { const x = r() * SC, y = r() * SC, R = .55 + r() * r() * 1.5; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const X = (Math.floor(x) + i + SC) % SC, Y = (Math.floor(y) + j + SC) % SC, d = Math.hypot(i, j); const v = Math.max(0, Math.min(1, R - d)); if (v > poro[Y * SC + X]) poro[Y * SC + X] = v; } } }
   for (let i = 0; i < hc.length; i++) hc[i] = f2[i] * .55 + f1[i] * .5 - poro[i] * .6;
   const tom = new Float32Array(SC * SC); for (let i = 0; i < tom.length; i++) tom[i] = f1[i] * .5 + f2[i] * .5;
   const SN = 256, N4 = [101, 211, 307, 401].map((s, i) => fbm(SN, [5, 6, 4, 7][i], 5, s, .58)), nv = new Uint8Array(SN * SN * 4); for (let i = 0; i < SN * SN; i++) for (let k = 0; k < 4; k++) nv[4 * i + k] = N4[k][i] * 255;
@@ -228,6 +228,18 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
     }
     geo.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(C), 4)); return geo;
   }
+  /* Triângulo comprido (praça, esquina) entorta a junta: a estaca só é exata nos vértices. Divide
+     as arestas longas pelo meio, a mesma divisão dos dois lados: a superfície não muda de lugar. */
+  function refina(p, I, L = 1.6) {
+    let P = Array.from(p), T = Array.from(I); for (let volta = 0; volta < 4; volta++) {
+      const meio = new Map(), o = []; const m = (a, b) => { const d = Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1]); if (d <= L) return -1; const k = a < b ? a * 4194304 + b : b * 4194304 + a; let v = meio.get(k); if (v == null) { v = P.length / 3; P.push((P[3 * a] + P[3 * b]) / 2, (P[3 * a + 1] + P[3 * b + 1]) / 2, (P[3 * a + 2] + P[3 * b + 2]) / 2); meio.set(k, v); } return v; };
+      for (let t = 0; t < T.length; t += 3) { let a = T[t], b = T[t + 1], c = T[t + 2], x = m(a, b), y = m(b, c), z = m(c, a); const n = (x >= 0) + (y >= 0) + (z >= 0);
+        if (!n) { o.push(a, b, c); continue; } if (n === 3) { o.push(a, x, z, x, b, y, z, y, c, x, y, z); continue; }
+        while (n === 1 ? x < 0 : z >= 0) { [a, b, c] = [b, c, a]; [x, y, z] = [y, z, x]; }   // roda até x (ou x e y) serem os partidos
+        if (n === 1) o.push(a, x, c, x, b, c); else o.push(x, b, y, a, x, y, a, y, c); }
+      const cresceu = o.length > T.length; T = o; if (!cresceu || !meio.size) break; }
+    return { p: new Float32Array(P), i: Uint32Array.from(T) };
+  }
   const solda = p => { const M = new Map(), n = p.length / 3, id = new Uint32Array(n); let q = 0; for (let i = 0; i < n; i++) { const k = (Math.round(p[3 * i] * 200) * 262144 + Math.round(p[3 * i + 1] * 200)) * 8192 + Math.round(p[3 * i + 2] * 200); let v = M.get(k); if (v == null) M.set(k, v = q++); id[i] = v; } return [id, q]; };
   const solta = (aV, I, n) => { const o = new Float32Array((I ? I.length : n) * 4); for (let k = 0; k < o.length / 4; k++) { const v = I ? I[k] : k; for (let c = 0; c < 4; c++) o[4 * k + c] = aV[4 * v + c]; } return new THREE.BufferAttribute(o, 4); };
   /* guia: comprimento acumulado andando pela malha (serve na curva da esquina, onde a estaca não anda) */
@@ -241,11 +253,11 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
     const L = new Map(), H = new Map(), K = (i, j) => i * 100003 + j, n = p.length / 3; for (let i = 0; i < n; i++) { const k = K(Math.floor(p[3 * i] / cel), Math.floor(p[3 * i + 1] / cel)), z = p[3 * i + 2]; if (!(L.get(k) <= z)) L.set(k, z); if (!(H.get(k) >= z)) H.set(k, z); }
     const em = (M, pior, f) => i => { let b = pior; const a = Math.floor(p[3 * i] / cel), c = Math.floor(p[3 * i + 1] / cel); for (let x = a - 1; x <= a + 1; x++) for (let y = c - 1; y <= c + 1; y++) { const v = M.get(K(x, y)); if (v != null) b = f(b, v); } return b; }; return [em(L, Infinity, Math.min), em(H, -Infinity, Math.max)];
   }
-  /* muro: altura contada do chão do lado de cada face (chao(x, y) = cota da superfície já montada, ou NaN) */
+  /* muro: altura contada do chão mais baixo dos dois lados (num arrimo, a face que se vê) (chao(x, y) = cota da superfície já montada, ou NaN) */
   function atribuiMuro(p, I, chao) {
     const n = p.length / 3, [lo, hi] = altura(p, 1.1), m = I ? I.length : n, o = new Float32Array(4 * m), S = new Float32Array(n); for (let i = 0; i < n; i++) { const r = daPista(p[3 * i], p[3 * i + 1]); S[i] = r[0]; }
     for (let t = 0; t + 2 < m; t += 3) { const v = [0, 1, 2].map(k => I ? I[t + k] : t + k), A = v.map(k => [p[3 * k], p[3 * k + 1], p[3 * k + 2]]); const e = [0, 1, 2].map(c => A[1][c] - A[0][c]), f = [0, 1, 2].map(c => A[2][c] - A[0][c]); let nx = e[1] * f[2] - e[2] * f[1], ny = e[2] * f[0] - e[0] * f[2]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
-      for (let k = 0; k < 3; k++) { const i = v[k], q = t + k; let z = NaN; for (const af of [.45, .9]) { z = chao(p[3 * i] + nx * af, p[3 * i + 1] + ny * af); if (Number.isFinite(z)) break; } if (!Number.isFinite(z)) z = lo(i); o[4 * q] = S[i]; o[4 * q + 1] = p[3 * i + 2] - z; o[4 * q + 2] = hi(i) - p[3 * i + 2]; o[4 * q + 3] = 1; } }
+      for (let k = 0; k < 3; k++) { const i = v[k], q = t + k; let z = Infinity; for (const af of [.5, -.5, 1, -1]) { const h = chao(p[3 * i] + nx * af, p[3 * i + 1] + ny * af); if (h < z) z = h; } if (!Number.isFinite(z) || z > p[3 * i + 2] + 6) z = lo(i); o[4 * q] = S[i]; o[4 * q + 1] = p[3 * i + 2] - z; o[4 * q + 2] = hi(i) - p[3 * i + 2]; o[4 * q + 3] = 1; } }
     return new THREE.BufferAttribute(o, 4);
   }
   /* piso tátil: a tira reta tem o próprio eixo; a rede em curva segue a estaca, tira por tira */
@@ -267,5 +279,5 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(C, 4)); g.computeVertexNormals();
     const N = g.attributes.normal.array; for (let t = 0; t < nt; t++) if (N[9 * t + 1] < 0) { for (const [a, w] of [[pos, 3], [C, 4]]) for (let c = 0; c < w; c++) { const i = (3 * t + 1) * w + c, j = (3 * t + 2) * w + c, q = a[i]; a[i] = a[j]; a[j] = q; } } g.computeVertexNormals(); return g;
   }
-  return { U, veste, soloNoTalude, gradeDaGuia, atribuiPista, atribuiGuia, atribuiMuro, geoTatil };
+  return { U, veste, soloNoTalude, gradeDaGuia, atribuiPista, atribuiGuia, atribuiMuro, geoTatil, refina };
 }

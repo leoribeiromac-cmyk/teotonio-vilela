@@ -584,7 +584,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 async function buildTile(T, meta) {
   const dGuia = CH.gradeDaGuia((T.mesh || []).filter(S => S && S.p && S.m === 'guia').map(S => dec(S.p)));
   for (const [k, S] of Object.entries(T.surf || {})) {
-    if (!S || !S.p) continue; const m = MAT[k] || MAT.passeio; const g = geomFrom(S, m.userData.tile); if (k !== 'grama') CH.atribuiPista(g, k === 'plataforma' || k === 'rampa' ? null : dGuia);
+    if (!S || !S.p) continue; const m = MAT[k] || MAT.passeio; const g = geomFrom(k === 'passeio' || k === 'rampa' || k === 'asfalto' ? CH.refina(dec(S.p), dec(S.i), k === 'asfalto' ? 2.2 : 1.6) : S, m.userData.tile); if (k !== 'grama') CH.atribuiPista(g, k === 'plataforma' || k === 'rampa' ? null : dGuia);
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.userData.stype = MAT[k] ? k : 'passeio'; mesh.userData.tile = meta.id;
     const inf = SURFINFO[k]; addTo(SURFGRP[k] || 'urb', mesh, inf ? { disc: inf[0], t: inf[1], rows: inf[2], src: inf[3] } : { disc: 'Superfície', t: k, rows: [], src: 'modelo' });
     regTop(mesh); READ.push(mesh);
@@ -1256,9 +1256,22 @@ const VIEWNAME = { geral: 'Visão geral', pedestre: 'Esquina', motorista: 'Motor
 const VIEWS = {};
 for (const [k, v] of Object.entries(M.views || {})) { if (!v || !v.pos || !v.tgt) continue; VIEWS[k] = { pos: V(...v.pos), tgt: V(...v.tgt), opac: v.opac ?? 1, layers: v.layers || {}, nome: v.nome || VIEWNAME[k] || (k[0].toUpperCase() + k.slice(1)) }; }
 if (!Object.keys(VIEWS).length) { const E = M.extent || { xmin: -50, xmax: 50, ymin: -50, ymax: 50 }; const cx = (E.xmin + E.xmax) / 2, cy = (E.ymin + E.ymax) / 2, R = Math.max(E.xmax - E.xmin, E.ymax - E.ymin); VIEWS.geral = { pos: V(cx - Uv[0] * R * .5 + Rv[0] * R * .45, cy - Uv[1] * R * .5 + Rv[1] * R * .45, R * .45), tgt: V(cx, cy, 3), opac: 1, layers: {}, nome: 'Visão geral' }; }
+if (VIEWS.corte && !(M.views.corte || {}).layers?.ilus) VIEWS.corte.layers = { ilus: false, est: false, ...VIEWS.corte.layers };   // carro cortado ao meio não ajuda a ler a camada
 const vbar = $('views');
 for (const [k, v] of Object.entries(VIEWS)) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.view = k; b.textContent = v.nome; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => goView(k)); vbar.appendChild(b); }
-function pressView(k) { for (const b of vbar.querySelectorAll('.chip[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === k); }
+/* CORTE DAS CAMADAS: a vista corta a pista de verdade numa estaca com pavimento rígido, asfalto,
+   ciclovia e passeio (a tampaDaFatia desenha as camadas da mesma STRUCT da seção). Sai ao trocar
+   de vista, de trecho ou de estaca. O índice pode trazer outra estaca em views.corte.fatia. */
+let corteLigado = null;
+function corteDaVista(k) {
+  const v = k && VIEWS[k], f = v && (v.fatia || (k === 'corte' && ALN.PE ? CORTE_PADRAO : null));
+  if (!f && !corteLigado) return null;
+  corteLigado = f || null; fatiaConfig(f ? { ...f, prof: f.prof || 3.2 } : null); if (!f) return null;
+  const A = ALN[f.eixo || 'PD'], p = A.pos(f.m), d = A.dir(f.m), r = [d[1], -d[0]], z = A.z(f.m), c = f.cam || [7, 9, 4.2, 2, -.35];   // [à frente, à direita, acima] e o alvo [à direita, acima]
+  return { pos: V(p[0] + d[0] * c[0] + r[0] * c[1], p[1] + d[1] * c[0] + r[1] * c[1], z + c[2]), tgt: V(p[0] + r[0] * c[3], p[1] + r[1] * c[3], z + c[4]) };
+}
+const CORTE_PADRAO = { eixo: 'PD', m: 4738, t0: -40, t1: 40 };
+function pressView(k) { const cv = corteDaVista(k); if (cv) { VIEWS[k].pos.copy(cv.pos); VIEWS[k].tgt.copy(cv.tgt); } for (const b of vbar.querySelectorAll('.chip[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === k); }
 function goView(k, instant) {
   const v = VIEWS[k]; if (!v) return; pressView(k); $('trechoSel').value = '';
   setOpacity(v.opac); for (const l of LYR) { const want = v.layers[l.id] ?? (k === 'drenagem' ? l.on : null); if (want !== null && want !== undefined) { GRP[l.id].visible = want; $('L_' + l.id).checked = want; } }
@@ -1313,7 +1326,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const r = renderer.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
   // o toque ATRAVESSA o ilustrativo (carro, pessoa, arbusto): quem toca a faixa da estaca com um carro em cima quer a estaca,
   // não a ficha "elemento ilustrativo"; só tocando o ilustrativo sozinho é que a ficha dele aparece
-  ray.setFromCamera(ndc, camera); const hits = ray.intersectObjects(pickables.filter(isVis), true);
+  ray.setFromCamera(ndc, camera); const hits = ray.intersectObjects(pickables.filter(isVis), true).filter(h => !renderer.clippingPlanes.length || renderer.clippingPlanes[0].distanceToPoint(h.point) >= 0);
   const hit = hits.find(h => !ehIlustrativo(h.object)) || hits[0];
   if (window.__measureClick && window.__measureClick(hit)) return;
   const pin = pinNoPonto(e.clientX, e.clientY, hit);
@@ -1602,6 +1615,7 @@ function tampaDaFatia(A, m, t0, t1, prof, lado) {
 }
 function largarTampa(g) { if (g) { scene.remove(g); g.traverse(o => o.geometry && o.geometry.dispose()); } }
 function fatiaConfig(cfg) {
+  invalidarSombra();
   if (!cfg) { largarTampa(FATIA.mesh); FATIA.mesh = null; renderer.clippingPlanes = []; FATIA.chave = ''; invalidarSombra(); invalidar(2); return; }
   const A = ALN[cfg.eixo || 'PD']; if (!A) return;
   const m = Math.max(A.m0 + 1, Math.min(A.m1 - 1, +cfg.m)), t0 = cfg.t0 ?? -40, t1 = cfg.t1 ?? 30, prof = cfg.prof ?? 14;
@@ -2153,7 +2167,7 @@ async function loadTiles() {
     const f = focusHint && performance.now() - focusHint.t < 30000 ? focusHint.p : [controls.target.x, -controls.target.z];
     pend.sort((a, b) => tileDist(a, f) - tileDist(b, f)); const t = pend[0]; t.st = 'load'; updProg();
     try {
-      const T = await lerArquivo(t.file); await buildTile(T, t); t.st = 'ok'; invalidar(3); invalidarSombra(); _geoFx.clear(); agendarRDO();
+      const T = await lerArquivo(t.file); await buildTile(T, t); t.st = 'ok'; if (corteLigado) { FATIA.chave = ''; fatiaConfig({ ...corteLigado, prof: corteLigado.prof || 3.2 }); } invalidar(3); invalidarSombra(); _geoFx.clear(); agendarRDO();
     } catch (e) {
       t.st = 'fail'; console.warn(`Trecho ${t.id} não carregado:`, e && e.message ? e.message : e);
       toast(`Não foi possível carregar o trecho ${t.id}${t.s ? ` (s ${fmt(t.s[0], 0)} a ${fmt(t.s[1], 0)} m)` : ''}. Os demais continuam carregando.`, 5000);
