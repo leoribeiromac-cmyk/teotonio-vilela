@@ -35,7 +35,8 @@ async function visor(b, base) {
     return { on: document.documentElement.classList.contains('prev-on') && !!el && !el.hidden, data: q('.quando strong span')?.textContent, dia: q('p .curto')?.textContent, faz: q('.faz')?.textContent, nota: q('.nota') && !q('.nota').hidden ? q('.nota').textContent : '',
       escola: e.api ? e.api.escola.dia : undefined, st: e.st, deslocada: !!(c.view && c.view.enabled), rdo: window.__dbg.GRP.rdo.visible, fot: window.__dbg.GRP.fot.visible, paineis: document.querySelectorAll('#previsto').length }; });
   // árvores e carros que o previsto tira da frente: quantas peças repetidas estão com tamanho
-  const pecas = () => E(() => { let n = 0; for (const g of ['pai', 'ilus']) window.__dbg.GRP[g].traverse(o => { if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { const a = o.instanceMatrix.array, k = i * 16; if (a[k] || a[k + 1] || a[k + 2]) n++; } }); return n; });
+  // (o tufo de capim fica de fora: nasce em volta da câmera, e a conta mudava só de ela andar)
+  const pecas = () => E(() => { window.__rdo.quadro(); let n = 0; for (const g of ['pai', 'ilus']) window.__dbg.GRP[g].traverse(o => { if (o.isInstancedMesh && !o.userData.tufo) for (let i = 0; i < o.count; i++) { const a = o.instanceMatrix.array, k = i * 16; if (a[k] || a[k + 1] || a[k + 2]) n++; } }); return n; });
 
   console.log('\n── desistir enquanto carrega ──');
   await E(() => { document.getElementById('modBtn_escola').click(); document.getElementById('modBtn_escola').click(); });
@@ -66,6 +67,8 @@ async function visor(b, base) {
     for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) { const q = new V(x, z, -y).project(c); r.push([(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]); } return { ok: r.every(q => q[0] >= 0 && q[0] <= innerWidth && q[1] >= T - 1 && q[1] <= P + 1), r, T, P }; });
   ok('a obra inteira cabe entre o título e o painel', cab.ok, cab);
   ok('o que o RDO lançou sai da cena, e as árvores da frente da obra também', !s.rdo && !s.fot && await pecas() < cheias, [s, cheias, await pecas()]);
+  const semFrente = await pecas(); await E(() => { const c = window.__dbg.camera; window.__era = c.position.clone(); c.position.y += 60; }); const deLonge = await pecas(); await E(() => window.__dbg.camera.position.copy(window.__era));
+  ok('…e a árvore tirada não volta quando a câmera anda', deLonge === semFrente, [semFrente, deLonge]);
   await foto('inicio');
 
   console.log('\n── as datas ──');

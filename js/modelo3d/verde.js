@@ -210,6 +210,7 @@ export function criarMato(ctx) {
     for (const [c, n] of porEsp) { const [sp, v] = c.split('|'); P2(sp, +v).forEach((g, nv) => C.malhas.set(c + '|' + nv, malha(gid, g, n))); }
     C.longe = malha(gid, gLonge = gLonge || deLonge(THREE, alta ? 150 : 112), itens.length, true);
     if (itens.some(i => i.muda)) C.muda = malha(gid, gMuda = gMuda || muda(THREE), itens.length, true);
+    for (const m of [...C.malhas.values(), C.longe, C.muda]) if (m) m.userData.mato = true;
     caixas(C); conj.push(C); ultima = null; return C;
   }
   function caixas(C) { for (const it of C.itens) if (it.caixa) { const m = !adulto && it.muda, w = m ? .35 : it.cr, h = m ? 1.35 : it.H; it.caixa.min.set(it.pos.x - w, it.pos.y, it.pos.z - w); it.caixa.max.set(it.pos.x + w, it.pos.y + h, it.pos.z + w); } }
@@ -220,6 +221,7 @@ export function criarMato(ctx) {
     for (const C of conj) {
       const todas = [...C.malhas.values(), C.longe]; if (C.muda) todas.push(C.muda); for (const m of todas) { m.count = 0; m.userData.infos = []; }
       for (const it of C.itens) {
+        if (it.fora) continue;
         const E = ESPECIES[it.sp]; let im, sx, sy;
         if (!adulto && it.muda) { im = C.muda; sx = sy = .94 + it.tom[0] * .06; }
         else { const d = it.pos.distanceTo(cam.position) * f, nv = d < D[0] ? 0 : d < D[1] ? 1 : 2; if (it.nv !== nv) { if (it.nv == null || Math.min(nv, it.nv) < 1) mudou = true; it.nv = nv; } if (nv < 2) { im = C.malhas.get(it.sp + '|' + it.v + '|' + nv); sx = it.cr / 2.5; sy = it.H / E.h; } else { im = C.longe; sx = it.cr * 2 * Math.sqrt(E.w); sy = it.H; } }
@@ -246,7 +248,7 @@ export function criarMato(ctx) {
   function tufos(cam, ver, gid) {
     const p = cam.position, x0 = p.x, y0 = -p.z;
     if (tfPos && ver === tfVer && Math.hypot(tfPos[0] - x0, tfPos[1] - y0) < 3 && Math.abs(tfPos[2] - p.y) < 3 && cam.getWorldDirection(vt).dot(tfDir) > .96) return false;
-    const t0 = performance.now(); tfPos = [x0, y0, p.y]; tfVer = ver; cam.getWorldDirection(tfDir); cam.updateMatrixWorld(); const S = ctx.chao(x0, y0, RT + 1), chao = S(x0, y0); if (!tf) { tf = malha(gid, tufo(THREE), NT, true); tf.castShadow = false; tf.raycast = () => { }; }
+    const t0 = performance.now(); tfPos = [x0, y0, p.y]; tfVer = ver; cam.getWorldDirection(tfDir); cam.updateMatrixWorld(); const S = ctx.chao(x0, y0, RT + 1), chao = S(x0, y0); if (!tf) { tf = malha(gid, tufo(THREE), NT, true); tf.castShadow = false; tf.userData.mato = tf.userData.tufo = true; tf.raycast = () => { }; }
     let n = 0; const ci = tf.geometry.attributes.celI, cp = uvCel('capim'), gr = uvCel('grama');
     if (!chao || p.y - chao.z < 14) {
       const e = alta ? .30 : .36, i0 = Math.floor((x0 - RT) / e), i1 = Math.ceil((x0 + RT) / e), j0 = Math.floor((y0 - RT) / e), j1 = Math.ceil((y0 + RT) / e), cand = [];
@@ -270,6 +272,12 @@ export function criarMato(ctx) {
     mat, plantar, arbustos,
     get adulto() { return adulto; },
     modo(a) { adulto = !!a; conj.forEach(caixas); for (const C of conj) for (const it of C.itens) it.nv = null; ultima = null; invalidarSombra(); },
+    /* tira a árvore cujo pé cai em testa(x, z) e devolve quem a repõe. Por ITEM, e contado (dois módulos podem tirar a mesma):
+       a lista de instâncias é refeita quando a câmera anda, e zerar a matriz fazia a árvore voltar no passo seguinte */
+    tirar(gids, testa) {
+      const g = conj.filter(C => gids.includes(C.gid)).flatMap(C => C.itens).filter(it => testa(it.pos.x, it.pos.z)); for (const it of g) it.fora = (it.fora || 0) + 1; ultima = null;
+      return () => { for (const it of g.splice(0)) it.fora--; ultima = null; };
+    },
     /* antes de cada quadro: só trabalha quando a câmera andou. ver = versão dos trechos carregados */
     quadro(cam, ver) {
       const p = cam.position;
