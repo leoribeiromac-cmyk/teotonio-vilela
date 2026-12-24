@@ -6,9 +6,9 @@
           python3 ferramentas/modelo3d-listar.py modelo3d/teotonio      (depois)
 
    Sai em <modelo>/capa/:
-     geral-r.webp   a primeira vista na tela em pé       (até 90 KB)
+     geral-r.webp   a primeira vista na tela em pé       (até 65 KB)
      geral-d.webp   a primeira vista na tela deitada     (até 90 KB)
-     vistas.webp    as miniaturas, uma tira só           (até 60 KB)
+     vistas.webp    as miniaturas, uma tira só           (até 40 KB)
      vistas.json    a ordem e o nome de cada uma         (a barra nasce dele, antes do three.js)
 
    RODE SEMPRE QUE A APARÊNCIA DO MODELO OU UMA CÂMERA (LUZ.VISTAS) MUDAR: a imagem é trocada pelo 3D
@@ -46,7 +46,7 @@ const grava = (n, [u, q]) => { const d = Buffer.from(u.split(',')[1], 'base64');
 
 if (!so || so === 'capas') {
   // em pé: a proporção mais larga que ainda conta como "em pé" (a tela mostra a altura toda e corta dos lados)
-  let p = await abrir(676, 800, 'leve', 1.5); grava('geral-r.webp', await foto(p, 1014, 1200, 88)); await p.context().close();
+  let p = await abrir(676, 800, 'leve', 1.5); grava('geral-r.webp', await foto(p, 1014, 1200, 64)); await p.context().close();
   p = await abrir(1500, 680, 'leve', 1); grava('geral-d.webp', await foto(p, 1500, 680, 86)); await p.context().close();
 }
 if (!so || so === 'vistas') {
@@ -61,7 +61,7 @@ if (!so || so === 'vistas') {
   }
   grava('vistas.webp', await p.evaluate(async ([T, L, A]) => { const c = document.createElement('canvas'); c.width = L * T.length; c.height = A; const g = c.getContext('2d');
     for (let i = 0; i < T.length; i++) { const m = new Image(); m.src = T[i]; await m.decode(); g.drawImage(m, i * L, 0); }
-    for (let q = .8; ; q -= .03) { const u = c.toDataURL('image/webp', q); if (u.length * .75 <= 52 * 1024 || q < .2) return [u, q]; } }, [T, L, A]));
+    for (let q = .8; ; q -= .03) { const u = c.toDataURL('image/webp', q); if (u.length * .75 <= 40 * 1024 || q < .2) return [u, q]; } }, [T, L, A]));
   fs.writeFileSync(path.join(sai, 'vistas.json'), JSON.stringify({ v }) + '\n'); console.log('vistas.json ', v.map(x => x[0]).join(' '));
 }
 await b.close(); srv.close();

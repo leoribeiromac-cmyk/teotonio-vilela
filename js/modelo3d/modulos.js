@@ -16,6 +16,7 @@
       { "id":"escola", "arquivo":"js/modelo3d/escola.js",
         "caixa":[x0,y0,x1,y1],      (m, coordenadas do modelo; sem ela, carrega já)
         "raio":250,                 (carrega com a câmera OU o alvo a menos disso da caixa)
+        "soCamera":true,            (só a câmera conta: o alvo da vista geral cai na escola, e ela descia sem ninguém ir até lá)
         "abertura":true,            (opcional: já na vista de abertura, sem esperar a câmera andar)
         "qualidade":"alta",         (opcional: só no modo Alta; sem ele, nos dois)
         "camadas":[{"id":"esc","code":"4D","name":"Escola (4D)","sw":"#c85e14","on":true}],
@@ -55,7 +56,7 @@ export function criarModulos(defs, C) {
   const E = defs.map(def => ({ def, st: 'fora', api: null, postos: [], falhas: 0, quer: false, preso: false }));
   let dataISO = null, ultimo = 0, pose = null, andou = false;
   const distancia = (d, p) => { const b = d.caixa; return b ? Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[2]), Math.max(b[1] + p.z, 0, -p.z - b[3]), Math.max(0, p.y - 60)) : 0; };
-  const perto = d => Math.min(distancia(d, C.camera.position), distancia(d, C.controls.target));
+  const perto = d => d.soCamera ? distancia(d, C.camera.position) : Math.min(distancia(d, C.camera.position), distancia(d, C.controls.target));
   const ligado = d => !(d.camadas || []).length || d.camadas.some(c => C.grupo[c.id] && C.grupo[c.id].visible);
 
   async function abrir(e) {

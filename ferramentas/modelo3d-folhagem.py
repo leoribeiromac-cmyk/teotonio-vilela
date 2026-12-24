@@ -297,7 +297,7 @@ def atlas(sai):
             c = Image.fromarray(np.clip(np.dstack([rgb, al]), 0, 255).astype('uint8'), 'RGBA')
         A.paste(c, (i % 4 * N, i // 4 * N))
         print(nome, round(np.asarray(c)[..., 3].mean() / 255, 2))
-    A.save(sai, quality=46, alpha_quality=36, method=6, exact=True)
+    A.save(sai, quality=34, alpha_quality=30, method=6, exact=True)
     return A
 
 

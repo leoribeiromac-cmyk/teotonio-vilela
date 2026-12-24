@@ -217,7 +217,7 @@ function matCopa(THREE, folha) {
 /* plano: de planejar(); ar: arredor; H(x, y): cota do chão; livre(x, y): nada do modelo ali; eixo: pontos da avenida.
    Devolve as malhas (InstancedMesh), já em setores. */
 export function levantar(THREE, { plano, ar, H, livre, eixo, copaTex, alta }) {
-  const out = [], O = new THREE.Object3D(), cor = new THREE.Color(), r = sorte(77), RC = alta ? 1250 : 860, dist = (x, y) => { let d = 1e18; for (const e of eixo) d = Math.min(d, (e[0] - x) ** 2 + (e[1] - y) ** 2); return Math.sqrt(d); };
+  const out = [], O = new THREE.Object3D(), cor = new THREE.Color(), r = sorte(77), RC = alta ? 1250 : 720, dist = (x, y) => { let d = 1e18; for (const e of eixo) d = Math.min(d, (e[0] - x) ** 2 + (e[1] - y) ** 2); return Math.sqrt(d); };
   const cx = eixo.reduce((s, e) => s + e[0], 0) / eixo.length, cy = eixo.reduce((s, e) => s + e[1], 0) / eixo.length, setor = (x, y) => (x > cx ? 1 : 0) + (y > cy ? 2 : 0), nada = (x, y) => ar.classe(x, y) === BAIRRO && livre(x, y);
   // 1) casas
   const G = ['aguas', 'laje', 'galpao'].map(caixa), LC = G.map(() => [[], [], [], []]), cantos = [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]];
@@ -234,12 +234,12 @@ export function levantar(THREE, { plano, ar, H, livre, eixo, copaTex, alta }) {
   const tq = []; LC[1].flat().forEach(([x, y, z, c, d]) => { if (d < 330 && c.s < .55 && c.h > 2.8) tq.push([x + Math.cos(c.a) * c.l * .22, y + Math.sin(c.a) * c.l * .22, z + c.h - .15, c.s]); });
   if (tq.length) { const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(.62, .52, 1.05, 7).translate(0, .5, 0), new THREE.MeshStandardMaterial({ roughness: .6 }), tq.length); tq.forEach((t, i) => { O.position.set(t[0], t[2], -t[1]); O.rotation.set(0, 0, 0); O.scale.setScalar(1); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.set(t[3] < .38 ? '#2f5f9e' : '#a9a69c')); }); im.name = 'cidade'; im.castShadow = true; im.computeBoundingSphere(); out.push(im); }
   // 3) mata: perto da avenida, copa por copa; adiante, punhados que cobrem um quarteirão
-  const cp = [[], [], [], []], pn = [[], [], [], []], R = ruido(5), meio = alta ? 460 : 215, tom = (x, y) => R(x / 60 + 3, y / 60), limX = [cx - RC - 420, cx + RC + 420], limY = [cy - RC - 420, cy + RC + 420];
+  const cp = [[], [], [], []], pn = [[], [], [], []], R = ruido(5), meio = alta ? 460 : 120, tom = (x, y) => R(x / 60 + 3, y / 60), limX = [cx - RC - 420, cx + RC + 420], limY = [cy - RC - 420, cy + RC + 420];
   const semeia = (passo, f2) => { for (let y = limY[0]; y < limY[1]; y += passo) for (let x = limX[0]; x < limX[1]; x += passo) { const X = x + (r() - .5) * passo * .95, Y = y + (r() - .5) * passo * .95, q = r(), s = r(); if (ar.classe(X, Y) !== MATA && !(ar.classe(X, Y) === CAMPO && q < .06 && passo < 12)) continue; if (Math.hypot(X - cx, Y - cy) > RC + 420) continue; f2(X, Y, dist(X, Y), q, s); } };
   semeia(8.2, (x, y, d, q, s) => { if (d > meio || ar.ocupado(x, y)) return; const R0 = 3.6 + q * q * 4.2; cp[setor(x, y)].push([x, y, H(x, y), R0, 5.5 + s * 6.5, s, tom(x, y)]); });
-  semeia(alta ? 27 : 34, (x, y, d, q, s) => { if (d <= meio - 6 || d > RC || ar.ocupado(x, y)) return; pn[setor(x, y)].push([x, y, H(x, y), (alta ? 15 : 18.5) + q * 5, 7 + s * 5, s, tom(x, y)]); });
+  semeia(alta ? 27 : 40, (x, y, d, q, s) => { if (d <= meio - 6 || d > RC || ar.ocupado(x, y)) return; pn[setor(x, y)].push([x, y, H(x, y), (alta ? 15 : 21.5) + q * 5, 7 + s * 5, s, tom(x, y)]); });
   // árvore de quintal e de rua
-  for (const [vx, vy, vr] of plano.verdes) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = vx + i * P, y = vy + j * P, d = dist(x, y); if (d < (alta ? 700 : 360) && nada(x, y)) { const s = (vr * 7.7) % 1; cp[setor(x, y)].push([x, y, H(x, y), vr * 1.35, 2.6 + s * 2.4, s, .5]); } }
+  for (const [vx, vy, vr] of plano.verdes) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = vx + i * P, y = vy + j * P, d = dist(x, y); if (d < (alta ? 700 : 240) && nada(x, y)) { const s = (vr * 7.7) % 1; cp[setor(x, y)].push([x, y, H(x, y), vr * 1.35, 2.6 + s * 2.4, s, .5]); } }
   const g1 = copa(THREE, [[0, 0, 0, 1]], 6, 3), g2 = copa(THREE, [[0, .10, 0, .62], [.66, -.05, .28, .50], [-.42, 0, .60, .54], [-.30, -.02, -.60, .56]], 5, 8), mK = matCopa(THREE, copaTex);
   for (const [L4, g] of [[cp, g1], [pn, g2]]) for (const L of L4) { if (!L.length) continue; const im = new THREE.InstancedMesh(g, mK, L.length);
     L.forEach(([x, y, z, R0, al, s, tm], i) => { const punhado = g === g2; O.position.set(x, z + al * (punhado ? .72 : 1), -y); O.rotation.set(0, s * 40, 0); O.scale.set(R0, R0 * (punhado ? .55 : .54 + s * .34), R0 * (.86 + (s * 13 % 1) * .3)); O.updateMatrix(); im.setMatrixAt(i, O.matrix); const k = s * 17 % 1, flor = !punhado && k > .992; im.setColorAt(i, flor ? cor.setRGB(.42, .27, .03) : cor.setHSL(.215 + tm * .075 + k * .03, .46 - tm * .10, .085 + k * .045 + tm * .02)); });

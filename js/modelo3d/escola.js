@@ -53,13 +53,13 @@ export async function criarEscola(ctx) {
   const tex = (() => { const mk = (d, l, n, f) => { const x = new THREE.DataArrayTexture(d, l, l, n); x.format = f; x.type = THREE.UnsignedByteType; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.minFilter = l > 1 ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter; x.magFilter = l > 1 ? THREE.LinearFilter : THREE.NearestFilter; x.generateMipmaps = l > 1; x.anisotropy = Q_ALTA ? 8 : 3; x.needsUpdate = true; return x; };
     return { mk, c: mk(new Uint8Array(CAM.length * 4).fill(255), 1, CAM.length, THREE.RGBAFormat), n: mk(new Uint8Array(CAM.length * 2).fill(128), 1, CAM.length, THREE.RGFormat) }; })();
   async function imagens() {
-    const L = 512, n = CAM.length, C = new Uint8Array(L * L * 4 * n), R = new Uint8Array(L * L * 2 * n), cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+    const L = Q_ALTA ? 512 : 256, sf = Q_ALTA ? '' : '_m' /* no celular, a metade: ferramentas/modelo3d-celular.py */, n = CAM.length, C = new Uint8Array(L * L * 4 * n), R = new Uint8Array(L * L * 2 * n), cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
     const abre = async f => { const r = await fetch(base + 'tex/' + f); if (!r.ok) throw new Error('sem imagem'); return createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
     const pinta = (b, w) => { cv.width = w; cv.height = L; g.drawImage(b, 0, 0, w, L); b.close?.(); return g.getImageData(0, 0, w, L).data; };
     if (!J.imagens || /[?&]fotos=0(&|$)/.test(location.search)) throw new Error('sem imagem');   // só são pedidas se o index.json da escola disser `imagens: true` (arquivo que não existe é 404 no console de quem abre)
-    await fetch(base + 'tex/' + CAM[0] + '_c.webp', { method: 'HEAD' }).then(r => { if (!r.ok) throw new Error('sem imagem'); });      // falta uma, faltam todas: um pedido só
+    await fetch(base + 'tex/' + CAM[0] + '_c' + sf + '.webp', { method: 'HEAD' }).then(r => { if (!r.ok) throw new Error('sem imagem'); });      // falta uma, faltam todas: um pedido só
     for (let k = 0; k < n; k++) {
-      const [bc, bn] = await Promise.all([abre(CAM[k] + '_c.webp'), abre(CAM[k] + '_n.webp')]); if (morto) return;
+      const [bc, bn] = await Promise.all([abre(CAM[k] + '_c' + sf + '.webp'), abre(CAM[k] + '_n' + sf + '.webp')]); if (morto) return;
       C.set(pinta(bc, L), k * L * L * 4);
       const dupla = bn.width === 2 * bn.height, d = pinta(bn, dupla ? 2 * L : L), o = k * L * L * 2;   // relevo: x à esquerda e y à direita, em cinza (ou x no vermelho, y no verde)
       for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) { const i = y * L + x; if (dupla) { R[o + i * 2] = d[(y * 2 * L + x) * 4]; R[o + i * 2 + 1] = d[(y * 2 * L + x + L) * 4]; } else { R[o + i * 2] = d[i * 4]; R[o + i * 2 + 1] = d[i * 4 + 1]; } }

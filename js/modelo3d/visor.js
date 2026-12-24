@@ -36,10 +36,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 // os módulos do visor levam a mesma ?v= dele (e estão na lista do botão Offline, em tela.js)
 const VER = new URL(import.meta.url).search;
 const peca = n => import(new URL('./' + n + '.js' + VER, import.meta.url).href);
@@ -1861,7 +1857,8 @@ async function loadTiles() {
 const needle = $('needle');
 // ---------- post-processing (Alta)
 let composer = null, gtao = null, acab = null;
-if (Q_ALTA) {
+if (Q_ALTA) {   // os passes só descem no modo Alta
+  const [{ EffectComposer }, { RenderPass }, { GTAOPass }, { ShaderPass }] = await Promise.all([import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/GTAOPass.js'), import('three/addons/postprocessing/ShaderPass.js')]);
   const pr = renderer.getPixelRatio(), w = stage.clientWidth, h = stage.clientHeight;
   const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 });
   composer = new EffectComposer(renderer, rt); composer.setPixelRatio(pr); composer.setSize(w, h);

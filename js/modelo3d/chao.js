@@ -144,7 +144,7 @@ const RECEITA = {
   /* ciclovia: acabamento vermelho sobre a base, com grão, passada de roda, emenda e desbotado */
   ciclovia: `vec4 n1 = texture2D(cN, vW.xz / 11.3), n2 = texture2D(cN, GIR * vW.xz / 1.9 + .4), n3 = texture2D(cN, vW.xz / .43); vec4 g = grao(vW.xz, n1.a); vec2 p = vC.xy; float pano = h12(vec2(floor(p.x / 9.), 5.));
     vec3 tin = mix(vec3(.400, .058, .036), vec3(.500, .112, .072), n1.r * .7 + pano * .5 - .1) * (.66 + .80 * g.b); float rolo = texture2D(cC, vec2(p.x * .22, p.y * 2.6)).b - .5; tin *= 1. + .34 * rolo + .34 * (n2.g - .5);   // demão de rolo ao comprido
-    vec3 base = vec3(.185, .165, .140) * (.5 + 1.15 * g.b); float ga = smoothstep(.585, .69, n2.r * .42 + n1.g * .28 + n3.r * .16 + (1. - g.b) * .14); c = mix(tin, base, ga * .82);
+    vec3 base = vec3(.185, .165, .140) * (.5 + 1.15 * g.b); float ga = smoothstep(.625, .74, n2.r * .42 + n1.g * .28 + n3.r * .16 + (1. - g.b) * .14); c = mix(tin, base, ga * .62);
     float pn = texture2D(cN, vec2(p.x / 9., p.y * .9)).b; c *= 1. - .30 * smoothstep(.46, .70, pn); float tr = trinca(perto(p.x + (n2.b - .5) * .5, 14.) , .005), jj = linha(perto(p.x, 7.), .007); c = mix(c, vec3(.040, .028, .024), max(jj, tr) * .85);
     c = mix(c, vec3(.240, .185, .125), .62 * smoothstep(.75, .06, vC.z + (n2.b - .5) * .7)); c *= 1. - .28 * exp(-vC.z * 14.); chN = (g.rg - .5) * 1.1; chR = .72; chS = .22;`,
   tampaBL: `vec4 a, b; c = concreto(vW.xz, .23, a, b); c *= 1. - .3 * smoothstep(.5, .8, b.r * .6 + a.g * .4);`,
