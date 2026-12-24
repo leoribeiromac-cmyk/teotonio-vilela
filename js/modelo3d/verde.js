@@ -32,7 +32,7 @@ const G = 4, uvCel = n => { const i = CEL.indexOf(n); return [i % G / G, 1 - (Ma
    n = cartões na árvore inteira · tinta = tom da folha · casca = tom da casca · sobe = galho que sobe (1) ou abre (0) */
 export const ESPECIES = {
   'Jangada-do-campo': { h: 7, tf: .30, w: 1.05, hy: .33, lobos: 15, lr: .92, folha: [['larga1', 3], ['jangada', 3], ['larga2', 2]], tam: 0.88, n: 490, tinta: [1, 1, .95], casca: [1.0, .95, .88], sobe: .5, longe: 'jangada' },
-  'Grumixama': { h: 6.5, tf: .22, w: .80, hy: .38, lobos: 17, lr: .85, folha: [['miuda', 1]], tam: 0.76, n: 590, tinta: [.92, .95, .9], casca: [1.2, 1.1, .95], sobe: .7, longe: 'miuda' },
+  'Grumixama': { h: 6.5, tf: .22, w: .80, hy: .38, lobos: 17, lr: .85, folha: [['miuda', 1]], tam: 0.76, n: 590, tinta: [1.12, 1.12, 1.0], casca: [1.2, 1.1, .95], sobe: .7, longe: 'miuda' },
   'Ipê-amarelo': { h: 6.5, tf: .36, w: 1.22, hy: .27, lobos: 15, lr: .86, folha: [['ipe1', 7], ['ipe2', 2]], tam: 0.90, n: 460, tinta: [1, 1, 1], casca: [1.0, .98, .95], sobe: .75, longe: 'ipe1' },
   'Manacá-da-serra': { h: 6.5, tf: .26, w: .82, hy: .36, lobos: 16, lr: .84, folha: [['manaca1', 5], ['manaca2', 2]], tam: 0.84, n: 520, tinta: [1.05, 1.02, 1], casca: [.95, .88, .80], sobe: .6, longe: 'manaca1' },
   'Pau-cigarra': { h: 6.5, tf: .32, w: 1.25, hy: .26, lobos: 14, lr: .92, folha: [['cigarra', 4], ['pinada', 3]], tam: 0.92, n: 460, tinta: [1, 1, .95], casca: [1.1, 1.08, 1.0], sobe: .4, longe: 'cigarra' },
@@ -92,14 +92,14 @@ function arvore(THREE, sp, sem, alta) {
     T.push({ c: [topo[0] + Math.sin(ph) * Math.cos(a) * R * q, yc + Math.cos(ph) * (hy - s * .55) * q + g() * .22, topo[2] + Math.sin(ph) * Math.sin(a) * R * q], s, k: 1 + g() * .12 }); }
   T.push({ c: [topo[0] + g() * .4, yc + hy * .1, topo[2] + g() * .4], s: E.lr, k: .9 });
   const cc = [topo[0], yc - hy * .15, topo[2]];
-  const np = 3 + (E.lobos > 15 ? 1 : 0) + (r() < .5 ? 1 : 0), a0 = r() * TAU, P = []; for (let k = 0; k < np; k++) { const a = a0 + k / np * TAU + g() * .3, h = fu * (k ? .84 + r() * .16 : 1); P.push({ a, o: [topo[0] * h / fu, h, topo[2] * h / fu], p: [topo[0] + Math.cos(a) * R * .46, fu + (yc - fu) * (.45 + .4 * E.sobe) + g() * .2, topo[2] + Math.sin(a) * R * .46] }); }
+  const np = 3 + (E.lobos > 15 ? 1 : 0) + (r() < .5 ? 1 : 0), a0 = r() * TAU, P = []; for (let k = 0; k < np; k++) { const a = a0 + k / np * TAU + g() * .3, h = fu * (k ? .70 + r() * .28 : 1); P.push({ a, o: [topo[0] * h / fu, h, topo[2] * h / fu], p: [topo[0] + Math.cos(a) * R * .46, fu + (yc - fu) * (.45 + .4 * E.sobe) + g() * .2, topo[2] + Math.sin(a) * R * .46] }); }
   const rb = .021 * H + .012, lig = T.map(l => { const an = Math.atan2(l.c[2] - topo[2], l.c[0] - topo[0]); let b = P[0], m = 9; for (const p of P) { const d = Math.abs(Math.atan2(Math.sin(p.a - an), Math.cos(p.a - an))); if (d < m) { m = d; b = p; } } return b; });
   const madeira = (M, lt, lp, det) => {
     const tr = [[0, -.25, 0, rb * 1.45], [0, .06, 0, rb * 1.28], [topo[0] * .15, .4, topo[2] * .15, rb]]; for (let k = 1; k <= (det ? 5 : 2); k++) { const t = k / (det ? 5 : 2), h = .4 + (fu - .4) * t; tr.push([topo[0] * h / fu + (det ? g() * .025 : 0), h, topo[2] * h / fu, rb * (1 - .30 * t)]); }
     M.tubo(tr, lt, E.casca);
     for (const p of P) M.tubo(arco(p.o, [(p.o[0] * .45 + p.p[0] * .55), p.o[1] + (p.p[1] - p.o[1]) * (E.sobe > .6 ? .25 : .55), (p.o[2] * .45 + p.p[2] * .55)], p.p, det ? 5 : 2, rb * .56, rb * .30), lp, E.casca);
     T.forEach((l, i) => { if (!det && i % 2) return; const p = lig[i].p, f = [l.c[0], l.c[1] + l.s * .15, l.c[2]]; M.tubo(arco(p, [(p[0] + f[0]) / 2, p[1] + (f[1] - p[1]) * .35 - .05, (p[2] + f[2]) / 2], f, det ? 4 : 2, rb * .27, .010), det ? 5 : 3, E.casca);
-      if (det) for (let k = 0; k < 5; k++) { const d = un(g(), g() * .8 + .35, g()), a = [0, 1, 2].map(j => p[j] + (f[j] - p[j]) * (.55 + .4 * r())); M.tubo([[...a, .014], [a[0] + d[0] * l.s * .7, a[1] + d[1] * l.s * .7, a[2] + d[2] * l.s * .7, .005]], 3, E.casca); } });
+      if (det) for (let k = 0; k < 5; k++) { const d = un(g(), g() * .8 + .35, g()), a = [0, 1, 2].map(j => p[j] + (f[j] - p[j]) * (.55 + .4 * r())); M.tubo([[...a, .014], [a[0] + d[0] * l.s * .42, a[1] + d[1] * l.s * .42, a[2] + d[2] * l.s * .42, .005]], 3, E.casca); } });
   };
   const peso = E.folha.reduce((s, f) => s + f[1], 0), casa = () => { let q = r() * peso; for (const f of E.folha) if ((q -= f[1]) < 0) return f[0]; return E.folha[0][0]; };
   const copa = (M, n, tam, dobra) => {
@@ -133,7 +133,7 @@ function deLonge(THREE, n) {
 function muda(THREE) {
   const r = sorteio(5), g = () => r() + r() + r() - 1.5, M = new Malha();
   M.tubo([[0, -.1, 0, .013], [.01, .5, .005, .011], [0, 1.0, 0, .007]], 5, [1, .95, .85]); M.tubo([[.10, -.2, .02, .018], [.10, 1.15, .02, .016]], 4, [1.6, 1.35, 1.0]); M.tubo([[-.005, .78, 0, .006], [.11, .80, .02, .006]], 3, [1.7, 1.5, 1.1]);
-  for (let i = 0; i < 13; i++) { const a = i * OURO, h = .52 + .48 * i / 13, y = un(Math.cos(a) * .8, .55 + .5 * i / 13, Math.sin(a) * .8); let z = [g(), .8, g()]; const q = pt(z, y); z = un(z[0] - y[0] * q, z[1] - y[1] * q, z[2] - y[2] * q); M.carta('larga1', [0, h, 0], y, z, .34, .25, p => un(p[0] * 2, (p[1] - .8) * 1.5 + .5, p[2] * 2), p => { const v = .8 + .4 * lim((p[1] - .5) / .7); return [v, v, v]; }, i % 2); }
+  for (let i = 0; i < 15; i++) { const a = i * OURO, h = .66 + .40 * i / 13, y = un(Math.cos(a) * .8, .55 + .5 * i / 13, Math.sin(a) * .8); let z = [g(), .8, g()]; const q = pt(z, y); z = un(z[0] - y[0] * q, z[1] - y[1] * q, z[2] - y[2] * q); M.carta('larga1', [0, h, 0], y, z, .23 + .05 * r(), .25, p => un(p[0] * 2, (p[1] - .8) * 1.5 + .5, p[2] * 2), p => { const v = .8 + .4 * lim((p[1] - .5) / .7); return [v, v, v]; }, i % 2); }
   return M.geo(THREE);
 }
 function arbusto(THREE, n) {   // 1 m de vão por 0,75 m, cheio até o chão
@@ -155,7 +155,7 @@ function materiais(THREE, tex, alta) {
   const uvI = s => s.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv += celI * fol;');
   const m = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: .92, envMapIntensity: .7, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide,
     // a cobertura da borda vai no alfa só para o MSAA; o alfa da tela fica como estava (gravado, a página branca vazava em volta de cada folha)
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); m.name = 'folhagem';
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); m.name = 'folhagem'; if (alta) m.color.setScalar(.86);
   m.onBeforeCompile = sh => {
     sh.vertexShader = uvI(sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fol; attribute vec2 celI; varying float vFol;')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvFol = fol;');
     sh.fragmentShader = sh.fragmentShader
@@ -256,9 +256,9 @@ export function criarMato(ctx) {
       for (const [d, x, y, h] of cand) { if (n >= NT) break; const c = (h >> 20 & 1023) / 1023, s = S(x, y); if (!s || (s.tipo !== 'grama' && s.tipo !== 'terreno')) continue;
         let beira = false; for (const [ax, ay] of [[.38, 0], [-.38, 0], [0, .38], [0, -.38]]) { const q = S(x + ax, y + ay); if (!q || (q.tipo !== 'grama' && q.tipo !== 'terreno') || Math.abs(q.z - s.z) > .5) { beira = true; break; } }
         const ladeira = s.tipo === 'terreno'; if (!beira && c > (ladeira ? .8 : .95) * (1 - .55 * d / RT)) continue;
-        const alto = ladeira && c < .045 && (h >> 3 & 7) < 5, k = (beira ? .24 : alto ? .46 : .17) * (.7 + .7 * ((h >> 5 & 255) / 255)) * lim((RT - d) / 5, .25, 1);
+        const alto = ladeira && c < .045 && (h >> 3 & 7) < 5, k = (alto ? .46 : (beira ? .22 : .16) * (ladeira ? 1 : .72)) * (.7 + .7 * ((h >> 5 & 255) / 255)) * lim((RT - d) / 5, .25, 1);
         o3.position.copy(V(x, y, s.z)); o3.rotation.set(0, c * 40, 0); o3.scale.set(k * 1.5, k * (alto ? 1.05 : .95), k * 1.5); o3.updateMatrix(); tf.setMatrixAt(n, o3.matrix);
-        cor.setRGB(.95 + (h & 63) / 63 * .3, .98 + (h >> 6 & 63) / 63 * .14, .9); tf.setColorAt(n, cor); const q = alto ? cp : gr; ci.setXY(n, q[0] - larga[0], q[1] - larga[1]); n++; }
+        cor.setRGB(1.28 + (h & 63) / 63 * .34, 1.16 + (h >> 6 & 63) / 63 * .18, 1.12); tf.setColorAt(n, cor); const q = alto ? cp : gr; ci.setXY(n, q[0] - larga[0], q[1] - larga[1]); n++; }
     }
     tf.count = n; tf.visible = n > 0; if (n) { tf.instanceMatrix.needsUpdate = tf.instanceColor.needsUpdate = ci.needsUpdate = true; tf.computeBoundingSphere(); } tfMs = performance.now() - t0; return true;
   }

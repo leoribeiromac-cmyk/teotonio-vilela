@@ -42,7 +42,7 @@ def folha(d, x, y, a, L, W, cor, r, ponta=1.0, luz=1.0):
             q = off + s * w
             lst.append((x + ca * px - sa * q, y + sa * px + ca * q))
     # y da imagem cresce para baixo: a metade virada para cima é a clara
-    cima = 1.16 if ca > 0 else .80
+    cima = 1.07 if ca > 0 else .89
     d.polygon(esq + m[::-1], fill=mist(cor, 1.96 - cima) + (255,))
     d.polygon(dir_ + m[::-1], fill=mist(cor, cima) + (255,))
     if L > 26 * SS / 3:
@@ -237,7 +237,7 @@ def casca():
     fenda = np.zeros((N, N))
     for k, amp in ((7, 1.), (13, .7), (23, .4)):
         x = np.arange(N) / N * 2 * np.pi * k
-        fenda += amp * np.abs(np.sin(x[None, :] / 1 + a * 1.1 + np.sin(y[:, None] / N * 2 * np.pi * 2 + k) * .8))
+        fenda += amp * np.abs(np.sin(x[None, :] + a * .75 + np.sin(y[:, None] / N * 2 * np.pi + k) * .35))
     h = fenda / 1.95 + b * .10
     c = np.stack([78 + 72 * h, 67 + 63 * h, 54 + 52 * h], -1)
     liq = np.clip((b - 1.0) * .8, 0, 1)[..., None] * .5
@@ -251,17 +251,17 @@ CLARA = [(110, 134, 54), (96, 124, 48), (124, 142, 62)]
 MANACA = [(72, 98, 44), (62, 88, 40), (84, 108, 50)]
 CAPIM = [(98, 126, 48), (84, 114, 42), (114, 138, 56), (72, 102, 38)]
 CASAS = [
-    ('larga1', lambda d, r: simples(d, r, LARGA, 74, 36, 9)),
-    ('larga2', lambda d, r: simples(d, r, LARGA, 60, 31, 12)),
+    ('larga1', lambda d, r: simples(d, r, LARGA, 62, 29, 12)),
+    ('larga2', lambda d, r: simples(d, r, LARGA, 53, 26, 14)),
     ('miuda', lambda d, r: simples(d, r, ESCURA, 42, 20, 15, junto=2)),
     ('pinada', lambda d, r: pinada(d, r, CLARA, 92, 21, 7.5, 5)),
     ('ipe1', lambda d, r: (galhada(d, r, 10), flores_ipe(d, r, galhada(d, r, 10)))),
     ('ipe2', lambda d, r: simples(d, r, [(118, 128, 44)], 44, 19, 2, flor=lambda d, r, R: flores_ipe(d, r, R, 11, 18))),
     ('manaca1', lambda d, r: simples(d, r, MANACA, 60, 21, 10, .9, flor=lambda d, r, R: flores_manaca(d, r, R, 46))),
     ('manaca2', lambda d, r: simples(d, r, MANACA, 62, 21, 12, .9, flor=lambda d, r, R: flores_manaca(d, r, R, 18))),
-    ('jangada', lambda d, r: simples(d, r, LARGA, 70, 32, 9, flor=panicula((246, 242, 226), 6, 58, 24, 26))),
+    ('jangada', lambda d, r: simples(d, r, LARGA, 60, 27, 12, flor=panicula((246, 242, 226), 6, 58, 24, 26))),
     ('cigarra', lambda d, r: pinada(d, r, CLARA, 86, 20, 7, 5, flor=panicula((246, 206, 44), 6, 92, 22, 34))),
-    ('acoita', lambda d, r: simples(d, r, LARGA, 60, 29, 11, flor=soltas([(240, 206, 220), (228, 176, 200), (248, 232, 236)], 24, (9, 14)))),
+    ('acoita', lambda d, r: simples(d, r, LARGA, 53, 25, 13, flor=soltas([(240, 206, 220), (228, 176, 200), (248, 232, 236)], 24, (9, 14)))),
     ('sebe', lambda d, r: simples(d, r, CLARA + LARGA, 32, 17, 16, junto=2, ramos=11)),
     ('sebeflor', lambda d, r: simples(d, r, LARGA, 34, 17, 14, junto=2, ramos=10, flor=soltas([(214, 70, 130), (232, 104, 156)], 34, (8, 13)))),
     ('capim', lambda d, r: capim(d, r, 90, 1.0, 1.0, CAPIM, .2, .8)),
@@ -297,7 +297,7 @@ def atlas(sai):
             c = Image.fromarray(np.clip(np.dstack([rgb, al]), 0, 255).astype('uint8'), 'RGBA')
         A.paste(c, (i % 4 * N, i // 4 * N))
         print(nome, round(np.asarray(c)[..., 3].mean() / 255, 2))
-    A.save(sai, quality=48, alpha_quality=40, method=6, exact=True)
+    A.save(sai, quality=46, alpha_quality=36, method=6, exact=True)
     return A
 
 

@@ -641,7 +641,11 @@ const MATO = VERDE.criarMato({ THREE, V, alta: Q_ALTA, url: BASE + 'cel/', addIn
   buscar: (gid, I, caixa) => { idxAdd(GRP[gid], I); searchIdx[searchIdx.length - 1].box = caixa; },
   // o chão em volta de um ponto: { z, tipo } (só as superfícies que passam por ali)
   chao: (x0, y0, R) => { const perto = visTops().filter(e => e.G.x0 < x0 + R && e.G.x1 > x0 - R && e.G.y0 < y0 + R && e.G.y1 > y0 - R); const agua = AGUAS.map(m => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); return m.geometry.boundingBox; }).filter(b => b.min.x < x0 + R && b.max.x > x0 - R && -b.max.z < y0 + R && -b.min.z > y0 - R);
-    return (x, y) => { const h = sampleTop(x, y, perto); if (!h) return null; return { z: h.z, tipo: agua.some(b => x > b.min.x && x < b.max.x && -y > b.min.z && -y < b.max.z && h.z < b.max.y + .05) ? 'agua' : h.o.userData.stype }; }; } });
+    const VERDES = new Set(['grama', 'terreno']);
+    return (x, y) => { let g = -Infinity, o = -Infinity, tg = null, to = null;   // piso rente à grama (tátil, rampa) ganha dela: não nasce capim em cima
+      for (const e of perto) { const G = e.G; if (x < G.x0 || x > G.x1 || y < G.y0 || y > G.y1) continue; const z = gridZ(G, x, y), k = e.mesh.userData.stype; if (VERDES.has(k)) { if (z > g) { g = z; tg = k; } } else if (z > o) { o = z; to = k; } }
+      if (!tg && !to) return null; if (!tg || o > g - .06) return { z: Math.max(o, g), tipo: to };
+      return { z: g, tipo: agua.some(b => x > b.min.x && x < b.max.x && -y > b.min.z && -y < b.max.z && g < b.max.y + .05) ? 'agua' : tg }; }; } });
 // ---------- entorno ilustrativo (Alta): ground ring + low-detail trees and bushes
 async function loadEntorno() {
   try {
