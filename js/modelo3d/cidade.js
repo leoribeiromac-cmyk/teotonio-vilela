@@ -208,10 +208,10 @@ function matCopa(THREE, folha) {
         float g = texture2D(uCopa, vMu.xz * .115).g, h = texture2D(uCopa, b * .13 + .4).g, k = texture2D(uCopa, b * .27).g, l = texture2D(uCopa, b * .71 + .7).g;
         float t = g * .34 + h * .20 + mix(g, k * .6 + l * .4, pe) * .46; if (pe > .02 && abs(dot(normalize(vNormal), normalize(vViewPosition))) < pe * (.06 + .34 * smoothstep(.035, .10, l) + .26 * smoothstep(.035, .10, k))) discard;
         float gr = texture2D(uCopa, vMu.xz * .037 + .2).g, tufo = smoothstep(.030, .085, g * .55 + h * .45);   // tufo de folha contra o vão escuro entre um e outro; e a cor muda de árvore em árvore
-        diffuseColor.rgb *= mix(vO * vO, 1., .06) * (.05 + 62. * t * t + .62 * tufo); diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.72, .84, .62), diffuseColor.rgb * vec3(1.34, 1.06, .42), smoothstep(.03, .10, gr)); }`)
+        diffuseColor.rgb *= mix(vO * vO, 1., .06) * (.03 + 34. * t * t + .36 * tufo); diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.60, .86, .60), diffuseColor.rgb * vec3(1.06, 1.02, .46), smoothstep(.03, .10, gr)); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float a = texture2D(uCopa, vMu.xz * .115).g, b = texture2D(uCopa, (vMu.xz + vec2(.7, 0.)) * .115).g, c = texture2D(uCopa, (vMu.xz + vec2(0., .7)) * .115).g; normal = normalize(normal * .8 + (viewMatrix * vec4(0., .35, 0., 0.)).xyz + (viewMatrix * vec4(a - b, 0., a - c, 0.)).xyz * 12.); }`); };
-  m.customProgramCacheKey = () => 'cidade_copa3'; return m;
+  m.customProgramCacheKey = () => 'cidade_copa4'; return m;
 }
 
 /* plano: de planejar(); ar: arredor; H(x, y): cota do chão; livre(x, y): nada do modelo ali; eixo: pontos da avenida.
@@ -234,10 +234,10 @@ export function levantar(THREE, { plano, ar, H, livre, eixo, copaTex, alta }) {
   const tq = []; LC[1].flat().forEach(([x, y, z, c, d]) => { if (d < 330 && c.s < .55 && c.h > 2.8) tq.push([x + Math.cos(c.a) * c.l * .22, y + Math.sin(c.a) * c.l * .22, z + c.h - .15, c.s]); });
   if (tq.length) { const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(.62, .52, 1.05, 7).translate(0, .5, 0), new THREE.MeshStandardMaterial({ roughness: .6 }), tq.length); tq.forEach((t, i) => { O.position.set(t[0], t[2], -t[1]); O.rotation.set(0, 0, 0); O.scale.setScalar(1); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.set(t[3] < .38 ? '#2f5f9e' : '#a9a69c')); }); im.name = 'cidade'; im.castShadow = true; im.computeBoundingSphere(); out.push(im); }
   // 3) mata: perto da avenida, copa por copa; adiante, punhados que cobrem um quarteirão
-  const cp = [[], [], [], []], pn = [[], [], [], []], R = ruido(5), meio = alta ? 460 : 235, tom = (x, y) => R(x / 60 + 3, y / 60), limX = [cx - RC - 420, cx + RC + 420], limY = [cy - RC - 420, cy + RC + 420];
+  const cp = [[], [], [], []], pn = [[], [], [], []], R = ruido(5), meio = alta ? 460 : 215, tom = (x, y) => R(x / 60 + 3, y / 60), limX = [cx - RC - 420, cx + RC + 420], limY = [cy - RC - 420, cy + RC + 420];
   const semeia = (passo, f2) => { for (let y = limY[0]; y < limY[1]; y += passo) for (let x = limX[0]; x < limX[1]; x += passo) { const X = x + (r() - .5) * passo * .95, Y = y + (r() - .5) * passo * .95, q = r(), s = r(); if (ar.classe(X, Y) !== MATA && !(ar.classe(X, Y) === CAMPO && q < .06 && passo < 12)) continue; if (Math.hypot(X - cx, Y - cy) > RC + 420) continue; f2(X, Y, dist(X, Y), q, s); } };
   semeia(8.2, (x, y, d, q, s) => { if (d > meio || ar.ocupado(x, y)) return; const R0 = 3.6 + q * q * 4.2; cp[setor(x, y)].push([x, y, H(x, y), R0, 5.5 + s * 6.5, s, tom(x, y)]); });
-  semeia(alta ? 27 : 32, (x, y, d, q, s) => { if (d <= meio - 6 || d > RC || ar.ocupado(x, y)) return; pn[setor(x, y)].push([x, y, H(x, y), (alta ? 15 : 17.5) + q * 5, 7 + s * 5, s, tom(x, y)]); });
+  semeia(alta ? 27 : 34, (x, y, d, q, s) => { if (d <= meio - 6 || d > RC || ar.ocupado(x, y)) return; pn[setor(x, y)].push([x, y, H(x, y), (alta ? 15 : 18.5) + q * 5, 7 + s * 5, s, tom(x, y)]); });
   // árvore de quintal e de rua
   for (const [vx, vy, vr] of plano.verdes) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = vx + i * P, y = vy + j * P, d = dist(x, y); if (d < (alta ? 700 : 360) && nada(x, y)) { const s = (vr * 7.7) % 1; cp[setor(x, y)].push([x, y, H(x, y), vr * 1.35, 2.6 + s * 2.4, s, .5]); } }
   const g1 = copa(THREE, [[0, 0, 0, 1]], 6, 3), g2 = copa(THREE, [[0, .10, 0, .62], [.66, -.05, .28, .50], [-.42, 0, .60, .54], [-.30, -.02, -.60, .56]], 5, 8), mK = matCopa(THREE, copaTex);
