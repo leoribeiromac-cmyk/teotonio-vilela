@@ -112,17 +112,17 @@ const TIPOS = {
 
 /* ---------- atlas: pintura em metros, em duas telas (cor e marca) ---------- */
 function atlas(alta, aniso) {
-  const LADO = alta ? 2048 : 1024, faces = [];
+  const LX = 2048, LY = alta ? 2048 : 1024, faces = [];
   for (const [t, c] of Object.entries(TIPOS)) { const k = c.bus ? .62 : c.cam ? .8 : 1; faces.push([t + ':l', c.L, c.H, k], [t + ':c', c.L, c.W / 2, c.bus ? .22 : c.cam ? .4 : .8 * k], [t + ':f', c.W / 2, c.H, k], [t + ':t', c.W / 2, c.H, k]); }
   faces.push(['bau:l', 4.4, 2.25, .5], ['bau:t', 1.1, 2.25, .5], ['roda', 1, 1, .9], ['rodaP', 1, 1, .9], ['rodaM', 1, 1, .9], ['fole', 1, 2.7, .4]);
   let R; // escala: a maior que couber
-  for (let px = alta ? 180 : 90; ; px *= .97) {
+  for (let px = alta ? 200 : 140; ; px *= .97) {
     R = {}; let x = 2, y = 2, h = 0, ok = true;
-    for (const [n, w, hh, k] of [...faces].sort((a, b) => b[2] * b[3] - a[2] * a[3])) { const W = Math.ceil(w * px * k), H = Math.ceil(hh * px * k); if (x + W + 6 > LADO) { x = 2; y += h + 6; h = 0; } R[n] = { x: x + 2, y: y + 2, w: W, h: H, k: px * k }; x += W + 6; h = Math.max(h, H); if (x > LADO) ok = false; }
-    if (ok && y + h + 30 < LADO) break;
+    for (const [n, w, hh, k] of [...faces].sort((a, b) => b[2] * b[3] - a[2] * a[3])) { const W = Math.ceil(w * px * k), H = Math.ceil(hh * px * k); if (x + W + 6 > LX) { x = 2; y += h + 6; h = 0; } R[n] = { x: x + 2, y: y + 2, w: W, h: H, k: px * k }; x += W + 6; h = Math.max(h, H); if (x > LX) ok = false; }
+    if (ok && y + h + 30 < LY) break;
   }
-  const c1 = document.createElement('canvas'), c2 = document.createElement('canvas'); c1.width = c1.height = c2.width = c2.height = LADO;
-  const g = c1.getContext('2d'), m = c2.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, LADO, LADO); m.fillStyle = 'rgb(0,200,0)'; m.fillRect(0, 0, LADO, LADO);
+  const c1 = document.createElement('canvas'), c2 = document.createElement('canvas'); c1.width = c2.width = LX; c1.height = c2.height = LY;
+  const g = c1.getContext('2d'), m = c2.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, LX, LY); m.fillStyle = 'rgb(0,200,0)'; m.fillRect(0, 0, LX, LY);
   const marca = o => `rgb(${o.p ? 255 : 0},${Math.round((o.r ?? .5) * 255)},${Math.round((o.v ?? 0) * 255)})`;
   const PINT = { p: 1, r: .42, v: 1 }, VID = { r: .06, v: .75 }, FOSCO = { r: .82, v: 0 }, LUZ = { r: .18, v: .85 }, CROMO = { r: .22, v: .9 };
   // t(nome): pincel naquele retângulo; o eixo y é para cima, em metros
@@ -141,16 +141,17 @@ function atlas(alta, aniso) {
       grad(y0, y1, a, b) { const G = g.createLinearGradient(0, Y(y0), 0, Y(y1)); G.addColorStop(0, a); G.addColorStop(1, b); g.fillStyle = G; g.fillRect(r.x - 3, Y(y1), r.w + 6, Y(y0) - Y(y1)); }, k: r.k };
     return T;
   }
-  const uv = nome => { const r = R[nome]; return (a, b) => [(r.x + a * r.k) / LADO, (r.y + r.h - b * r.k) / LADO]; };
+  const uv = nome => { const r = R[nome]; return (a, b) => [(r.x + a * r.k) / LX, (r.y + r.h - b * r.k) / LY]; };
   // amostras de cor chapada, na última faixa do atlas
   const AM = {}; let na = 0;
-  const amostra = (n, cor, o) => { const x = 4 + na++ * 20, y = LADO - 22; g.fillStyle = cor; g.fillRect(x, y, 18, 18); m.fillStyle = marca(o); m.fillRect(x, y, 18, 18); const q = [(x + 9) / LADO, (y + 9) / LADO]; AM[n] = () => q; };
+  const amostra = (n, cor, o) => { const x = 4 + na++ * 20, y = LY - 22; g.fillStyle = cor; g.fillRect(x, y, 18, 18); m.fillStyle = marca(o); m.fillRect(x, y, 18, 18); const q = [(x + 9) / LX, (y + 9) / LY]; AM[n] = () => q; };
   [['preto', '#0b0c0d', FOSCO], ['borracha', '#17181a', { r: .9 }], ['plast', '#1d1f21', { r: .55, v: .15 }], ['pint', '#ffffff', PINT], ['cromo', '#aab0b4', CROMO], ['cinza', '#6a6f73', { r: .5, v: .2 }], ['branco', '#e6e7e4', { r: .45, v: .5 }], ['jaq', '#22262c', FOSCO], ['jeans', '#2c3a52', FOSCO], ['pele', '#8a5a40', FOSCO], ['vid', '#0c1013', VID], ['bege', '#5b5347', FOSCO], ['prata', '#c4c8ca', { r: .4, v: .4 }], ['verm', '#a3150f', LUZ]].forEach(a => amostra(...a));
   pintar(t, { PINT, VID, FOSCO, LUZ, CROMO });
   const tx = (c, srgb) => { const x = new THREE.CanvasTexture(c); x.flipY = false; if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = aniso; return x; };
   return { cor: tx(c1, true), marca: tx(c2, false), uv, AM, canvas: c1 };
 }
 
+const dobras = c => [c.topo[2][0], c.topo[c.topo.length - 3][0]];
 function pintar(t, { PINT, VID, FOSCO, LUZ, CROMO }) {
   const VIDRO = '#0d1215', FR = '#16181a', VAO = 'rgba(0,0,0,.72)', rnd = aleat(77);
   for (const [nome, c] of Object.entries(TIPOS)) {
@@ -179,9 +180,9 @@ function pintar(t, { PINT, VID, FOSCO, LUZ, CROMO }) {
     { const cr = []; for (let s = .55; s <= L - .4; s += .2) cr.push([s, cn(s) - .19]); l.lin(cr, .02, 'rgba(0,0,0,.16)'); l.lin(cr.map(q => [q[0], q[1] + .022]), .014, 'rgba(255,255,255,.5)'); l.lin([[c.e[0] + c.R + .2, .48], [c.e[1] - c.R - .2, .50]], .025, 'rgba(0,0,0,.14)'); }
     l.lin([[.02, .50], [.36, .49], [c.e[0] - c.R - .04, .55]], .009, 'rgba(0,0,0,.45)'); l.lin([[L - .02, .54], [c.e[1] + c.R + .06, .58]], .009, 'rgba(0,0,0,.45)');
     // faróis e lanternas que dobram o canto; retrovisor é malha
-    const yf = tp(.12) - .05, yl = cn(L - .15) - .03;
-    l.pol([[0, yf - .15], [.16, yf - .13], [.52, yf + .02], [.44, yf + .05], [.1, yf + .0], [0, yf - .04]], '#dfe5e8', LUZ); l.pol([[.08, yf - .10], [.3, yf - .03], [.1, yf - .02]], '#5a6166', LUZ);
-    if (c.furgao || c.robusto) l.pol([[L - .02, yl - .42], [L - .17, yl - .42], [L - .17, yl + .02], [L, yl + .02]], '#8f120d', LUZ); else l.pol([[L, yl - .20], [L - .16, yl - .19], [L - .42, yl - .04], [L - .36, yl + .02], [L, yl + .02]], '#8f120d', LUZ);
+    const [sN, sT] = dobras(c), yf = tp(.12) - .05, yk = yf - .02, yl = cn(L - .1);
+    l.pol([[sN - .06, yk - .11], [sN + .10, yk - .075], [sN + .37, yk + .05], [sN + .30, yk + .075], [sN - .06, yk + .045]], '#c9d0d4', LUZ); l.pol([[sN - .06, yk - .08], [sN + .09, yk - .05], [sN + .22, yk + .03], [sN - .06, yk + .02]], '#59616a', LUZ); l.lin([[sN - .06, yk - .095], [sN + .10, yk - .06], [sN + .34, yk + .055]], .012, '#f4f6f6', LUZ);
+    if (c.furgao || c.robusto) l.pol([[L, yl - .42], [sT - .06, yl - .42], [sT - .10, yl + .02], [L, yl + .02]], '#8f120d', LUZ); else l.pol([[L, yl - .20], [sT + .02, yl - .18], [sT - .20, yl - .04], [sT - .14, yl + .02], [L, yl + .02]], '#8f120d', LUZ);
     // caixas de roda: a moldura e o furo
     for (const e of c.e) { l.eli(e, c.R + .01, c.R + (c.robusto ? .115 : .075), c.R + (c.robusto ? .115 : .075), c.robusto ? FR : 'rgba(0,0,0,.42)', c.robusto ? { r: .7, v: .05 } : null); l.furo(e, c.R + .01, c.R + .05); }
     l.eli(L - c.e[1] > .8 ? c.e[1] + .1 : c.e[1], 5, .1, .1, '#fff');
@@ -204,17 +205,17 @@ function pintar(t, { PINT, VID, FOSCO, LUZ, CROMO }) {
       f.pol([[0, tp(a0) - .02], [lg(a0) * .84, cn(a0) + .02], [gx(a1) * .94, tp(a1) - .06], [0, tp(a1) - .02]], '#0a0b0c', { r: .3, v: .5 }); f.pol([[0, tp(a0) + .05], [lg(a0) * .77, cn(a0) + .10], [gx(a1) * .88, tp(a1) - .11], [0, tp(a1) - .08]], VIDRO, VID); }
     const yg = yf - .02; f.pol([[0, yg - .16], [lf * .50, yg - .15], [lf * .56, yg - .03], [0, yg - .02]], '#0d0e0f', { r: .45, v: .2 }); for (let k = 0; k < 4; k++) f.lin([[.0, yg - .14 + k * .035], [lf * .51, yg - .135 + k * .035]], .008, '#4b5054', CROMO);
     f.lin([[0, yg - .015], [lf * .56, yg - .025]], .014, '#c9ced1', CROMO); f.eli(0, yg - .09, .055, .045, '#c9ced1', CROMO);
-    f.pol([[lf * .56, yg - .13], [lf * 1.02, yg - .10], [lf * 1.02, yg + .05], [lf * .6, yg - .02]], '#dfe5e8', LUZ); f.eli(lf * .74, yg - .065, .055, .045, '#4a5156', LUZ); f.eli(lf * .74, yg - .065, .03, .026, '#f6f7f3', LUZ); f.lin([[lf * .58, yg - .125], [lf, yg - .095]], .012, '#ffffff', LUZ);
+    const lF = lg(sN) + .04; f.pol([[lf * .56, yg - .13], [lF, yg - .11], [lF, yg + .045], [lf * .6, yg - .02]], '#c9d0d4', LUZ); f.pol([[lf * .60, yg - .105], [lF, yg - .08], [lF, yg + .02], [lf * .64, yg - .035]], '#59616a', LUZ); f.eli(lf * .74, yg - .065, .055, .045, '#2b3034', LUZ); f.eli(lf * .74, yg - .065, .03, .026, '#f6f7f3', LUZ); f.lin([[lf * .58, yg - .12], [lF, yg - .095]], .012, '#f4f6f6', LUZ);
     const yi = Math.min(yg - .25, .39); f.pol([[0, .21], [lf * .72, .24], [lf * .62, yi], [0, yi + .01]], '#101112', { r: .7, v: .05 }); for (let y = .27; y < yi - .02; y += .045) f.lin([[0, y], [lf * .6, y]], .008, '#33373a');
     f.pol([[lf * .74, .28], [lf * .98, .32], [lf * .98, .44], [lf * .78, .42]], '#141516', { r: .6, v: .1 }); f.eli(lf * .86, .37, .04, .035, '#d8dcdd', LUZ);
     f.ret(0, yg - .235, .20, yg - .165, '#c9ccca', { r: .5, v: .1 }); f.lin([[0, yg - .235], [.20, yg - .235], [.20, yg - .165], [0, yg - .165]], .01, '#3a3d3f'); f.ret(0, yg - .180, .2, yg - .165, '#3d5a8c'); f.pol([[0, 0], [w, 0], [w, .24], [lf * .7, .235], [0, .22]], FR, FOSCO);
     /* de trás */
-    const lt = lg(L - .15), yp = cn(L - .1); r.grad(0, .5, 'rgba(38,33,27,.55)', 'rgba(38,33,27,0)');
+    const lt = lg(L - .15), lT = lg(sT) + .04, yp = cn(L - .1); r.grad(0, .5, 'rgba(38,33,27,.55)', 'rgba(38,33,27,0)');
     if (!c.cacamba) { const yb = nome === 'sedan' ? tp(a3) + .02 : tp(a3) + .03; r.pol([[0, yb - .03], [lt * .84, yb], [gx(a2) * .92, tp(a2) - .06], [0, tp(a2) - .03]], '#0a0b0c', { r: .3, v: .5 }); r.pol([[0, yb + .02], [lt * .76, yb + .05], [gx(a2) * .84, tp(a2) - .11], [0, tp(a2) - .08]], VIDRO, VID); r.lin([[.0, yb + .06], [.35, yb + .10]], .018, '#050505'); }
     else { r.pol([[0, 1.2], [w * .68, 1.2], [w * .62, 1.6], [0, 1.62]], VIDRO, VID); r.lin([[0, 1.08], [w * .9, 1.08]], .02, 'rgba(0,0,0,.4)'); }
-    if (c.furgao) { r.lin([[0, .4], [0, 2]], .02, VAO); r.pol([[lt * .86, .62], [lt * 1.03, .62], [lt * 1.03, 1.22], [lt * .88, 1.22]], '#8f120d', LUZ); r.ret(lt * .87, .82, lt * 1.03, .92, '#d9861e', LUZ); }
-    else if (c.robusto) { r.pol([[lt * .80, yp - .42], [lt * 1.04, yp - .42], [lt * 1.04, yp + .02], [lt * .84, yp + .02]], '#8f120d', LUZ); r.ret(lt * .82, yp - .28, lt * 1.04, yp - .20, '#d8d5cf', LUZ); }
-    else { r.pol([[lt * .52, yp - .15], [lt * 1.04, yp - .20], [lt * 1.04, yp + .02], [lt * .60, yp - .02]], '#8f120d', LUZ); r.pol([[lt * .62, yp - .10], [lt * .82, yp - .12], [lt * .82, yp - .07], [lt * .64, yp - .06]], '#ddd9d2', LUZ); r.lin([[lt * .56, yp - .03], [lt, yp + .0]], .012, '#e0443a', LUZ); }
+    if (c.furgao) { r.lin([[0, .4], [0, 2]], .02, VAO); r.pol([[lt * .86, .62], [lT, .62], [lT, 1.22], [lt * .88, 1.22]], '#8f120d', LUZ); r.ret(lt * .87, .82, lT, .92, '#d9861e', LUZ); }
+    else if (c.robusto) { r.pol([[lt * .80, yp - .42], [lT, yp - .42], [lT, yp + .02], [lt * .84, yp + .02]], '#8f120d', LUZ); r.ret(lt * .82, yp - .28, lT, yp - .20, '#d8d5cf', LUZ); }
+    else { r.pol([[lt * .52, yp - .15], [lT, yp - .20], [lT, yp + .02], [lt * .60, yp - .02]], '#8f120d', LUZ); r.pol([[lt * .62, yp - .10], [lt * .82, yp - .12], [lt * .82, yp - .07], [lt * .64, yp - .06]], '#ddd9d2', LUZ); r.lin([[lt * .56, yp - .03], [lt, yp + .0]], .012, '#e0443a', LUZ); }
     r.lin([[0, yp - .22], [lt * .5, yp - .22]], .016, '#c5cacd', CROMO); r.eli(0, yp - .07, .05, .045, '#c9ced1', CROMO);
     r.ret(0, yp - .39, .21, yp - .26, 'rgba(0,0,0,.35)'); r.ret(0, yp - .375, .20, yp - .275, '#c9ccca', { r: .5, v: .1 }); r.ret(0, yp - .295, .2, yp - .275, '#3d5a8c');
     r.lin([[0, .56], [lt * .9, .56], [w, .60]], .012, VAO); r.pol([[0, 0], [w, 0], [w, .34], [lt * .72, .36], [0, .34]], FR, FOSCO); r.ret(lt * .74, .42, lt * .93, .46, '#8f120d', LUZ); r.eli(lt * .55, .24, .04, .03, '#8b9093', CROMO);
@@ -265,7 +266,7 @@ function pintar(t, { PINT, VID, FOSCO, LUZ, CROMO }) {
   const bt = t('bau:t'); bt.fundo('#d3d6d5', { r: .45, v: .5 }); bt.lin([[0, 0], [0, 2.25]], .03, 'rgba(0,0,0,.6)'); bt.lin([[.18, .1], [.18, 2.15]], .035, '#8b9093', CROMO); bt.lin([[1.05, 0], [1.05, 2.25]], .05, '#8d9296'); bt.ret(.3, .12, 1, .18, '#a3150f', LUZ); bt.grad(0, 1.3, 'rgba(60,52,42,.45)', 'rgba(60,52,42,0)');
   /* rodas: liga leve, chapa (ônibus e caminhão) e raio de moto */
   for (const [nome, tipo] of [['roda', 0], ['rodaP', 1], ['rodaM', 2]]) { const q = t(nome); q.fundo('#141517', { r: .9 }); q.eli(.5, .5, .49, .49, '#1b1c1e', { r: .88 }); q.eli(.5, .5, .43, .43, '#121314', { r: .9 });
-    if (tipo === 0) { q.eli(.5, .5, .355, .355, '#7d8387', CROMO); q.eli(.5, .5, .32, .32, '#26292b', { r: .5, v: .3 }); for (let i = 0; i < 5; i++) { const a = i * 1.2566 + .3; for (const d of [-.17, .17]) q.lin([[.5 + Math.cos(a) * .08, .5 + Math.sin(a) * .08], [.5 + Math.cos(a + d) * .335, .5 + Math.sin(a + d) * .335]], .05, '#8e9498', CROMO); } q.eli(.5, .5, .085, .085, '#aab0b4', CROMO); q.eli(.5, .5, .045, .045, '#54595d', CROMO); }
+    if (tipo === 0) { q.eli(.5, .5, .355, .355, '#5b6165', CROMO); q.eli(.5, .5, .325, .32, '#26292b', { r: .5, v: .3 }); for (let i = 0; i < 5; i++) { const a = i * 1.2566 + .3; for (const d of [-.17, .17]) q.lin([[.5 + Math.cos(a) * .08, .5 + Math.sin(a) * .08], [.5 + Math.cos(a + d) * .335, .5 + Math.sin(a + d) * .335]], .05, '#8e9498', CROMO); } q.eli(.5, .5, .085, .085, '#aab0b4', CROMO); q.eli(.5, .5, .045, .045, '#54595d', CROMO); }
     else if (tipo === 1) { q.eli(.5, .5, .31, .31, '#a9afb2', { r: .4, v: .4 }); q.eli(.5, .5, .25, .25, '#7d8387', { r: .5, v: .3 }); for (let i = 0; i < 8; i++) { const a = i * .7854; q.eli(.5 + Math.cos(a) * .20, .5 + Math.sin(a) * .20, .034, .034, '#1b1c1d'); } q.eli(.5, .5, .12, .12, '#5d6266', CROMO); for (let i = 0; i < 10; i++) { const a = i * .6283; q.eli(.5 + Math.cos(a) * .10, .5 + Math.sin(a) * .10, .012, .012, '#d6d9da'); } }
     else { q.eli(.5, .5, .40, .40, '#22252a', { r: .5, v: .3 }); q.eli(.5, .5, .36, .36, '#0c0d0e', { r: .8 }); for (let i = 0; i < 6; i++) { const a = i * 1.0472; q.lin([[.5, .5], [.5 + Math.cos(a) * .37, .5 + Math.sin(a) * .37]], .04, '#3b4046', CROMO); } q.eli(.5, .5, .13, .13, '#8b9195', CROMO); } }
   const fo = t('fole'); fo.fundo('#26282a', { r: .85 }); for (let s = 0; s < 1; s += .11) { fo.lin([[s, 0], [s, 2.7]], .05, '#0b0c0d'); fo.lin([[s + .05, 0], [s + .05, 2.7]], .02, '#4a4e51'); }
@@ -273,6 +274,7 @@ function pintar(t, { PINT, VID, FOSCO, LUZ, CROMO }) {
 
 /* ---------- carroceria ---------- */
 const PRJ = { l: (s, y) => 0 };
+for (const c of Object.values(TIPOS)) if (c.topo) { c.nariz = c.topo[2][0]; c.rabo = c.topo[c.topo.length - 3][0]; }   // onde a pintura de lado passa para a de frente e a de trás: a mesma seção para todas as fileiras, e o farol fecha com ele mesmo
 function casco(m, A, nome, s0Z, perto) {
   const c = TIPOS[nome], { L, W, H } = c, w = W / 2, Z = s => s0Z + s;
   const U = { l: A.uv(nome + ':l'), c: A.uv(nome + ':c'), f: A.uv(nome + ':f'), t: A.uv(nome + ':t') };
@@ -297,7 +299,7 @@ function casco(m, A, nome, s0Z, perto) {
     let n = nor(q[0], q[1], q[2]); const n2 = nor(q[0], q[2], q[3]); n = [n[0] + n2[0], n[1] + n2[1], n[2] + n2[2]]; const ln = Math.hypot(...n) || 1, ax = Math.abs(n[0]) / ln, ay = Math.abs(n[1]) / ln, az = Math.abs(n[2]) / ln;
     let pr = ax > .60 && ax >= az ? 'l' : ay >= az * (c.cam || c.furgao ? 1.25 : .8) ? 'c' : zc < Z(L / 2) ? 'f' : 't'; if (!c.bus && !c.cam) { // a quina do ombro é a divisa das projeções: farol e friso não saem em dente de serra
       const j4 = perto ? 4 : 2, sm = (ss[i] + ss[i + 1]) / 2, dentro = sm > c.cab[0] && sm < c.cab[3];
-      if (j >= j4 + 1 && pr === 'l') pr = 'c'; else if (j === j4) pr = dentro ? 'l' : 'c'; else if (j < j4 && pr === 'c') pr = 'l'; }
+      if (j >= j4 + 1 && pr === 'l') pr = 'c'; else if (j === j4) pr = dentro ? 'l' : az > ay ? pr : 'c'; else if (j < j4) pr = sm < c.nariz ? 'f' : sm > c.rabo ? 't' : 'l'; }
     m.quad(q[0], q[1], q[2], q[3], ref, uvP[pr]);
   }
   for (const [i, pr] of [[0, 'f'], [S.length - 1, 't']]) { if (c.meio === 'f' && i || c.meio === 't' && !i) { /* boca do fole */ } const P = S[i], y0 = P[0][1]; for (let j = 0; j < P.length - 1; j++) for (const lado of [1, -1]) m.quad([P[j][0] * lado, P[j][1], P[j][2]], [P[j + 1][0] * lado, P[j + 1][1], P[j + 1][2]], [0, P[j + 1][1], P[j + 1][2]], [0, P[j][1], P[j][2]], [0, (y0 + H) / 2, Z(L / 2)], uvP[pr]); }
@@ -332,7 +334,7 @@ function veiculo(tipo, A, perto) {
   const zr = z0 + c.cab[0] + .34, yr = tab(c.cint, c.cab[0] + .3) + .10, w = c.W / 2;
   for (const s of [1, -1]) { if (perto) { m.tubo([[s * (w + .13), yr, zr - .055, .10, .05], [s * (w + .125), yr, zr + .02, .118, .072], [s * (w + .115), yr, zr + .075, .108, .062]], 8, M.pint); m.tubo([[s * (w - .08), yr - .06, zr, .025], [s * (w + .05), yr - .03, zr, .03]], 5, M.plast); } else m.caixa(s * (w + .10) - .10, s * (w + .10) + .10, yr - .06, yr + .06, zr - .05, zr + .06, M.pint); }
   if (perto && !c.furgao && !c.cacamba) m.tubo([[0, tab(c.topo, c.cab[2] - .2) - .01, z0 + c.cab[2] - .28, .03, .015], [0, tab(c.topo, c.cab[2] - .2) + .055, z0 + c.cab[2] - .14, .012, .006]], 5, M.plast);
-  return m.geo(34);
+  return m.geo(75);
 }
 /* moto de rua com baú e piloto */
 function moto(m, A, perto) {
@@ -369,20 +371,20 @@ function pessoa(nome, perto) {
     const el = ang * .8, f = (d, u) => [t[0] + s * d * .12, t[1] - .035 + u - d * -sen(el) * .0 + sen(el) * d, t[2] - d]; m.tubo([[...f(-.075, 0), .030, .036], [...f(-.03, .012), .042, .046], [...f(.08, -.006), .046, .034], [...f(.165, -.016), .038, .022]], perto ? 8 : 4, null, 4); });
   const y0 = dy, I = P.inc, T = (y, x = 0, z = 0) => [x, y + y0, z - (y - .9) * I];
   if (P.saia) m.tubo([[...T(1.04), .135, .10], [...T(.92), .175, .13], [...T(.66), .20, .165], [...T(.50), .215, .18]], g, null, 1);
-  const tr = (k, a, b, tag) => m.tubo([[...T(.845), .186 * k, .130 * k], [...T(.94), .178 * k, .124 * k], [...T(1.06), .145 * k, .102 * k], [...T(1.22), .172 * k, .116 * k], [...T(1.34), .186 * k, .112 * k], [...T(1.415), .160 * k, .090 * k], [...T(1.455), .080 * k, .066 * k]].slice(a, b), g, null, tag);
+  const tr = (k, a, b, tag) => m.tubo([[...T(.845), .188 * k, (Math.abs(P.q[0]) > .25 ? .158 : .134) * k], [...T(.94), .178 * k, .124 * k], [...T(1.06), .145 * k, .102 * k], [...T(1.22), .172 * k, .116 * k], [...T(1.34), .186 * k, .112 * k], [...T(1.415), .160 * k, .090 * k], [...T(1.455), .080 * k, .066 * k]].slice(a, b), g, null, tag);
   tr(P.longo ? .92 : 1, P.saia ? 2 : 0, 7, 0);
   if (P.obra) { tr(1.10, 1, 6, 6); if (perto) { for (const y of [1.0, 1.17]) m.tubo([[...T(y), .19, .132], [...T(y + .05), y > 1.1 ? .197 : .186, .134]], g, null, 7); } }
-  m.tubo([[...T(1.42), .058], [...T(1.54), .047]], gp, null, 2);
-  const nu = P.nuca || 0, cb = T(1.635, 0, -.012 - nu * .06); m.bola(cb, [.074, .112, .094], perto ? 12 : 6, perto ? 9 : 4, null, 2, 1, 0, .34); if (perto) { m.tubo([[cb[0], cb[1] + .018, cb[2] - .088, .008], [cb[0], cb[1] - .018, cb[2] - .108, .015, .010], [cb[0], cb[1] - .026, cb[2] - .088, .012]], 5, null, 2); for (const s of [1, -1]) { m.caixa(s * .031 - .011, s * .031 + .011, cb[1] + .006, cb[1] + .013, cb[2] - .0915, cb[2] - .08, null, 8); m.caixa(s * .031 - .015, s * .031 + .015, cb[1] + .025, cb[1] + .031, cb[2] - .0925, cb[2] - .08, null, 3); } for (const s of [1, -1]) m.bola([s * .076, cb[1] - .004, cb[2] + .008], [.010, .028, .017], 5, 4, null, 2); }
+  m.tubo([[...T(1.42), .055], [...T(1.53), .043, .046]], gp, null, 2);
+  const nu = P.nuca || 0, cb = T(1.622, 0, -.012 - nu * .06); m.bola(cb, [.074, .112, .094], perto ? 12 : 6, perto ? 9 : 4, null, 2, 1, 0, .34); if (perto) { m.tubo([[cb[0], cb[1] + .018, cb[2] - .088, .008], [cb[0], cb[1] - .018, cb[2] - .108, .015, .010], [cb[0], cb[1] - .026, cb[2] - .088, .012]], 5, null, 2); for (const s of [1, -1]) { m.caixa(s * .031 - .011, s * .031 + .011, cb[1] + .006, cb[1] + .013, cb[2] - .0915, cb[2] - .08, null, 8); m.caixa(s * .031 - .015, s * .031 + .015, cb[1] + .025, cb[1] + .031, cb[2] - .0925, cb[2] - .08, null, 3); } for (const s of [1, -1]) m.bola([s * .076, cb[1] - .004, cb[2] + .008], [.010, .028, .017], 5, 4, null, 2); }
   if (P.obra) { m.bola([cb[0], cb[1] + .030, cb[2] + .004], [.112, .112, .134], perto ? 12 : 6, perto ? 6 : 3, null, 3, .5); m.tubo([[cb[0], cb[1] + .026, cb[2] - .02, .118, .16], [cb[0], cb[1] + .038, cb[2] - .02, .114, .152]], perto ? 12 : 6, null, 3); }
-  else { m.bola([cb[0], cb[1] + .016, cb[2] + .014], [.083, .112, .098], perto ? 12 : 6, perto ? 7 : 3, null, 3, .50, .50); if (P.longo) m.tubo([[cb[0], cb[1] + .03, cb[2] + .045, .070, .055], [cb[0], cb[1] - .09, cb[2] + .062, .076, .046], [cb[0], cb[1] - .23, cb[2] + .080, .062, .032], [cb[0], cb[1] - .30, cb[2] + .085, .03, .015]], gp, null, 3); }
+  else { m.bola([cb[0], cb[1] + .016, cb[2] + .014], [.084, .116, .103], perto ? 14 : 6, perto ? 7 : 3, null, 3, .52, .46); if (P.longo) m.tubo([[cb[0], cb[1] + .03, cb[2] + .045, .070, .055], [cb[0], cb[1] - .09, cb[2] + .062, .076, .046], [cb[0], cb[1] - .23, cb[2] + .080, .062, .032], [cb[0], cb[1] - .30, cb[2] + .085, .03, .015]], gp, null, 3); }
   // braços: ombro -> cotovelo -> punho; manga curta deixa o antebraço de fora
   [1, -1].forEach((s, i) => { const a = P.o[i], c = P.c[i], k = P.longo ? .92 : 1, o = T(1.375, s * .188 * k), e = [o[0] + s * .045, o[1] - .275 * cos(a), o[2] - .275 * sen(a)], p = [e[0] - s * (c > 1 ? .07 : -.005), e[1] - .245 * cos(a + c), e[2] - .245 * sen(a + c)], mei = (u, v, q) => u.map((x, j) => x + (v[j] - x) * q), manga = P.obra ? 1 : .62;
     m.tubo([[o[0] - s * .06, o[1] + .022, o[2], .034, .05], [o[0] - s * .012, o[1] + .020, o[2], .048 * k, .060 * k], [...mei(o, e, .16), .055 * k, .061 * k], [...mei(o, e, manga), .052 * k, .056 * k]], gp, null, 0); if (P.obra) m.tubo([[...e, .050], [...p, .040]], gp, null, 0); else { m.tubo([[...mei(o, e, .55), .041 * k], [...e, .037 * k], [...mei(e, p, .35), .037 * k], [...p, .025 * k]], gp, null, 2); }
     const d = mei(e, p, 1.16), d2 = mei(e, p, 1.38); m.tubo([[...p, .024, .03], [...d, .026, .042], [...d2, .016, .028]], perto ? 6 : 4, null, P.obra ? 8 : 2);
     if (P.cel && i === 0) m.caixa(d2[0] - .035, d2[0] + .035, d2[1] - .02, d2[1] + .12, d2[2] - .012, d2[2] + .0, null, 8, false);
     if (P.bolsa && i === 1) { const bx = s * .27, by = T(.92)[1]; m.tubo([[bx, by + .16, .02, .05, .10], [bx, by + .04, .02, .062, .15], [bx, by - .09, .02, .058, .14]], perto ? 8 : 4, null, 5); if (perto) m.tubo([[bx, by + .15, -.07, .008], [s * .20, T(1.42)[1], -.02, .009], [bx, by + .15, .11, .008]], 4, null, 5); } });
-  if (P.mochila) { m.tubo([[0, T(1.02)[1], .175, .125, .06], [0, T(1.10)[1], .185, .145, .085], [0, T(1.30)[1], .175, .135, .075], [0, T(1.41)[1], .15, .09, .045]], g, null, 5); if (perto) for (const s of [1, -1]) m.tubo([[s * .10, T(1.41)[1], .10, .018, .01], [s * .115, T(1.44)[1], -.02, .02, .012], [s * .115, T(1.28)[1], -.118, .02, .008], [s * .13, T(1.06)[1], -.06, .015, .008]], 4, null, 5); }
+  if (P.mochila) { m.tubo([[0, T(1.02)[1], .175, .125, .06], [0, T(1.10)[1], .185, .145, .085], [0, T(1.30)[1], .175, .135, .075], [0, T(1.41)[1], .15, .09, .045]], g, null, 5); if (perto) for (const s of [1, -1]) m.tubo([[s * .10, T(1.41)[1], .10, .018, .01], [s * .112, T(1.462)[1], -.02, .02, .010], [s * .115, T(1.28)[1], -.118, .02, .008], [s * .13, T(1.06)[1], -.06, .015, .008]], 4, null, 5); }
   return m.geo(60);
 }
 
@@ -465,7 +467,7 @@ export function criarVida({ carros = [], onibus = [], pessoas = [], obstaculos =
     const noPonto = abrigos.some(a => a && a.p && Math.hypot(a.p[0][0] - x, a.p[0][1] - y) < 9); let pose = noPonto ? ['parado', 'celular', 'vestido', 'bolsa'][i % 4 === 3 ? (i % 8 === 3 ? 3 : 1) : i % 4] : ['andaA', 'bolsa', 'andaB', 'andaA'][i % 4];
     let h = lim(q.h || 1.7, 1.5, 1.88), obra = false; if (!noPonto && i % 9 === 4) { pose = 'obra'; obra = true; }
     const crianca = !obra && i % 8 === 6; if (crianca) { h = 1.05 + r() * .22; if (pose === 'bolsa' || pose === 'vestido') pose = 'andaA'; }
-    pes.push({ p: [x, y, z], az: q.az || 0, h, pose, crianca, obra, iCal: cor(obra ? '#565b5f' : CALCA[r() * CALCA.length | 0]), cor: cor(obra ? '#565b5f' : CAMISA[(i * 5 + (r() * 3 | 0)) % CAMISA.length]), iPel: cor(PELE[r() * PELE.length | 0]), iCab: cor(obra ? CAPAC[i % CAPAC.length] : CABELO[r() * CABELO.length | 0]) }); });
+    pes.push({ p: [x, y, z], az: q.az || 0, h, pose, crianca, obra, iCal: cor(obra ? '#565b5f' : CALCA[r() * CALCA.length | 0]), cor: cor(obra ? '#565b5f' : CAMISA[(i * 5 + (r() * 3 | 0)) % CAMISA.length]), iPel: cor(PELE[r() * PELE.length | 0]), iCab: cor(obra ? CAPAC[i % CAPAC.length] : CABELO[r() * (CABELO.length - (crianca ? 1 : 0)) | 0]) }); });
   const porP = new Map(); for (const p of pes) { const v = V(...p.p); p.x = v.x; p.y = v.y; p.z = v.z; p.m = mat(p.p, p.az, 0, p.h / 1.75); if (!porP.has(p.pose)) porP.set(p.pose, []); porP.get(p.pose).push(p); }
   for (const [n, L] of porP) grupos.push(Object.assign(new Grupo(pessoa(n, true), pessoa(n, false), L, MG, true), { raio: 34 }));
 
