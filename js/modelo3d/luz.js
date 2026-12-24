@@ -24,7 +24,7 @@ export const OLHAR = {
   mes: 2,                              // com a hora do controle (16:30), sol a 24° do lado oeste: a avenida acesa de lado
   expo: 1.60, sol: 6.6, ceu: .92,
   nevoa: .00026,                       // na escala de sempre (é o que os roteiros do cinema mandam)
-  zenite: [.045, .130, .350], meio: [.150, .305, .590], horizonte: [.400, .530, .740],
+  zenite: [.045, .130, .350], meio: [.150, .305, .590], horizonte: [.290, .450, .730],
   poente: [.98, .60, .34],             // horizonte do lado do sol baixo
   chao: [.215, .205, .165],            // o que o chão ao sol devolve para cima
 };
@@ -42,7 +42,7 @@ const FILME = `
     l = dot(c, vec3(.2126, .7152, .0722)); c = mix(c, vec3(l), smoothstep(.8, 6., l) * .5);
     c = filme1(c); l = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), l + (c - l) * 1.08);
     vec3 r = sqrt(min(c, vec3(1.))); r = mix(r, r * r * (3. - 2. * r), .55); c = r * r;
-    c *= mix(vec3(.985, .995, 1.03), vec3(1.03, 1.0, .945), smoothstep(.01, .35, l)); return min(c, vec3(1.)); }\n`;
+    c *= mix(vec3(.985, .995, 1.03), vec3(1.02, 1.0, .97), smoothstep(.01, .35, l)); return min(c, vec3(1.)); }\n`;
 
 /* O horizonte é UMA função: o céu termina nela e a névoa vai para ela, na mesma
    direção — é o que faz o terreno de longe sumir no céu sem linha. */
@@ -188,7 +188,7 @@ export function criarCeu(THREE, renderer, { alta, sunDir }) {
   function hora(el, tinta) {
     const g = el * 180 / Math.PI, k = 1 - Math.max(0, Math.min(1, (g - 3) / 34)), dia = Math.max(.06, Math.min(1, (g + 7) / 14));
     poe(UC.uZen.value, mix(OLHAR.zenite, [.050, .105, .270], k), dia); poe(UC.uMeio.value, mix(OLHAR.meio, [.250, .300, .450], k), dia);
-    let h = mix(OLHAR.horizonte, [.58, .50, .53], k); if (tinta) h = h.map((v, i) => v * .35 + tinta[i] * .65);
+    let h = mix(OLHAR.horizonte, [.50, .46, .56], k); if (tinta) h = h.map((v, i) => v * .35 + tinta[i] * .65);
     poe(U.uHz.value, h, dia); poe(U.uHzSol.value, mix([.66, .72, .78], OLHAR.poente, k), dia);
     poe(UC.uSolC.value, mix([1.0, .95, .86], [1.0, .56, .24], k), Math.max(.12, dia)); UC.uLuzN.value = dia * (1 - .22 * k);
     poe(U.uSolD.value, [sunDir.x, sunDir.y, sunDir.z]);
@@ -303,7 +303,7 @@ export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta 
       { vec2 q = mat2(${f(ca)}, ${f(sa)}, ${f(-sa)}, ${f(ca)}) * vPl; vec3 b = texture2D(tB, q / 240.).rgb, m = texture2D(tM, vPl / 64.).rgb, m2 = texture2D(tM, vPl / 211. + .3).rgb; m = mix(m, m2, .35) * 1.15;
         float r = texture2D(tM, vPl / 47.).g; float k = smoothstep(.30, .70, vMa + (r - .30) * .9);
         vec3 gr = texture2D(map, vPl / ${f(ladrilho)}).rgb * (.80 + texture2D(tM, vPl / 90.).g * .75);
-        diffuseColor.rgb *= mix(mix(mix(b, m, k), gr, smoothstep(.15, .75, vPe + (r - .3) * .8)), vec3(.075, .070, .068), smoothstep(-.05, -.4, vPe)); }  /* por baixo da avenida: terra escura, para a drenagem aparecer */`); };
+        diffuseColor.rgb *= mix(mix(mix(b, m, k), gr, smoothstep(.15, .75, vPe + (r - .3) * .8)), vec3(.21, .175, .14), smoothstep(-.05, -.4, vPe)); }  /* por baixo da avenida: terra escura, para a drenagem aparecer */`); };
   mat.customProgramCacheKey = () => 'longe';
   const chao = new THREE.Mesh(g, mat); chao.name = 'longe'; chao.receiveShadow = true;
   // 3) mata de longe: copas em volume, uma malha só
@@ -316,7 +316,7 @@ export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta 
     const q = new THREE.Vector3(v.x * .75 + P[0] * .4, v.y * .8 + .25, v.z * .75 + P[2] * .4).normalize(); cn.push(q.x, q.y, q.z); const s = .30 + .70 * suave(-.6, .9, P[1]); cc0.push(s, s, s); }
   const co = new THREE.BufferGeometry(); co.setAttribute('position', new THREE.Float32BufferAttribute(cop, 3)); co.setAttribute('normal', new THREE.Float32BufferAttribute(cn, 3)); co.setAttribute('color', new THREE.Float32BufferAttribute(cc0, 3));
   const im = new THREE.InstancedMesh(co, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), tr.length), O = new THREE.Object3D(), cor = new THREE.Color();
-  tr.forEach((t, i) => { O.position.set(t[0], t[2] + t[3] * .55, -t[1]); O.rotation.set(0, t[4] * 6.28, 0); O.scale.set(t[3], t[3] * (.85 + t[4] * .4), t[3]); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.setHSL(.23 + t[4] * .06, .34, .135 + ((i * 7) % 10) * .008)); });
+  tr.forEach((t, i) => { O.position.set(t[0], t[2] + t[3] * .55, -t[1]); O.rotation.set(0, t[4] * 6.28, 0); O.scale.set(t[3], t[3] * (.85 + t[4] * .4), t[3]); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.setHSL(.23 + t[4] * .06, .32, .088 + ((i * 7) % 10) * .008)); });
   im.name = 'longe'; im.computeBoundingSphere(); im.raycast = () => { };
   return { chao, mata: im, arvores: arv, info: { disc: 'Ilustrativo', t: 'Entorno de longe (ilustrativo)', rows: [['Observação', 'continuação suavizada da borda do modelo, com bairro e mata desenhados só para dar horizonte — não é levantamento nem projeto']], src: 'modelo' } };
 }
@@ -327,18 +327,43 @@ export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta 
 export const VISTAS = {
   teotonio: {
     //            deitada                                              em pé
-    geral:     { d: [[-292, -486, 80], [-182, -252, 4]],       r: [[-296, -512, 100], [-184, -262, 2]] },
+    geral:     { d: [[-264, -458, 64], [-184, -262, 4]],       r: [[-296, -512, 100], [-184, -262, 2]] },
     pedestre:  { d: [[-13.5, -23, 5.6], [6, 14, 3.8]],       r: [[-13.5, -23, 5.9], [1, 14, 3.4]] },
     motorista: { d: [[-31, -46, 4.4], [6, 8, 4.0]],          r: [[-31, -46, 4.6], [6, 8, 3.4]] },
-    drenagem:  { d: [[-28, -52, 24], [4, 4, 0]],             r: [[-30, -56, 27], [4, 6, -3]] },
-    corte:     { fatia: { eixo: 'PD', m: 4738, t0: -40, t1: 40, prof: 9 }, d: [[7, 9, 4.2], [0, 2, -.35]], r: [[5.6, 6.6, 3.1], [0, 1.6, -.45]] },
+    drenagem:  { d: [[-58, -88, 25], [-58, -50, 0]],         r: [[-68, -98, 32], [-60, -54, 0]] },
+    corte:     { fatia: { eixo: 'PD', m: 4738, t0: -40, t1: 40, prof: 9 }, d: [[6.4, 6.4, 2.6], [0, 1.2, .1]], r: [[7.2, 6.8, 2.6], [0, 1.4, .55]] },
     muro:      { d: [[29, 46, 9.8], [47, 76, 7.2]],           r: [[28, 48, 9.5], [48, 78, 6.5]] },
     planta:    { d: [[-52.6, -136.5, 690], [-53.5, -136, 0]], r: [[-54, -136.9, 1030], [-53.5, -136, 0]] },
-    corrego:   { d: [[-100, -42, 16], [-77, -59, .5]],          r: [[-104, -39.5, 18], [-77, -61, 0]] },
+    corrego:   { d: [[-94, -40, 7.5], [-75, -58, 1]],          r: [[-95, -37.5, 8.5], [-75, -59, .5]] },
     aerea:     { d: [[-54.5, -145.4, 50], [34.8, 48.9, 4]],  r: [[-68, -140, 62], [30, 48, 2]] },
     // só a apresentação usa: o fim da tarde, da ponta norte olhando para o sol que se põe
     fecho:     { d: [[196, 262, 74], [40, 60, 0]],           r: [[186, 262, 84], [70, 90, 0]] },
   },
+};
+/* ---------- O FILME DA OBRA (Apresentar a obra) ----------
+   Começo: a mata se abre e a avenida aparece. Meio: a escola, a pista na altura
+   dos olhos, o cruzamento, o que está por baixo e o muro. Fim: a avenida no
+   pôr do sol. A câmera voa SOBRE o eixo ou acima dos telhados — nenhum plano
+   passa por dentro de casa, copa ou muro (conferido quadro a quadro).
+   c: { pe: tela em pé, titulo, sub, fecho: legenda do fim, camadasFim, tubos,
+        corte: { pos, tgt, fatia, est } já nas coordenadas do modelo, expo } */
+export const FILME_OBRA = {
+  teotonio: c => { const pe = c.pe, P = [
+    { id: 'abertura', dur: 10, ease: [.05, .5], hora: 16.25, cam: pe
+      ? { pos: [[-338, -590, 62], [-318, -550, 88], [-294, -508, 98]], alvo: [[-232, -400, 34], [-200, -305, 10], [-184, -262, 2]] }
+      : { pos: [[-326, -560, 50], [-296, -508, 70], [-262, -456, 66]], alvo: [[-226, -390, 30], [-196, -300, 10], [-184, -262, 4]] }, legenda: { t: c.titulo, s: c.sub, k: 'Modelo 3D da obra' } },
+    { id: 'chegada', dur: 7, corte: true, ease: [.05, .1], cam: { eixo: 'PD', m: [4095, 4215], lado: -2, alt: 24, olhar: 62, ladoAlvo: 4, altAlvo: 2 }, legenda: { t: 'Do sítio aos retornos', s: 'PD 203 a 210', k: 'O começo da obra' } },
+    { id: 'escola', dur: 7, corte: true, ease: [.1, .4], cam: pe ? { pos: [[-229, -396, 60], [-215, -356, 48], [-206, -322, 40]], alvo: [[-186, -288, 8], [-184, -280, 8]] } : { pos: [[-240, -372, 40], [-228, -338, 33], [-216, -306, 29]], alvo: [[-184, -292, 9], [-180, -278, 9]] }, legenda: { t: 'A escola', s: 'muros B, C e D · PD 211 a 214', k: 'O vizinho mais perto' } },
+    { id: 'motorista', dur: 8, corte: true, ease: [.08, .25], camadas: { est: false }, cam: { eixo: 'PD', m: [4470, 4606], lado: 1.8, alt: 1.5, olhar: 30, altAlvo: 1.8 }, legenda: { t: 'Na pista', s: 'PD chegando ao cruzamento Hermógenes', k: 'Como quem dirige' } },
+    { id: 'cruzamento', dur: 7, corte: true, ease: [.1, .4], cam: { orbita: { centro: [2, 14, 5], raio: pe ? [104, 92] : [80, 70], alt: pe ? [44, 38] : [34, 28], ang: [206, 232] } }, legenda: { t: 'Cruzamento Hermógenes', s: 'PD 231+03 · PE 128+14', k: 'O nó da avenida' } },
+  ];
+    if (c.tubos) P.push({ id: 'drenagem', dur: 8, corte: true, ease: [.1, .4], opac: { v: [1, .16], t: [.12, .42] }, camadas: { est: false, ilus: false, pai: false }, cam: { pos: [[-70, -104, 34], [-58, -88, 25]], alvo: [[-62, -56, 0], [-58, -50, 0]] }, legenda: { t: 'A rede de drenagem', s: c.tubos, k: 'Por baixo da pista' } });
+    if (c.corte) { const k = c.corte, d = k.pos.map((v, i) => v - k.tgt[i]); P.push({ id: 'camadas', dur: 6, corte: true, ease: [.1, .5], camadas: { est: false, ilus: false }, fatia: k.fatia, cam: { pos: [k.pos.map((v, i) => v + d[i] * .35), k.pos], alvo: [k.tgt, k.tgt] }, legenda: { t: 'As camadas do pavimento', s: 'corte na PD ' + k.est, k: 'Por baixo da pista' } }); }
+    P.push({ id: 'muro', dur: 6, corte: true, ease: [.1, .3], camadas: { est: false }, cam: { pos: [[22, 38, 11], [37, 61.5, 10]], alvo: [[42, 68, 7], [57, 92, 7]] }, legenda: { t: 'Muro E e ciclovia', s: 'PE 129+15 a 136+10', k: 'Entre as duas pistas' } });
+    P.push({ id: 'fecho', dur: 10, corte: true, ease: [.06, .6], hora: 18.25, mes: 11, exposicao: c.expo * 1.25, camadas: c.camadasFim || {}, cam: pe
+      ? { pos: [[112, 158, 24], [140, 196, 42], [176, 246, 66]], alvo: [[60, 84, 12], [46, 66, 10], [40, 60, 12]] }
+      : { pos: [[112, 158, 22], [140, 196, 36], [172, 240, 54]], alvo: [[50, 72, 14], [36, 62, 14], [28, 62, 14]] }, legenda: { ...c.fecho, fim: true } });
+    return P; },
 };
 /* corte: a câmera é dada na estaca da fatia — [metros à frente, metros à direita, altura sobre o greide] */
 export const DIST_RETRATO = 1.35;   // vista sem câmera própria para a tela em pé: recua

@@ -1361,7 +1361,7 @@ $('sQ').addEventListener('input', e => {
 // ---------- sun
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const sunM = $('sunM'); MONTHS.forEach((m, i) => { const o = document.createElement('option'); o.value = i; o.textContent = m; sunM.appendChild(o); }); sunM.value = LUZ.OLHAR.mes;   // abre no fim de tarde de março, o ano todo com a mesma luz: a do mês corrente punha a avenida a contraluz em junho
-const SUN_COR = new THREE.Color().setRGB(1, .93, .82), SUN_OURO = new THREE.Color().setRGB(1, .52, .20), HEMI_COR = new THREE.Color(0xdfe9f2), HEMI_OURO = new THREE.Color(0xf2c9a4);
+const SUN_COR = new THREE.Color().setRGB(1, .94, .85), SUN_OURO = new THREE.Color().setRGB(1, .52, .20), HEMI_COR = new THREE.Color(0xdfe9f2), HEMI_OURO = new THREE.Color(0xf2c9a4);
 function setSun(regenEnv, hora, mes) {   // hora/mes: o cinema anda o sol sem o passo de 15 min do controle
   const mo = mes != null ? +mes : +sunM.value, h = hora != null ? +hora : +$('sunH').value;
   CEU.h = hora; CEU.mes = mes;
@@ -1918,6 +1918,15 @@ function roteiroApresentacao() {
   const recua = (t, k, sobe) => { const d = t.pos.map((v, i) => v - t.tgt[i]); return [t.pos[0] + d[0] * k, t.pos[1] + d[1] * k, t.pos[2] + d[2] * k + (sobe || 0)]; };
   const lateral = (t, k) => { const dx = t.tgt[0] - t.pos[0], dy = t.tgt[1] - t.pos[1], L = Math.hypot(dx, dy) || 1; return [dy / L * k, -dx / L * k, 0]; };
   const titulo = M.title || 'Modelo 3D', sub = M.subtitle || '';
+  const temRdo = RDO.infos.length > 0, filme = LUZ.FILME_OBRA[OBRA_ID];
+  if (filme && ALN.PD) {   // obra com filme próprio (luz.js); as outras seguem com o roteiro que sai do índice
+    const Lt = TUBOS.reduce((q, u) => q + Math.hypot(u.a[0] - u.b[0], u.a[1] - u.b[1]), 0), vf = (LUZ.VISTAS[OBRA_ID] || {}).corte, vc = vf && vf.fatia && vv('corte');
+    const planos = filme({ pe: emPe(), titulo, sub, expo: EXPO0, tubos: TUBOS.length ? `${TUBOS.length} tubos no modelo · ${fmt(Lt, 0)} m` : '',
+      corte: vc && { ...vc, fatia: { eixo: 'PD', ...vf.fatia }, est: estStr(vf.fatia.m) }, camadasFim: temRdo ? { rdo: true } : {},
+      fecho: temRdo ? { t: 'O que o RDO já lançou', s: String((RDO.dados && RDO.dados.resumo) || ''), k: titulo } : { t: titulo, s: sub, k: 'A avenida inteira' } });
+    for (const p of planos) { p.fov = p.fov ?? (emPe() ? 56 : 45); p.hora = p.hora ?? 16.5; p.mes = p.mes ?? LUZ.OLHAR.mes; }
+    return { planos };
+  }
   if (!tr.length) {   // modelo sem trechos: as vistas, uma depois da outra
     const ks = Object.keys(VIEWS).filter(k => k !== 'planta');
     ks.forEach((k, i) => { const v = vv(k); P.push({ id: k, dur: 6, cam: { pos: [recua({ pos: v.pos, tgt: v.tgt }, .15, 4), v.pos], alvo: [v.tgt, v.tgt] }, ease: [.45, .45], legenda: { t: i ? VIEWS[k].nome : titulo, s: i ? '' : sub }, corte: i > 0 }); });
