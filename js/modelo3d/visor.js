@@ -35,17 +35,16 @@
    ============================================================ */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 // os módulos do visor levam a mesma ?v= dele (e estão na lista do botão Offline, em tela.js)
 const VER = new URL(import.meta.url).search;
 const peca = n => import(new URL('./' + n + '.js' + VER, import.meta.url).href);
 const [{ lerModulos, criarModulos }, CHAO, VERDE, VIDA, MOBI, LUZ] = await Promise.all(['modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz'].map(peca));
+LUZ.preparar(THREE);   // névoa, curva de cor e beira da sombra: antes do primeiro material
 
 const $ = id => document.getElementById(id);
 // ---------- de onde vem o modelo: modelo3d/<obra>/ (o id só leva letra, número e traço)
@@ -236,8 +235,8 @@ catch (e) { falhou('Este aparelho (ou navegador) não abriu o 3D: o WebGL está 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, Q_ALTA || WEAK ? 1.5 : 2));   // celular: tela de 3x desenhada a 1,5x — a diferença não se vê, o calor sim
 renderer.setSize(stage.clientWidth, stage.clientHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-const EXPO0 = Q_ALTA ? 0.75 : 0.62; renderer.toneMappingExposure = EXPO0;
+renderer.toneMapping = THREE.CustomToneMapping;   // a curva de filme de luz.js
+const EXPO0 = LUZ.OLHAR.expo; renderer.toneMappingExposure = EXPO0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 /* SOMBRA ESTÁTICA. A cena não se mexe: o mapa de sombra só é redesenhado
@@ -260,56 +259,26 @@ function invalidar(n = 2) { if (n > sujo) sujo = n; }
 window.__invalidar = invalidar;
 const AGUAS = [];   // malhas de água (buildTile e entorno), para saber se o córrego está à vista
 
-// sky (follows the camera) + sun
-const sky = new Sky(); sky.scale.setScalar(5000); scene.add(sky);
-const su = sky.material.uniforms;
-su.turbidity.value = 3.2; su.rayleigh.value = 2.4; su.mieCoefficient.value = 0.004; su.mieDirectionalG.value = 0.82;
+// céu, nuvens, névoa e a luz que o céu dá: js/modelo3d/luz.js
 const sunBearing = 300 * Math.PI / 180, sunElev = 42 * Math.PI / 180;
 const sunDir = new THREE.Vector3(Math.sin(sunBearing) * Math.cos(sunElev), Math.sin(sunElev), -Math.cos(sunBearing) * Math.cos(sunElev));
-su.sunPosition.value.copy(sunDir);
-const pmrem = new THREE.PMREMGenerator(renderer);
-const envScene = new THREE.Scene(); const sky2 = new Sky(); sky2.scale.setScalar(1000); envScene.add(sky2);
-Object.assign(sky2.material.uniforms.sunPosition.value, sunDir); sky2.material.uniforms.turbidity.value = 3.2; sky2.material.uniforms.rayleigh.value = 2.4;
-if (Q_ALTA) for (const sk of [sky, sky2]) { const m = sk.material; m.uniforms.uSkyScale = { value: .12 };   // linear (HDR) sky instead of the built-in gamma curve -> deep blue, correct IBL
-  m.fragmentShader = m.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( texColor * uSkyScale, 1.0 );').replace('void main() {', 'uniform float uSkyScale;\nvoid main() {'); }
-// procedural cloud layer (a plane at ~1,8 km seen through a dome at the far plane); in the environment capture the dome also gets a ground
-function cloudMat(ground) {
-  return new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, transparent: true, fog: false,
-    uniforms: { uSun: { value: sunDir }, uGround: { value: ground ? 1 : 0 }, uCov: { value: .6 }, uOff: { value: new THREE.Vector2(3.1, 7.7) } },
-    vertexShader: `varying vec3 vDir; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vDir = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; gl_Position.z = gl_Position.w; }`,
-    fragmentShader: `uniform vec3 uSun; uniform float uGround, uCov; uniform vec2 uOff; varying vec3 vDir;
-      float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), u.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), u.x), u.y); }
-      float fbm(vec2 p){ float a = .5, s = 0.; mat2 R = mat2(1.6, 1.2, -1.2, 1.6); for (int i = 0; i < 6; i++) { s += a * vn(p); p = R * p; a *= .5; } return s; }
-      void main(){ vec3 d = normalize(vDir);
-        if (d.y < 0.0) { if (uGround > .5) { float k = smoothstep(0., -.25, d.y); gl_FragColor = vec4(mix(vec3(.46, .47, .43), vec3(.23, .25, .19), k), 1.); } else discard; return; }
-        vec2 q = d.xz / (d.y + .08) * 1.35 + uOff;
-        float n = fbm(q), n2 = fbm(q * 2.3 + 11.7);
-        float c = smoothstep(uCov, uCov + .28, n * .78 + n2 * .32);
-        float sh = fbm(q + uSun.xz * .18);                       // self-shadow: brighter towards the sun
-        float lit = clamp(.62 + (n - sh) * 2.2, .35, 1.05);
-        vec3 col = mix(vec3(.66, .70, .76), vec3(1.0, .985, .96), lit) * (1.25 + .6 * max(dot(d, uSun), 0.));
-        float fade = smoothstep(.015, .16, d.y);
-        gl_FragColor = vec4(col, c * fade * .92); }` });
-}
-if (Q_ALTA) {
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 24), cloudMat(false)); dome.renderOrder = -1; dome.frustumCulled = false; dome.userData.noAO = true; scene.add(dome); sky.userData.noAO = true; sky.userData.dome = dome;
-  const dome2 = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), cloudMat(true)); envScene.add(dome2);
-}
+const CEU = LUZ.criarCeu(THREE, renderer, { alta: Q_ALTA, sunDir }); CEU.hora(sunElev);
+const sky = CEU.mesh, su = null; scene.add(sky);
+const pmrem = new THREE.PMREMGenerator(renderer), envScene = CEU.cena;
 let envRT = pmrem.fromScene(envScene); scene.environment = envRT.texture;
-const NEVOA0 = 0.00026, NEVOA_COR0 = Q_ALTA ? 0xb9c9d6 : 0xcfd8dc; scene.fog = Q_ALTA ? new THREE.FogExp2(NEVOA_COR0, NEVOA0) : new THREE.Fog(NEVOA_COR0, 900, 4200);
+const NEVOA0 = LUZ.OLHAR.nevoa; scene.fog = new THREE.FogExp2(0xffffff, NEVOA0);   // a cor vem do horizonte do céu, na direção de quem olha; fog.color só tinge
 
-const SUN_I = Q_ALTA ? 3.4 : 3.2;
+const SUN_I = LUZ.OLHAR.sol;
 const sun = new THREE.DirectionalLight(0xfff1dc, SUN_I);
 sun.castShadow = true; sun.shadow.mapSize.set(WEAK && !Q_ALTA ? 2048 : 4096, WEAK && !Q_ALTA ? 2048 : 4096);   // 4096² são 64 MB de GPU: no celular, 2048
-let SH = 90, SOL_D = 220; const sc = sun.shadow.camera; sc.left = -SH; sc.right = SH; sc.top = SH; sc.bottom = -SH; sc.near = 1; sc.far = 520;
+let SH = 95, SOL_D = 220; const sc = sun.shadow.camera; sc.left = -SH; sc.right = SH; sc.top = SH; sc.bottom = -SH; sc.near = 1; sc.far = 520;
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
 /* SOMBRA AMPLA (cinema): para as vistas do alto, uma sombra só, parada, cobrindo
    a obra inteira — a padrão (±90 m em volta do alvo) deixava sem sombra tudo o
    que ficava longe, e era refeita a cada 18 m de voo. null volta à padrão. */
 const SOMBRA = { centro: null };
 function sombraConfig(cfg) {
-  const meia = cfg ? cfg.meia || 450 : 90, mapa = cfg ? cfg.mapa || 8192 : (WEAK && !Q_ALTA ? 2048 : 4096);
+  const meia = cfg ? cfg.meia || 450 : 95, mapa = cfg ? cfg.mapa || 8192 : (WEAK && !Q_ALTA ? 2048 : 4096);
   SH = meia; SOL_D = cfg ? meia * 1.6 : 220;
   sc.left = -SH; sc.right = SH; sc.top = SH; sc.bottom = -SH; sc.far = cfg ? meia * 3.4 : 520; sc.updateProjectionMatrix();
   sun.shadow.normalBias = cfg ? 0.04 * meia / 90 * .5 : 0.04;
@@ -318,14 +287,18 @@ function sombraConfig(cfg) {
   sunKey.a = NaN; updSun(true);
 }
 scene.add(sun); scene.add(sun.target);
-const hemi = new THREE.HemisphereLight(0xdfe9f2, 0x6b5a45, Q_ALTA ? 0.12 : 0.55); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xdfe9f2, 0x6b5a45, Q_ALTA ? 0.10 : 0.16); scene.add(hemi);
 // shadow frustum (±90 m) follows the camera target, snapped to shadow texels — mas só
 // quando o alvo se afasta mais de 18 m do centro atual: girar e aproximar não refazem a sombra
 const _sr = new THREE.Vector3(), _su = new THREE.Vector3(), _st = new THREE.Vector3(), sunKey = { a: NaN, b: NaN, c: NaN };
 function updSun(force) {
+  if (!SOMBRA.centro) {   // perto, o mapa cobre pouco (sombra nítida); de longe, a obra
+    const q = LUZ.alcanceSombra(camera.position.distanceTo(controls.target), SH);
+    if (q !== SH) { SH = q; SOL_D = Math.max(220, q * 1.5); sc.left = -SH; sc.right = SH; sc.top = SH; sc.bottom = -SH; sc.far = SOL_D + Math.max(300, q * 1.5); sc.updateProjectionMatrix(); sun.shadow.normalBias = .035 * Math.max(1, SH / 95); force = true; }
+  }
   const t = SOMBRA.centro || controls.target; _sr.crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(); _su.crossVectors(sunDir, _sr).normalize();
   const tx = 2 * SH / sun.shadow.mapSize.x; const a = Math.round(t.dot(_sr) / tx) * tx, b = Math.round(t.dot(_su) / tx) * tx, c = t.dot(sunDir);
-  if (!force && Math.hypot(a - sunKey.a, b - sunKey.b) < 18 && Math.abs(c - sunKey.c) < 18) return;
+  if (!force && Math.hypot(a - sunKey.a, b - sunKey.b) < Math.max(18, SH * .2) && Math.abs(c - sunKey.c) < Math.max(18, SH * .2)) return;
   sunKey.a = a; sunKey.b = b; sunKey.c = c; invalidarSombra();
   _st.copy(_sr).multiplyScalar(a).addScaledVector(_su, b).addScaledVector(sunDir, c);
   sun.target.position.copy(_st); sun.target.updateMatrixWorld(); sun.position.copy(_st).addScaledVector(sunDir, SOL_D);
@@ -502,7 +475,7 @@ const LYR = [
   { id: 'fot', code: 'FOT', name: 'Fotos do RDO', sw: '#2f6fd0', on: true },
   { id: 'ilus', code: '—', name: 'Arbustos, carros e pessoas (ilustrativo)', sw: '#8a8f94', on: true },
 ];
-if (Q_ALTA) LYR.push({ id: 'ent', code: '—', name: 'Entorno ilustrativo (terreno e vegetação)', sw: '#6f8f4a', on: true });
+LYR.push({ id: 'ent', code: '—', name: 'Entorno ilustrativo (terreno e vegetação)', sw: '#6f8f4a', on: true });
 const MODS_DEF = await lerModulos(BASE, Q_ALTA);   // escola, entorno medido…: ver js/modelo3d/modulos.js
 for (const d of MODS_DEF) for (const c of d.camadas || []) if (/^[a-z]\w*$/i.test(c.id) && !LYR.some(l => l.id === c.id)) LYR.push({ id: c.id, code: esc(c.code || '—'), name: esc(c.name || c.id), sw: /^#[0-9a-f]{3,8}$/i.test(c.sw) ? c.sw : '#8a8f94', on: c.on !== false });
 const GRP = {}; for (const l of LYR) { GRP[l.id] = new THREE.Group(); GRP[l.id].name = l.id; GRP[l.id].visible = l.on; scene.add(GRP[l.id]); }
@@ -579,7 +552,7 @@ function slopeTint(g) { const nr = g.attributes.normal, n = nr.count, b = new Fl
     const r = 1 + .10 * s + .25 * soil, gg = 1 + .03 * s - .12 * soil, bb = 1 - .18 * s - .25 * soil; b[3 * i] = r; b[3 * i + 1] = gg; b[3 * i + 2] = bb; } return b; }
 window.__setExt = on => { extOn = on; TERRS.forEach(applyExt); };
 
-const ENV_K = .75;
+const ENV_K = 1;
 function envK() { if (!Q_ALTA) return; const seen = new Set(); scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) { if (seen.has(m)) continue; seen.add(m); if ('envMapIntensity' in m && !m.userData.envFixed) m.envMapIntensity = ENV_K; } }); }
 // ---------- one tile -> separate meshes in the discipline groups
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -632,8 +605,8 @@ async function buildTile(T, meta) {
 // ---------- floor (diorama base)
 {
   const E = M.extent || { xmin: -100, xmax: 100, ymin: -100, ymax: 100 }; const zb = M.zbase ?? -3;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: Q_ALTA ? 0x77815d : 0xc9ccc6, roughness: 1 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.copy(V((E.xmin + E.xmax) / 2, (E.ymin + E.ymax) / 2, zb - 0.4)); scene.add(floor);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: 0x6d7752, roughness: 1 }));
+  floor.name = 'piso'; floor.rotation.x = -Math.PI / 2; floor.position.copy(V((E.xmin + E.xmax) / 2, (E.ymin + E.ymax) / 2, zb - 0.4)); scene.add(floor);
 }
 
 // ---------- 3D objects (index)
@@ -792,7 +765,7 @@ async function loadEntorno() {
     const tm = new THREE.Mesh(g, mR); tm.receiveShadow = true; tm.name = 'entorno';
     const info = { disc: 'Ilustrativo', t: 'Entorno ilustrativo', rows: [['Observação', 'continuação suavizada do terreno da borda do modelo, com vegetação aleatória, só para dar horizonte e contexto — não é levantamento nem projeto']], src: 'modelo' };
     addTo('ent', tm, info);
-    const sk = new THREE.Mesh(geomFrom(E.skirt, MAT.sk_solo.userData.tile, false), MAT.sk_solo); sk.receiveShadow = true; addTo('ent', sk, null);
+    const sk = new THREE.Mesh(geomFrom(E.skirt, MAT.sk_solo.userData.tile, false), MAT.sk_solo); sk.receiveShadow = true; addTo('ent', sk, null); sk.visible = false; porLonge([sk.geometry], triGrid(g.attributes.position.array, g.index ? g.index.array : null, true, 6));
     HQ.entOK = true; scene.traverse(o => { if (o.userData.sideSkirt) o.visible = false; }); invalidarSombra();
     if (E.agua) { const wm = new THREE.Mesh(triplanarGeo(unindex(dec(E.agua.p), dec(E.agua.i)), SOLID.agua.userData.tile), SOLID.agua); wm.receiveShadow = true; wm.renderOrder = 2; wm.userData.noAO = true; wm.geometry.computeBoundingSphere(); AGUAS.push(wm);
       addTo('ent', wm, { disc: 'Córrego (fora do modelo)', t: 'Córrego – continuação', rows: [['Traçado', 'levantamento do córrego e, além dele, o curso do OpenStreetMap (waterway=stream)'], ['Água', 'nível do levantamento prolongado pela declividade média; canal de 2 m ilustrativo']], src: 'Lev Canal Teotonio · OpenStreetMap (ODbL)' }); }
@@ -1133,7 +1106,7 @@ function labelSprite(txt, sub) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
   g.fillStyle = 'rgba(255,255,255,.92)'; g.strokeStyle = '#c85e14'; g.lineWidth = 5; const r = 14; g.beginPath(); g.roundRect(4, 4, 248, 88, r); g.fill(); g.stroke();
   g.fillStyle = '#1b2125'; g.font = '700 40px "Space Grotesk", Arial, sans-serif'; g.textAlign = 'center'; g.fillText(txt, 128, 46); g.font = '500 26px "JetBrains Mono", monospace'; g.fillStyle = '#5b666d'; g.fillText(sub, 128, 78);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true })); s.scale.set(2.0, .75, 1); return s;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, color: new THREE.Color().setScalar(Q_ALTA ? 3.2 : 1.4) })); s.scale.set(2.0, .75, 1); return s;
 }
 { const gLine = cyl(.02, .02, 1.7, 6), mLine = new THREE.MeshBasicMaterial({ color: 0xc85e14 });
   for (const e of (M.est || [])) {
@@ -1215,19 +1188,34 @@ $('ttl').textContent = M.title || 'Modelo 3D'; $('sub').textContent = M.subtitle
 $('tbPD').textContent = ALN.PD ? `${estStr(ALN.PD.m0)} → ${estStr(ALN.PD.m1)}` : '—';
 $('tbPE').textContent = ALN.PE ? `${estStr(ALN.PE.m0)} → ${estStr(ALN.PE.m1)}` : '—';
 const lyrlist = $('lyrlist');
-for (const l of LYR) {
-  const row = document.createElement('label'); row.className = 'lyr'; row.htmlFor = 'L_' + l.id;
-  row.innerHTML = `<span class="sw" style="background:${l.sw}"></span><span class="code">${l.code}</span><span>${l.name}</span><input type="checkbox" id="L_${l.id}" ${l.on ? 'checked' : ''}>`;
-  lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { GRP[l.id].visible = ev.target.checked; invalidarSombra(); invalidar(); });
-  if ((l.id === 'rdo' || l.id === 'fot') && !EMBED) row.hidden = true;   // fora do app não há RDO para mostrar
-}
+/* o painel diz o que cada camada É, em grupos: o código da disciplina (5F, 5H…)
+   só quem projeta lê */
+const LYR_DIZ = { geo: 'guias, sarjetas, canteiros e muros', pav: 'asfalto, piso de concreto e ciclovia', urb: 'calçadas, rampas, piso tátil e abrigos', pai: 'árvores e grama do projeto', dre: 'tubos, poços, bocas de lobo e bueiro',
+  sih: 'faixas, setas e travessias pintadas', siv: 'placas, colunas e focos de semáforo', ilu: 'postes e luminárias', ter: 'terreno levantado, cortes e aterros', exi: 'o que já existia, do levantamento', edi: 'casas e prédios em volta',
+  est: 'plaquinhas com a estaca e a cota', rdo: 'estacas com serviço no app', fot: 'pinos nas estacas com foto', ilus: 'só para dar escala', ent: 'bairro e mata até o horizonte' };
+const LYR_GRUPO = l => ['rdo', 'fot', 'est'].includes(l.id) ? 1 : ['geo', 'pav', 'urb', 'pai', 'dre', 'sih', 'siv', 'ilu', 'ter'].includes(l.id) ? 0 : 2;
+const verCamada = (id, on) => { GRP[id].visible = on; $('L_' + id).checked = on; };
+['Projeto da avenida', 'Obra', 'Em volta'].forEach((nome, gi) => {
+  const h = document.createElement('h2'); h.textContent = nome; lyrlist.appendChild(h);
+  for (const l of LYR.filter(l => LYR_GRUPO(l) === gi)) {
+    const row = document.createElement('label'); row.className = 'lyr'; row.htmlFor = 'L_' + l.id;
+    row.innerHTML = `<span class="sw" style="background:${l.sw}"></span><span class="nm">${l.name.replace(/ \((ilustrativo|terreno e vegetação|OSM\/PMSP|RDO)\)/, '')}<small>${LYR_DIZ[l.id] || ''}</small></span><span class="code">${l.code === '—' ? '' : l.code}</span><input type="checkbox" id="L_${l.id}" ${l.on ? 'checked' : ''}>`;
+    lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { GRP[l.id].visible = ev.target.checked; invalidarSombra(); invalidar(); });
+    if ((l.id === 'rdo' || l.id === 'fot') && !EMBED) row.hidden = true;   // fora do app não há RDO para mostrar
+  }
+});
+$('lyrTudo').onclick = () => { for (const l of LYR) verCamada(l.id, l.on); setOpacity(1); invalidarSombra(); };
+$('lyrProj').onclick = () => { for (const l of LYR) verCamada(l.id, l.on && LYR_GRUPO(l) !== 2 || l.id === 'ent'); invalidarSombra(); };
 const hud = $('hud'); const tHud = $('toggleHud');
-tHud.addEventListener('click', () => { const c = hud.classList.toggle('collapsed'); tHud.setAttribute('aria-expanded', String(!c)); });
+tHud.addEventListener('click', () => { const c = hud.classList.toggle('collapsed'); tHud.setAttribute('aria-expanded', String(!c)); $('toggleHudT').textContent = c || innerWidth > 760 ? 'Camadas' : 'Fechar'; });
 if (window.innerWidth > 760 && !EMBED) hud.classList.remove('collapsed');   // dentro do app o painel nasce recolhido: a tela é do modelo
 function setOpacity(v) {
   const list = [...SURF_MATS, 'barreira', 'sk_cbuq', 'sk_bgtc', 'sk_bgs', 'sk_ccr', 'sk_brita', 'sk_subleito', 'sk_solo', 'sk_humus', 'sk_concreto', 'sk_cmagro'];
   for (const k of list) { const m = MAT[k]; if (!m) continue; m.transparent = v < 1; m.opacity = k.startsWith('sk_') ? v * .55 : v; m.depthWrite = v >= 1; m.needsUpdate = true; }
   for (const m of Object.values(PAINT)) { m.transparent = v < 1; m.opacity = Math.min(1, v + .2); m.needsUpdate = true; }
+  // com a superfície transparente, a rede acende: o tubo cinza sumia contra o chão
+  MAT.dren.emissive.setHex(0x0a63ff); MAT.dren.emissiveIntensity = v < .95 ? 1.5 * (1 - v) : 0; MAT.dren.color.setHex(v < .95 ? 0x2a5a8c : 0x8f9492);
+  mTubo.emissive.setHex(0x0a63ff); mTubo.emissiveIntensity = v < .95 ? .9 * (1 - v) : 0;
   $('opacv').textContent = Math.round(v * 100) + '%'; $('opac').value = Math.round(v * 100);
 }
 $('opac').addEventListener('input', e => setOpacity(e.target.value / 100));
@@ -1252,18 +1240,37 @@ $('closePrem').onclick = () => prem.hidden = true; prem.addEventListener('click'
 let tween = null, focusHint = null;
 const hint = (x, y) => { focusHint = { p: [x, y], t: performance.now() }; };
 function flyTo(p1, q1) { tween = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), p1, q1 }; hint(q1.x, -q1.z); }
-const VIEWNAME = { geral: 'Visão geral', pedestre: 'Esquina', motorista: 'Motorista', drenagem: 'Drenagem', corte: 'Corte das camadas', muro: 'Muro E', planta: 'Planta' };
+const VIEWNAME = { geral: 'Visão geral', pedestre: 'Esquina', motorista: 'Motorista', drenagem: 'Drenagem', corte: 'Corte das camadas', muro: 'Muro E', planta: 'Planta', corrego: 'Córrego' };
 const VIEWS = {};
 for (const [k, v] of Object.entries(M.views || {})) { if (!v || !v.pos || !v.tgt) continue; VIEWS[k] = { pos: V(...v.pos), tgt: V(...v.tgt), opac: v.opac ?? 1, layers: v.layers || {}, nome: v.nome || VIEWNAME[k] || (k[0].toUpperCase() + k.slice(1)) }; }
 if (!Object.keys(VIEWS).length) { const E = M.extent || { xmin: -50, xmax: 50, ymin: -50, ymax: 50 }; const cx = (E.xmin + E.xmax) / 2, cy = (E.ymin + E.ymax) / 2, R = Math.max(E.xmax - E.xmin, E.ymax - E.ymin); VIEWS.geral = { pos: V(cx - Uv[0] * R * .5 + Rv[0] * R * .45, cy - Uv[1] * R * .5 + Rv[1] * R * .45, R * .45), tgt: V(cx, cy, 3), opac: 1, layers: {}, nome: 'Visão geral' }; }
 const vbar = $('views');
 for (const [k, v] of Object.entries(VIEWS)) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.view = k; b.textContent = v.nome; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => goView(k)); vbar.appendChild(b); }
-function pressView(k) { for (const b of vbar.querySelectorAll('.chip[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === k); }
+let vistaFatia = false, vistaCam = null;   // o corte da vista "Corte das camadas" só vale nela
+function pressView(k) { if (vistaFatia && k !== 'corte') { vistaFatia = false; fatiaConfig(null); } vistaCam = null; for (const b of vbar.querySelectorAll('.chip[data-view]')) { const on = b.dataset.view === k; b.setAttribute('aria-pressed', on); if (on && vbar.scrollWidth > vbar.clientWidth) vbar.scrollTo({ left: b.offsetLeft - (vbar.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } }
+/* A tela em pé vê uma fatia estreita da cena: cada vista tem a sua câmera para
+   retrato e para paisagem (LUZ.VISTAS; sem ela, a do índice, recuada). */
+const emPe = () => stage.clientWidth < stage.clientHeight * .85;
+function camVista(k) {
+  const v = VIEWS[k] || VIEWS.geral || Object.values(VIEWS)[0], L = (LUZ.VISTAS[OBRA_ID] || {})[k], c = L && (emPe() ? L.r || L.d : L.d);
+  if (c && L.fatia && ALN.PD) {   // corte: a pista é aberta numa estaca e a câmera olha a face
+    const m = L.fatia.m, p = ALN.PD.pos(m), d = ALN.PD.dir(m), z = ALN.PD.z(m), q = a => V(p[0] + d[0] * a[0] + d[1] * a[1], p[1] + d[1] * a[0] - d[0] * a[1], z + a[2]);
+    return { pos: q(c[0]), tgt: q(c[1]), fatia: L.fatia };
+  }
+  if (c) return { pos: V(...c[0]), tgt: V(...c[1]) };
+  const pos = v.pos.clone(); if (emPe()) pos.sub(v.tgt).multiplyScalar(LUZ.DIST_RETRATO).add(v.tgt);
+  return { pos, tgt: v.tgt.clone() };
+}
 function goView(k, instant) {
-  const v = VIEWS[k]; if (!v) return; pressView(k); $('trechoSel').value = '';
+  const v0 = VIEWS[k]; if (!v0) return; const v = { ...v0, ...camVista(k) }; if (k === 'drenagem') { v.layers = { ilus: false, est: false, ...v.layers }; v.opac = Math.min(v.opac, .2); } pressView(k); $('trechoSel').value = '';
+  // o que a vista anterior escondeu (as árvores, na Drenagem) volta ao sair dela
+  if (goView.antes) { for (const id in goView.antes) if (GRP[id].visible === false) { GRP[id].visible = goView.antes[id]; $('L_' + id).checked = goView.antes[id]; } goView.antes = null; }
+  if (!instant && !RDO.sel) info.hidden = true;   // a ficha era do que estava à vista antes
+  if (Object.keys(v.layers).length) { goView.antes = {}; for (const id in v.layers) if (GRP[id]) goView.antes[id] = GRP[id].visible; }
   setOpacity(v.opac); for (const l of LYR) { const want = v.layers[l.id] ?? (k === 'drenagem' ? l.on : null); if (want !== null && want !== undefined) { GRP[l.id].visible = want; $('L_' + l.id).checked = want; } }
   if (k === 'drenagem') { GRP.dre.visible = true; $('L_dre').checked = true; }
-  invalidarSombra();
+  if (v.fatia) { vistaFatia = true; fatiaConfig(v.fatia); }
+  vistaCam = k; invalidarSombra();
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (instant || reduce) { tween = null; camera.position.copy(v.pos); controls.target.copy(v.tgt); controls.update(); hint(v.tgt.x, -v.tgt.z); return; }
   flyTo(v.pos.clone(), v.tgt.clone());
@@ -1548,6 +1555,7 @@ function matFatia(nome) {
   let m = _matFatia.get(nome); if (m) return m;
   if (!_graoFatia) _graoFatia = canvasTex(128, (g, S) => speckle(g, S, '#8a8a8a', 2600, ['#727272', '#a3a3a3', '#5e5e5e'], .4, 1.3, 91));
   m = new THREE.MeshStandardMaterial({ color: new THREE.Color(COR_CAMADA[nome] || COR_CAMADA.solo).multiplyScalar(1.12), map: _graoFatia, roughness: .95, side: THREE.DoubleSide });
+  m.emissive.copy(m.color); m.emissiveMap = _graoFatia; m.emissiveIntensity = .75;   // a face do corte fica sempre à sombra: sem isto as camadas sumiam no preto
   m.name = 'fatia_' + nome; m.userData.tile = 1.2; _matFatia.set(nome, m); return m;
 }
 /* A TAMPA: a face cortada na estaca m, de t0 a t1 (m, + à direita do eixo),
@@ -1773,17 +1781,18 @@ $('sQ').addEventListener('input', e => {
 // ---------- sun
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const sunM = $('sunM'); MONTHS.forEach((m, i) => { const o = document.createElement('option'); o.value = i; o.textContent = m; sunM.appendChild(o); }); sunM.value = new Date().getMonth();
-const SUN_COR = new THREE.Color(0xfff1dc), SUN_OURO = new THREE.Color(0xffa860), HEMI_COR = new THREE.Color(0xdfe9f2), HEMI_OURO = new THREE.Color(0xf2c9a4);
+const SUN_COR = new THREE.Color().setRGB(1, .915, .79), SUN_OURO = new THREE.Color().setRGB(1, .50, .19), HEMI_COR = new THREE.Color(0xdfe9f2), HEMI_OURO = new THREE.Color(0xf2c9a4);
 function setSun(regenEnv, hora, mes) {   // hora/mes: o cinema anda o sol sem o passo de 15 min do controle
   const mo = mes != null ? +mes : +sunM.value, h = hora != null ? +hora : +$('sunH').value;
+  CEU.h = hora; CEU.mes = mes;
   const hm = Math.round(h * 60); $('sunHV').textContent = `${String(Math.floor(hm / 60)).padStart(2, '0')}:${String(hm % 60).padStart(2, '0')}`;
   const N = [15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349][mo]; const decl = -23.44 * Math.cos(2 * Math.PI / 365 * (N + 10)) * Math.PI / 180; const lat = -23.55 * Math.PI / 180;
   const solar = h - 0.11; const HA = (solar - 12) * 15 * Math.PI / 180;           // lon -46,63 vs fuso -45°
   const el = Math.asin(Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(HA));
   const az = Math.atan2(-Math.sin(HA), Math.tan(decl) * Math.cos(lat) - Math.sin(lat) * Math.cos(HA));
   const e = Math.max(el, 0.02); sunDir.set(Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e)).normalize();
-  su.sunPosition.value.copy(sunDir); sky2.material.uniforms.sunPosition.value.copy(sunDir); updSun(true);
-  sun.intensity = el > 0 ? SUN_I * Math.min(1, Math.sin(el) * 2.2) : 0.1;
+  CEU.hora(el, CEU.tinta); updSun(true);
+  sun.intensity = el > 0 ? SUN_I * Math.min(1, Math.sin(el) * 3.2) : 0.1;
   /* SOL BAIXO É DOURADO. A luz do fim da tarde atravessa mais atmosfera e chega
      alaranjada; com a mesma cor do meio-dia, as 17h30 pareciam meio-dia com
      sombra comprida. A cor vai do branco quente (acima de 30°) ao âmbar (4°). */
@@ -2132,18 +2141,45 @@ window.__rdo = { montar: montarRDO, ir: irPara, get n() { return RDO.infos.lengt
 
 // ---------- progressive tile loading (nearest to the camera target first)
 const TILES = (M.tiles || []).map(t => ({ ...t, st: 'pend' })); let tileVer = 0;
+/* A TELA DE CARREGAMENTO desenha o traçado de verdade da avenida (o eixo da PD),
+   que vai se enchendo conforme os trechos chegam. */
+const carga = $('loading');
+if (carga && ALN.PD) {
+  const xy = ALN.PD.xy, n = ALN.PD.n; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < n; i++) { a = Math.min(a, xy[2 * i]); b = Math.max(b, xy[2 * i]); c = Math.min(c, xy[2 * i + 1]); d = Math.max(d, xy[2 * i + 1]); }
+  const k = 200 / Math.max(b - a, d - c), t = []; for (let i = 0; i < n; i += 6) t.push(((xy[2 * i] - (a + b) / 2) * k + 110).toFixed(1) + ' ' + (110 - (xy[2 * i + 1] - (c + d) / 2) * k).toFixed(1));
+  for (const p of carga.querySelectorAll('.tr')) p.setAttribute('d', 'M' + t.join('L'));
+}
+function cargaPasso(f) { if (!carga || !carga.isConnected) return;   // a tela já saiu e os trechos seguem chegando
+  carga.style.setProperty('--p', Math.max(.04, f).toFixed(3)); $('loadingPc').textContent = Math.round(f * 100) + '%'; }
+function cargaFim() { if (!carga || carga.dataset.fim) return; carga.dataset.fim = '1'; carga.classList.add('sai'); setTimeout(() => carga.remove(), 600); }
 const prog = $('prog'), progT = $('progT'), progB = $('progB');
 function updProg() {
   tileVer++; const N = TILES.length; if (!N) { prog.hidden = true; return; }
-  const ok = TILES.filter(t => t.st === 'ok').length, fail = TILES.filter(t => t.st === 'fail').length, done = ok + fail; progB.style.width = (100 * done / N) + '%';
+  const ok = TILES.filter(t => t.st === 'ok').length, fail = TILES.filter(t => t.st === 'fail').length, done = ok + fail; progB.style.width = (100 * done / N) + '%'; cargaPasso(done / N);
   if (done < N) { prog.hidden = false; prog.classList.remove('warn'); progT.textContent = `Carregando trechos ${Math.min(N, done + 1)}/${N}`; return; }
   if (fail) { prog.hidden = false; prog.classList.add('warn'); progT.textContent = `${ok} de ${N} trechos carregados · ${fail} com falha`; prog.title = 'Falharam: ' + TILES.filter(t => t.st === 'fail').map(t => t.id).join(', '); }
   else { progT.textContent = `${N}/${N} trechos carregados`; setTimeout(() => prog.hidden = true, 2500); }
 }
 function tileDist(t, f) { const b = t.bbox; if (!b) return 1e9; const dx = Math.max(b[0] - f[0], 0, f[0] - b[2]), dy = Math.max(b[1] - f[1], 0, f[1] - b[3]); return Math.hypot(dx, dy) + 1e-3 * Math.hypot((b[0] + b[2]) / 2 - f[0], (b[1] + b[3]) / 2 - f[1]); }
 let firstDone = false;
+/* o terreno de longe (luz.js) entra quando a borda está completa: a do modelo no
+   Leve, a do entorno na Alta. Depois dele o piso liso não aparece mais. */
+let LONGE = null;
+function porLonge(saias, extra) {
+  if (LONGE || !saias.length) return;
+  try {
+    const zl = (x, y) => { const h = sampleTop(x, y, TOP); if (h) return h.z; return extra ? gridZ(extra, x, y) : NaN; };
+    LONGE = LUZ.criarLonge(THREE, { saias, z: zl, perto: MAT.terreno.map, ladrilho: MAT.terreno.userData.tile || 5, az: AZ, alta: Q_ALTA });
+    if (!LONGE) return;
+    addTo('ent', LONGE.chao, null); LONGE.chao.userData.info = LONGE.info; pickables.push(LONGE.chao); addTo('ent', LONGE.mata, null);
+    const piso = scene.getObjectByName('piso'); if (piso) piso.visible = false;
+    scene.traverse(o => { if (o.userData.sideSkirt) o.visible = false; });
+    invalidar(3); invalidarSombra();
+  } catch (e) { console.warn('Terreno de longe não montado:', e && e.message); }
+}
 function firstTileDone() {
-  if (firstDone) return; firstDone = true; const l = $('loading'); if (l) l.remove(); window.__ready = true;
+  if (firstDone) return; firstDone = true; if (carga) carga.style.pointerEvents = 'none'; window.__ready = true;
+  setTimeout(cargaFim, 2200);   // sinal bom: o traçado se completa; sinal ruim: abre com o que já chegou
 }
 async function loadTiles() {
   updProg();
@@ -2159,13 +2195,15 @@ async function loadTiles() {
     }
     updProg(); firstTileDone(); if (dockMode === 'sec') drawSection(); await tick();
   }
-  firstTileDone(); window.__allTiles = true;
+  firstTileDone(); cargaFim();
+  if (!Q_ALTA) { const sd = []; scene.traverse(o => { if (o.userData.sideSkirt) sd.push(o.geometry); }); porLonge(sd); }
+  window.__allTiles = true;
 }
 
 // compass
 const needle = $('needle');
 // ---------- post-processing (Alta)
-let composer = null, gtao = null;
+let composer = null, gtao = null, acab = null;
 if (Q_ALTA) {
   const pr = renderer.getPixelRatio(), w = stage.clientWidth, h = stage.clientHeight;
   const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 });
@@ -2178,13 +2216,13 @@ if (Q_ALTA) {
     gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
     gtao.blendIntensity = .9; composer.addPass(gtao);
   } catch (e) { console.warn('Oclusão de ambiente indisponível:', e && e.message); gtao = null; }
-  composer.addPass(new OutputPass());
-  composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = vUv - .5; c.rgb *= 1.0 - dot(d, d) * .42; c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), .18); gl_FragColor = c; }' }));
+  acab = new ShaderPass(LUZ.ACABAMENTO); acab.material.toneMapped = false; composer.addPass(acab);   // curva de filme, nitidez e vinheta num passe só
 }
-const renderNow = () => { if (composer) composer.render(); else renderer.render(scene, camera); };
+const renderNow = () => { if (composer) { const u = acab.uniforms; u.uEx.value = renderer.toneMappingExposure; u.uT.value.x = 1 / renderer.domElement.width; u.uT.value.y = 1 / renderer.domElement.height; composer.render(); } else renderer.render(scene, camera); };
 // resize / loop
-window.addEventListener('resize', () => { camera.aspect = stage.clientWidth / stage.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(stage.clientWidth, stage.clientHeight); if (composer) composer.setSize(stage.clientWidth, stage.clientHeight); invalidar(); });
+for (const ev of ['pointerdown', 'wheel']) renderer.domElement.addEventListener(ev, () => { vistaCam = null; }, { passive: true });   // mexeu na câmera: girar o aparelho não a tira do lugar
+let _emPe = emPe();
+window.addEventListener('resize', () => { if (emPe() !== _emPe) { _emPe = emPe(); if (vistaCam && !APRES.on) goView(vistaCam, true); } camera.aspect = stage.clientWidth / stage.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(stage.clientWidth, stage.clientHeight); if (composer) composer.setSize(stage.clientWidth, stage.clientHeight); invalidar(); });
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const _d = new THREE.Vector3();
 /* ---------- DESENHA SÓ QUANDO ALGO MUDA
@@ -2222,7 +2260,7 @@ const CTX_CINE = { THREE, camera, controls, GRP, ALN, V, scene, renderer, invali
   sombra: cfg => sombraConfig(cfg),
   material: nome => MAT[nome] || null,
   fatia: cfg => fatiaConfig(cfg),
-  nevoaCor: c => { if (scene.fog) scene.fog.color.set(c == null ? NEVOA_COR0 : c); },
+  nevoaCor: c => { const k = c == null ? null : new THREE.Color(c); CEU.tinta = k && [k.r, k.g, k.b]; setSun(false, CEU.h, CEU.mes); },
   agua: t => { if (Q_ALTA && SOLID.agua.normalMap) SOLID.agua.normalMap.offset.set((t * 1.2e-2) % 1, (t * .8e-2) % 1); } };   // a ondulação pelo tempo do roteiro
 let cineMod = null;
 async function cineCarregar() {
@@ -2263,7 +2301,7 @@ const cineUI = $('cineUI');
    nova com modelo ganha a apresentação dela sem ninguém escrever roteiro. */
 function roteiroApresentacao() {
   const P = [], tr = TRECHOS.map(t => ({ nome: t.nome, desc: t.desc || '', pos: t.pos, tgt: t.tgt }));
-  const vv = k => VIEWS[k] ? { pos: [VIEWS[k].pos.x, -VIEWS[k].pos.z, VIEWS[k].pos.y], tgt: [VIEWS[k].tgt.x, -VIEWS[k].tgt.z, VIEWS[k].tgt.y] } : null;
+  const vv = k => { if (!VIEWS[k]) return null; const c = camVista(k); return { pos: [c.pos.x, -c.pos.z, c.pos.y], tgt: [c.tgt.x, -c.tgt.z, c.tgt.y] }; };
   const geral = vv('geral') || vv(Object.keys(VIEWS)[0]);
   const lerp3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -2275,33 +2313,44 @@ function roteiroApresentacao() {
     ks.forEach((k, i) => { const v = vv(k); P.push({ id: k, dur: 6, cam: { pos: [recua({ pos: v.pos, tgt: v.tgt }, .15, 4), v.pos], alvo: [v.tgt, v.tgt] }, ease: [.45, .45], legenda: { t: i ? VIEWS[k].nome : titulo, s: i ? '' : sub }, corte: i > 0 }); });
     return { planos: P };
   }
+  const FOV = emPe() ? 56 : 45, longe = emPe() ? .02 : .08, HORA = 16, k9 = i => `Trecho ${i + 1} de ${tr.length}`;
+  const passa = (t, i) => {   // cada trecho: um arco lento em volta do assunto, sempre para o mesmo lado
+    const a = recua(t, longe + .10, 3), l = lateral(t, dist(t.pos, t.tgt) * .20); return [a.map((v, j) => v - l[j]), recua(t, longe, 1), recua(t, longe - .08, 0).map((v, j) => v + l[j])];
+  };
   // abertura: do alto, descendo até o primeiro trecho
-  const t0 = tr[0], ini = recua(t0, .2, 6);
-  if (geral) P.push({ id: 'abertura', dur: 8, cam: { pos: [geral.pos, lerp3(geral.pos, ini, .55).map((v, i) => i === 2 ? v + 40 : v), ini], alvo: [geral.tgt, lerp3(geral.tgt, t0.tgt, .6), t0.tgt] }, ease: [.2, .5], legenda: { t: titulo, s: sub } });
+  const t0 = tr[0], ini = passa(t0, 0)[0];
+  if (geral) P.push({ id: 'abertura', dur: 8.5, cam: { pos: [recua(geral, .12, 14), geral.pos, lerp3(geral.pos, ini, .6).map((v, i) => i === 2 ? v + 26 : v), ini], alvo: [geral.tgt, lerp3(geral.tgt, t0.tgt, .25), lerp3(geral.tgt, t0.tgt, .8), t0.tgt] }, ease: [.12, .45], legenda: { t: titulo, s: sub, k: 'Modelo 3D da obra' } });
   // o motorista entra antes do cruzamento principal (o trecho com "cruzamento" no nome, ou o do meio)
   let kMot = tr.findIndex(t => /cruzamento/i.test(t.nome)); if (kMot < 0) kMot = Math.floor(tr.length * .6);
   tr.forEach((t, i) => {
-    const a = recua(t, .12, 3), b = recua(t, -.06, 0).map((v, j) => v + lateral(t, dist(t.pos, t.tgt) * .07)[j]);
+    const pts = passa(t, i), leg = { t: t.nome, s: t.desc, k: k9(i) };
     if (i === kMot && ALN.PD) {
       const A = ALN.PD, m = A.proj([t.tgt[0], t.tgt[1]])[0];
-      P.push({ id: 'motorista', dur: 11, corte: true, camadas: { est: false }, cam: { eixo: 'PD', m: [Math.max(A.m0 + 5, m - 160), Math.max(A.m0 + 20, m - 15)], lado: 1.8, alt: 1.25, olhar: 28, altAlvo: 1.0 }, ease: [.15, .3], legenda: { t: 'Na pista', s: 'PD chegando ao ' + t.nome.replace(/^Cruzamento\s*/i, 'cruzamento ') } });
-      P.push({ id: 'trecho-' + i, dur: 6, corte: true, cam: { pos: [a, b], alvo: [t.tgt, t.tgt] }, ease: [.4, .4], legenda: { t: t.nome, s: t.desc } });
+      P.push({ id: 'motorista', dur: 9, corte: true, camadas: { est: false }, cam: { eixo: 'PD', m: [Math.max(A.m0 + 5, m - 150), Math.max(A.m0 + 20, m - 15)], lado: 1.8, alt: 1.5, olhar: 30, altAlvo: 1.5 }, ease: [.12, .3], legenda: { t: 'Na pista', s: 'PD chegando ao ' + t.nome.replace(/^Cruzamento\s*/i, 'cruzamento '), k: 'Como quem dirige' } });
+      P.push({ id: 'trecho-' + i, dur: 5.5, corte: true, cam: { pos: pts, alvo: [t.tgt, t.tgt] }, ease: [.15, .3], legenda: leg });
+      // por baixo: a rede de drenagem e as camadas do pavimento, no mesmo lugar
+      const vd = VIEWS.drenagem && camVista('drenagem'), cm = v => [v.x, -v.z, v.y];
+      if (TUBOS.length && vd) { const p = { pos: cm(vd.pos), tgt: cm(vd.tgt) }, Lt = TUBOS.reduce((q, u) => q + Math.hypot(u.a[0] - u.b[0], u.a[1] - u.b[1]), 0);
+        P.push({ id: 'drenagem', dur: 6, corte: true, opac: .2, camadas: { est: false, ilus: false, pai: false }, cam: { pos: [recua(p, .25, 4), recua(p, -.12, 0)], alvo: [p.tgt, p.tgt] }, ease: [.1, .3], legenda: { t: 'A rede de drenagem', s: `${TUBOS.length} tubos no modelo · ${fmt(Lt, 0)} m`, k: 'Por baixo da pista' } }); }
+      const vf = (LUZ.VISTAS[OBRA_ID] || {}).corte, vc = vf && vf.fatia && camVista('corte');
+      if (vc) { const p = { pos: cm(vc.pos), tgt: cm(vc.tgt) };
+        P.push({ id: 'camadas', dur: 5.5, corte: true, camadas: { est: false, ilus: false }, fatia: { eixo: 'PD', ...vf.fatia }, cam: { pos: [recua(p, .9, 1.5), recua(p, .05, 0)], alvo: [p.tgt, p.tgt] }, ease: [.1, .5], legenda: { t: 'As camadas do pavimento', s: 'corte na PD ' + estStr(vf.fatia.m), k: 'Por baixo da pista' } }); }
     } else {
       if (i > 0) {   // voo até o trecho: sobe um pouco no meio, para não atravessar telhado
-        const prev = P[P.length - 1], de = prev.cam.pos[prev.cam.pos.length - 1], alvoDe = prev.cam.alvo[prev.cam.alvo.length - 1];
-        const meio = lerp3(de, a, .5); meio[2] += Math.min(60, dist(de, a) * .18);
-        P.push({ id: 'voo-' + i, dur: Math.max(2.5, Math.min(4.5, dist(de, a) / 70)), cam: { pos: [de, meio, a], alvo: [alvoDe, t.tgt] }, ease: [.5, .5] });
-      }
-      P.push({ id: 'trecho-' + i, dur: 5.5, cam: { pos: [a, b], alvo: [t.tgt, t.tgt] }, ease: [.4, .4], legenda: { t: t.nome, s: t.desc } });
+        const prev = P[P.length - 1], cortou = !!prev.fatia, de = prev.cam.pos[prev.cam.pos.length - 1], alvoDe = prev.cam.alvo[prev.cam.alvo.length - 1];
+        if (!cortou) { const meio = lerp3(de, pts[0], .5); meio[2] += Math.min(45, dist(de, pts[0]) * .16);
+          P.push({ id: 'voo-' + i, dur: Math.max(2.2, Math.min(3.8, dist(de, pts[0]) / 60)), cam: { pos: [de, meio, pts[0]], alvo: [alvoDe, t.tgt] }, ease: [.4, .4] }); }
+        P.push({ id: 'trecho-' + i, dur: 5, corte: cortou, cam: { pos: pts, alvo: [t.tgt, t.tgt] }, ease: [cortou ? .15 : .35, .35], legenda: leg });
+      } else P.push({ id: 'trecho-' + i, dur: 5, cam: { pos: pts, alvo: [t.tgt, t.tgt] }, ease: [.35, .35], legenda: leg });
     }
   });
-  // fecho: sobe para ver a avenida inteira, com o que o RDO já lançou (se o app mandou)
-  const ult = P[P.length - 1], de = ult.cam.pos[ult.cam.pos.length - 1];
+  // fecho: a luz do fim da tarde, a avenida inteira e, se o app mandou, o que o RDO já lançou
   if (geral) {
-    const temRDO = RDO.infos.length > 0;
-    P.push({ id: 'fecho', dur: 8, cam: { pos: [de, lerp3(de, geral.pos, .5).map((v, i) => i === 2 ? v + 30 : v), geral.pos], alvo: [ult.cam.alvo[ult.cam.alvo.length - 1], geral.tgt] }, ease: [.4, .3],
-      camadas: temRDO ? { rdo: true } : {}, legenda: temRDO ? { t: 'O que o RDO já lançou', s: String((RDO.dados && RDO.dados.resumo) || '') } : { t: titulo, s: sub } });
+    const temRDO = RDO.infos.length > 0, cf = camVista((LUZ.VISTAS[OBRA_ID] || {}).fecho ? 'fecho' : 'geral'), fe = { pos: [cf.pos.x, -cf.pos.z, cf.pos.y], tgt: [cf.tgt.x, -cf.tgt.z, cf.tgt.y] }, g1 = recua(fe, -.45, -14);
+    P.push({ id: 'fecho', dur: 9, corte: true, hora: 17.25, mes: 2, exposicao: EXPO0 * 1.25, cam: { pos: [g1, lerp3(g1, fe.pos, .5), recua(fe, .10, 12)], alvo: [lerp3(fe.tgt, fe.pos, .2).map((v, i) => i === 2 ? fe.tgt[2] : v), fe.tgt] }, ease: [.08, .55],
+      camadas: temRDO ? { rdo: true } : {}, legenda: temRDO ? { t: 'O que o RDO já lançou', s: String((RDO.dados && RDO.dados.resumo) || ''), k: titulo, fim: true } : { t: titulo, s: sub, k: 'A avenida inteira', fim: true } });
   }
+  for (const p of P) { p.fov = p.fov ?? FOV; p.hora = p.hora ?? HORA; }
   return { planos: P };
 }
 function legendaAparece(L) {   // entra subindo; sai esmaecendo (no voo entre trechos a tela fica limpa)
@@ -2310,8 +2359,10 @@ function legendaAparece(L) {   // entra subindo; sai esmaecendo (no voo entre tr
   if (!L) { if (!box.hidden) { box.classList.remove('on'); box.classList.add('sai'); legendaAparece._h = setTimeout(() => { box.hidden = true; box.classList.remove('sai'); }, 450); } return; }
   box.classList.remove('on', 'sai'); void box.offsetWidth;   // reinicia a entrada
   t.textContent = String(L.t || ''); s.textContent = String(L.s || ''); s.hidden = !L.s;
+  $('cineK').textContent = String(L.k || ''); $('cineK').hidden = !L.k; box.classList.toggle('fim', !!L.fim);
   box.hidden = false; box.classList.add('on');
 }
+window.__roteiro = roteiroApresentacao;   // para conferir os planos quadro a quadro
 async function apresentar({ gravar = false } = {}) {
   // dois toques seguidos em "Gravar" abriam duas apresentações (o módulo vem por import, e o "on" só valia depois)
   if (APRES.on || APRES.abrindo) return;
@@ -2347,6 +2398,7 @@ function pararApresentacao(fim) {
     setOpacity(a.opac); planeMesh.visible = a.plano; marker.visible = a.anel; mGroup.visible = a.med;
     if (a.clip) { applyClip(true); if (dockMode === 'sec') drawSection(); }
   }
+  setSun(true);   // o fecho é às 17h30: a hora de quem usa volta
   document.documentElement.classList.remove('cine-on'); cineUI.hidden = true; legendaAparece(null);
   if (APRES.grav) gravacaoFim(!!fim);
   telaAcesa(false);
@@ -2396,11 +2448,16 @@ function gravacaoQuadro() {
   const v = +$('cineVeu').style.opacity || 0; if (v > 0) { g.fillStyle = `rgba(0,0,0,${v})`; g.fillRect(0, 0, W, H); }
   const L = APRES.leg >= 0 && APRES.planos[APRES.leg] && APRES.planos[APRES.leg].legenda;
   if (L) {
-    const u = H / 1080, x = 64 * u, y = H - 96 * u;
-    g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14 * u;
-    g.fillStyle = '#c85e14'; g.fillRect(x, y - 62 * u, 46 * u, 4 * u);
-    g.fillStyle = '#fff'; g.font = `700 ${Math.round(44 * u)}px "Space Grotesk", sans-serif`; g.fillText(String(L.t || ''), x, y - 16 * u);
-    if (L.s) { g.font = `500 ${Math.round(24 * u)}px "JetBrains Mono", monospace`; g.fillStyle = 'rgba(255,255,255,.88)'; g.fillText(String(L.s), x, y + 22 * u); }
+    // em pé o quadro é estreito: a legenda quebra em linhas em vez de sair pela direita
+    const u = Math.min(H / 1080, W / 620), x = 48 * u, larg = W - 2 * x; g.save();
+    { const gr = g.createLinearGradient(0, H * .55, 0, H); gr.addColorStop(0, 'rgba(8,10,12,0)'); gr.addColorStop(1, 'rgba(8,10,12,.62)'); g.fillStyle = gr; g.fillRect(0, H * .55, W, H * .45); }
+    const linhas = (txt, fonte) => { g.font = fonte; const out = []; let l = ''; for (const w of String(txt).split(/\s+/)) { const n = l ? l + ' ' + w : w; if (l && g.measureText(n).width > larg) { out.push(l); l = w; } else l = n; } if (l) out.push(l); return out; };
+    const F1 = `700 ${Math.round(44 * u)}px "Space Grotesk", sans-serif`, F2 = `500 ${Math.round(23 * u)}px "JetBrains Mono", monospace`, F0 = `600 ${Math.round(21 * u)}px "Space Grotesk", sans-serif`;
+    const l1 = linhas(L.t || '', F1), l2 = L.s ? linhas(L.s, F2) : []; let y = H - 74 * u - l2.length * 31 * u - (l1.length - 1) * 50 * u;
+    g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14 * u;
+    if (L.k) { g.font = F0; g.fillStyle = '#ffb27a'; g.fillText(String(L.k), x, y - 52 * u); } else { g.fillStyle = '#f0893c'; g.fillRect(x, y - 62 * u, 46 * u, 4 * u); }
+    g.fillStyle = '#fff'; g.font = F1; for (const l of l1) { g.fillText(l, x, y); y += 50 * u; } y -= 14 * u;
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.font = F2; for (const l of l2) { g.fillText(l, x, y); y += 31 * u; }
     g.restore();
   }
 }
@@ -2423,9 +2480,15 @@ if (PARAMS.get('cine') === '1') {
     return true;
   };
 }
+// placa de estaca: a que encosta na câmera tapava a vista, e a de muito longe era só uma chamada de desenho
+let PLACAS = null; const _pl = new THREE.Vector3();
+function placasDeEstaca() {
+  if (!PLACAS) { PLACAS = []; GRP.est.traverse(o => { if (o.isSprite) PLACAS.push([o, o.getWorldPosition(new THREE.Vector3())]); }); }
+  for (const [o, p] of PLACAS) { const d = _pl.subVectors(p, camera.position).lengthSq(); o.visible = d > 196 && d < 48000; }
+}
 // tudo o que o laço faz antes de desenhar um quadro (o gravador chama o mesmo)
 function prepararQuadro(now) {
-  sky.position.copy(camera.position); if (sky.userData.dome) sky.userData.dome.position.copy(camera.position); updSun();
+  sky.position.copy(camera.position); updSun(); placasDeEstaca();
   camera.getWorldDirection(_d); const bearing = Math.atan2(_d.x, -_d.z); needle.setAttribute('transform', `rotate(${-bearing * 180 / Math.PI})`);
   mmMaybe(now);
 }
@@ -2454,17 +2517,17 @@ renderer.setAnimationLoop(() => {
   quadroAnterior = true;
 });
 const FT = { t: [], n: 0, last: 0 };
-setSun(false);
+setSun(true);
 const firstView = Q_ALTA && VIEWS.aerea ? 'aerea' : VIEWS.geral ? 'geral' : Object.keys(VIEWS)[0];
 goView(firstView, true); updSun(true);
 window.__goto = (pos, tgt) => { tween = null; camera.position.copy(V(...pos)); controls.target.copy(V(...tgt)); controls.update(); hint(tgt[0], tgt[1]); };
 window.__tiles = () => TILES.map(t => ({ id: t.id, st: t.st }));
 window.__cam = () => { const x = camera.position.x, y = -camera.position.z; const n = nearestAxis(x, y); return { pos: [x, y, camera.position.y].map(v => +v.toFixed(2)), axis: n && `${n.P} ${estStr(n.m)} D=${n.D.toFixed(2)}` }; };
-$('loadingSub').textContent = TILES.length ? 'carregando o primeiro trecho…' : '';
+$('loadingSub').textContent = TILES.length ? 'Chegando trecho a trecho' : '';
 const tilesDone = loadTiles();
 $('qBtn').textContent = 'Qualidade: ' + (Q_ALTA ? 'Alta' : 'Leve') + ' → mudar para ' + (Q_ALTA ? 'Leve' : 'Alta');
 $('qBtn').onclick = () => { try { localStorage.setItem(Q_KEY, Q_ALTA ? 'leve' : 'alta'); } catch { } const u = new URL(location.href); u.searchParams.delete('q'); try { location.replace(u.toString()); } catch { location.reload(); } };
-if (Q_ALTA) { window.__hqDone = false; plantDone = plantEZ(); Promise.all([tilesDone.then(() => loadEntorno()).then(() => loadEdif()), plantDone]).then(() => { window.__hqDone = true; carregando = false; invalidar(3); invalidarSombra(); }); $('sunH').value = 9.5; setSun(true); }
+if (Q_ALTA) { window.__hqDone = false; plantDone = plantEZ(); Promise.all([tilesDone.then(() => loadEntorno()).then(() => loadEdif()), plantDone]).then(() => { window.__hqDone = true; carregando = false; invalidar(3); invalidarSombra(); }); }
 else { window.__edifDone = false; tilesDone.then(() => loadEdif()).then(() => { window.__edifDone = true; carregando = false; invalidar(3); invalidarSombra(); }); }
 window.__gz = (x, y) => groundZ(x, y);
 // pronto para receber o RDO: o app só manda depois disto (antes, ninguém escutava)
