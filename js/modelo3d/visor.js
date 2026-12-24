@@ -43,7 +43,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 // os módulos do visor levam a mesma ?v= dele (e estão na lista do botão Offline, em tela.js)
 const VER = new URL(import.meta.url).search;
 const peca = n => import(new URL('./' + n + '.js' + VER, import.meta.url).href);
-const [{ lerModulos, criarModulos }, CHAO, VERDE, VIDA, MOBI, LUZ, CID] = await Promise.all(['modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz', 'cidade'].map(peca));
+const [{ lerModulos, criarModulos }, CHAO, VERDE, VIDA, MOBI, LUZ, CID, CASAS] = await Promise.all(['modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz', 'cidade', 'casas'].map(peca));
 LUZ.preparar(THREE);   // névoa, curva de cor e beira da sombra: antes do primeiro material
 
 const $ = id => document.getElementById(id);
@@ -709,6 +709,7 @@ function consolidar(gid) {
 // ---------- módulos de fora (js/modelo3d/modulos.js): o visor empresta a cena, a busca e o toque
 const MODS = criarModulos(MODS_DEF, { THREE, M, V, ALN, camera, controls, renderer, scene, alta: Q_ALTA, versao: VER, grupo: GRP, addTo, lerArquivo, invalidar, invalidarSombra,
   gz: (x, y) => { const h = sampleTop(x, y, TOP); return h ? h.z : groundZ(x, y); },
+  casas: CASAS, rua: (x, y) => aRua(x, y),     // o desenho das fachadas e a distância até o eixo (entorno medido)
   esconder: (id, sim) => { if (GRP[id]) { GRP[id].visible = !sim; const c = $('L_' + id); if (c) c.checked = !sim; invalidarSombra(); invalidar(); } },
   // para quem SUBSTITUI peças do modelo: a máscara de chão, as peças tocáveis e o leitor de .bin
   modeloPronto: () => new Promise(r => { const v = () => carregando ? setTimeout(v, 200) : r(); v(); }),
@@ -2145,65 +2146,11 @@ window.__vida = GENTE;
 window.__gz = (x, y) => groundZ(x, y);
 // pronto para receber o RDO: o app só manda depois disto (antes, ninguém escutava)
 avisarApp({ tipo: 'pronto', eixos: Object.fromEntries(AXES.map(k => [k, [ALN[k].m0, ALN[k].m1]])) });
-// ---------- edificações existentes (OpenStreetMap / mapa digital da PMSP): blocos LOD1 extrudados pela altura do OSM
-function facadeTex(brick) { return canvasTex(512, (g, S) => {    // 6 m x 6 m: two storeys of 3 m, two bays of 3 m
-  if (brick) { g.fillStyle = '#b86a4b'; g.fillRect(0, 0, S, S); const r = rng(83); for (let y = 0; y < S; y += 16) for (let x = (y / 16 % 2) * 20; x < S + 40; x += 40) { const t = 150 + r() * 50 | 0; g.fillStyle = `rgb(${t + 40},${t * .55 | 0},${t * .38 | 0})`; g.fillRect(x - 20 + 1.5, y + 1.5, 37, 13); } }
-  else { speckle(g, S, '#e9e6df', 9000, ['#dcd8cf', '#f3f1ec', '#cfcac0'], .6, 2, 81); mottled(g, S, ['#c9c3b6', '#f5f3ee'], 5, 60, 40, 140, .1); }
-  const r = rng(brick ? 84 : 85);
-  for (let fl = 0; fl < 2; fl++) for (let b = 0; b < 2; b++) { if (r() < .12) continue; const x0 = b * S / 2 + S / 2 * (.3 + r() * .05), y0 = S - (fl * S / 2 + S / 2 * (.36 + .37)), w = S / 2 * .4, h = S / 2 * .37;
-    g.fillStyle = '#d8d4cc'; g.fillRect(x0 - 5, y0 - 5, w + 10, h + 10); g.fillStyle = '#2c3438'; g.fillRect(x0, y0, w, h); g.fillStyle = 'rgba(160,190,205,.35)'; g.fillRect(x0 + 3, y0 + 3, w / 2 - 5, h - 6);
-    g.strokeStyle = '#9aa0a2'; g.lineWidth = 3; g.strokeRect(x0, y0, w, h); g.beginPath(); g.moveTo(x0 + w / 2, y0); g.lineTo(x0 + w / 2, y0 + h); g.stroke(); }
-  g.fillStyle = 'rgba(60,55,48,.18)'; g.fillRect(0, S - 10, S, 10); g.fillRect(0, S / 2 - 6, S, 6); }); }
-const EDM = { r: new THREE.MeshStandardMaterial({ map: facadeTex(false), vertexColors: true, roughness: .92, side: THREE.DoubleSide }), t: new THREE.MeshStandardMaterial({ map: facadeTex(true), vertexColors: true, roughness: .95, side: THREE.DoubleSide }),
-  c: new THREE.MeshStandardMaterial({ map: canvasTex(256, (g, S) => { speckle(g, S, '#d6d4cf', 6000, ['#c4c1bb', '#e4e2de', '#b3b0a9'], .5, 1.6, 86); g.strokeStyle = 'rgba(80,78,72,.25)'; g.lineWidth = 2; for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(0, i * S / 8); g.lineTo(S, i * S / 8); g.stroke(); } }), vertexColors: true, roughness: .9, side: THREE.DoubleSide }),
-  k: new THREE.MeshStandardMaterial({ color: 0x2f5fa8, roughness: .45 }) };
-EDM.r.name = 'edif_reboco'; EDM.t.name = 'edif_tijolo'; EDM.c.name = 'edif_cobertura'; EDM.k.name = 'caixa_dagua';
+// ---------- edificações existentes (OpenStreetMap / mapa digital da PMSP): planta e altura do cadastro, aparência de js/modelo3d/casas.js
+function aRua(x, y) { let d = 1e9; for (const P of ['PD', 'PE']) { const q = ALN[P] && ALN[P].proj([x, y]); if (q) d = Math.min(d, Math.abs(q[1]) + (q[3] ? 60 : 0)); } return d; }
 async function loadEdif() {
   let E; try { E = await lerArquivo('edif.json'); } catch (e) { console.warn('Edificações não carregadas:', e && e.message); return; }
-  const list = E.b.filter(b => Q_ALTA || b.e);
-  const WALL = ['#f1ece2', '#e9dfc9', '#f3e3b3', '#efcfb0', '#dfe7ea', '#dbe6d2', '#efd6d6', '#d9d6cf', '#f6f3ec', '#e8d8bf', '#cfd8dc', '#f0e6d8'].map(h => new THREE.Color(h));
-  const ROOF = [['#bdbab3', .45], ['#9aa0a4', .35], ['#a9583a', .2]].map(([h, p]) => [new THREE.Color(h), p]);
-  const cells = new Map(), infos = [], tanks = [];
-  const f2 = v => String(Math.round(v * 100) / 100).replace('.', ',');
-  const put = (A, x, y, z, u, v, c) => { A.p.push(x, z, -y); A.uv.push(u, v); A.c.push(c.r, c.g, c.b); };
-  list.forEach((b, bi) => {
-    const polys = (!Q_ALTA && b.fe) ? b.fe : b.f; if (!polys || !polys.length) return;
-    const p0 = polys[0].o[0]; const key = Math.floor(p0[0] / 160) + '|' + Math.floor(p0[1] / 160);
-    if (!cells.has(key)) cells.set(key, { r: { p: [], uv: [], c: [], b: [] }, t: { p: [], uv: [], c: [], b: [] }, c: { p: [], uv: [], c: [], b: [] } });
-    const C = cells.get(key); const v = b.v || 0;
-    const brick = !b.c && b.a < 400 && v % 4 === 1; const W = C[brick ? 't' : 'r']; const R = C.c;
-    const wc = brick ? new THREE.Color(1, 1, 1).multiplyScalar(.9 + (v % 7) * .02) : WALL[v % WALL.length].clone();
-    let acc = 0, rc = ROOF[0][0]; { let q = ((v * 37) % 100) / 100; for (const [c, p] of ROOF) { if (q < p) { rc = c; break; } q -= p; } } if (b.a > 300 || b.c) rc = (v % 3 ? ROOF[1][0] : ROOF[0][0]); rc = rc.clone().multiplyScalar(.92 + (v % 5) * .03);
-    const zt = b.z1, zb = b.c ? b.z1 - .8 : b.z0, zg = b.zg;
-    const infoI = infos.length;
-    infos.push({ disc: 'Existente (OpenStreetMap)', t: b.nm || (b.c ? 'Cobertura existente' : 'Edificação existente'), rows: [['Altura', f2(b.h) + ' m — ' + b.hq], ...(b.a < 600 && !b.c ? [['Pavimentos (estimativa)', String(b.n)]] : []), ['Área do contorno', f2(b.a) + ' m²'], ['Situação', b.st], ['Observação', 'representação mínima (bloco); não é cadastro']], src: 'OpenStreetMap (© colaboradores, ODbL) · mapa digital PMSP' });
-    for (const P of polys) {
-      const rings = [P.o, ...(P.h || [])];
-      for (const ring of rings) for (let i = 0; i < ring.length; i++) {
-        const a = ring[i], c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); const T = (b.c ? R : W); const u0 = acc / 6, u1 = (acc + L) / 6; acc += L;
-        const col = b.c ? rc : wc; const v0 = (zb - zg) / 6, v1 = (zt - zg) / 6;
-        put(T, a[0], a[1], zb, u0, v0, col); put(T, c[0], c[1], zb, u1, v0, col); put(T, c[0], c[1], zt, u1, v1, col);
-        put(T, a[0], a[1], zb, u0, v0, col); put(T, c[0], c[1], zt, u1, v1, col); put(T, a[0], a[1], zt, u0, v1, col); T.b.push(infoI, infoI);
-      }
-      const ct = P.o.map(q => new THREE.Vector2(q[0], q[1])), hs = (P.h || []).map(h => h.map(q => new THREE.Vector2(q[0], q[1]))); const all = [...ct, ...hs.flat()];
-      let tris = []; try { tris = THREE.ShapeUtils.triangulateShape(ct, hs); } catch (e) { }
-      for (const zz of b.c ? [zt, zb] : [zt]) for (const [i0, i1, i2] of tris) { for (const k of [i0, i1, i2]) put(R, all[k].x, all[k].y, zz, all[k].x / 4, all[k].y / 4, rc); R.b.push(infoI); }
-      if (b.c) { const cx = ct.reduce((s, q) => s + q.x, 0) / ct.length, cy = ct.reduce((s, q) => s + q.y, 0) / ct.length;   // columns
-        ct.filter((q, k) => k % Math.max(1, Math.floor(ct.length / 6)) === 0).slice(0, 6).forEach(q => { const x = cx + (q.x - cx) * .7, y = cy + (q.y - cy) * .7, d = .2;
-          for (const [a, c] of [[[x - d, y - d], [x + d, y - d]], [[x + d, y - d], [x + d, y + d]], [[x + d, y + d], [x - d, y + d]], [[x - d, y + d], [x - d, y - d]]]) {
-            put(W, a[0], a[1], zg - .2, 0, 0, wc); put(W, c[0], c[1], zg - .2, .07, 0, wc); put(W, c[0], c[1], zb, .07, .1, wc); put(W, a[0], a[1], zg - .2, 0, 0, wc); put(W, c[0], c[1], zb, .07, .1, wc); put(W, a[0], a[1], zb, 0, .1, wc); W.b.push(infoI, infoI); } }); }
-    }
-    if (!b.c && b.a < 350 && b.h <= 7.6 && v % 10 < 6) { const o = polys[0].o; let cx = 0, cy = 0; for (const q of o) { cx += q[0]; cy += q[1]; } cx /= o.length; cy /= o.length;
-      let ins = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) if ((o[i][1] > cy) !== (o[j][1] > cy) && cx < (o[j][0] - o[i][0]) * (cy - o[i][1]) / (o[j][1] - o[i][1]) + o[i][0]) ins = !ins;
-      if (ins) tanks.push([cx + ((v % 3) - 1) * .8, cy + ((v % 5) - 2) * .5, zt]); }
-  });
-  for (const C of cells.values()) for (const [k, A] of Object.entries(C)) {
-    if (!A.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(A.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, EDM[k]); m.castShadow = m.receiveShadow = true; m.userData.faceB = Int32Array.from(A.b); m.userData.stype = 'edif'; addInst('edi', m, infos, false);
-  }
-  if (tanks.length) { const tg = mergeGeometries([new THREE.CylinderGeometry(.6, .55, .95, 14).translate(0, .475, 0), new THREE.CylinderGeometry(.66, .66, .08, 14).translate(0, .98, 0)]);
-    const im = new THREE.InstancedMesh(tg, EDM.k, tanks.length); const mt = new THREE.Matrix4(); tanks.forEach((t, k) => { mt.makeTranslation(t[0], t[2], -t[1]); im.setMatrixAt(k, mt); }); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere();
-    addInst('edi', im, tanks.map(() => ({ disc: 'Ilustrativo', t: 'Caixa-d\u2019água (ilustrativa)', rows: [['Observação', 'colocada só para dar escala; não vem do OSM']], src: 'modelo' })), false); }
+  CASAS.criarEdificacoes({ THREE, E, alta: Q_ALTA, rua: aRua, addInst });
   if (clipOn) applyClip(true); envK(); tileVer++; invalidar(3); invalidarSombra();
 }
 window.__dbg = { THREE, scene, renderer, sun, sky, su, MAT, PAINT, get composer() { return composer; }, get gtao() { return gtao; }, pmrem, envScene, setSun, updSun, camera, controls, GRP, HQ, MATO,
