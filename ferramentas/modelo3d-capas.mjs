@@ -6,8 +6,8 @@
           python3 ferramentas/modelo3d-listar.py modelo3d/teotonio      (depois)
 
    Sai em <modelo>/capa/:
-     geral-r.webp   a primeira vista na tela em pé       (até 65 KB)
-     geral-d.webp   a primeira vista na tela deitada     (até 90 KB)
+     geral-r.webp   a primeira vista na tela em pé       (até 70 KB)
+     geral-d.webp   a primeira vista na tela deitada     (até 65 KB)
      vistas.webp    as miniaturas, uma tira só           (até 40 KB)
      vistas.json    a ordem e o nome de cada uma         (a barra nasce dele, antes do three.js)
 
@@ -46,8 +46,8 @@ const grava = (n, [u, q]) => { const d = Buffer.from(u.split(',')[1], 'base64');
 
 if (!so || so === 'capas') {
   // em pé: a proporção mais larga que ainda conta como "em pé" (a tela mostra a altura toda e corta dos lados)
-  let p = await abrir(676, 800, 'leve', 1.5); grava('geral-r.webp', await foto(p, 1014, 1200, 64)); await p.context().close();
-  p = await abrir(1500, 680, 'leve', 1); grava('geral-d.webp', await foto(p, 1500, 680, 86)); await p.context().close();
+  let p = await abrir(676, 800, 'leve', 1.5); grava('geral-r.webp', await foto(p, 760, 900, 68)); await p.context().close();
+  p = await abrir(1500, 680, 'leve', 1); grava('geral-d.webp', await foto(p, 1200, 544, 62)); await p.context().close();
 }
 if (!so || so === 'vistas') {
   const L = 192, A = 112, p = await abrir(L * 2, A * 2, 'leve', 1.5), T = [];

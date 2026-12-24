@@ -7,7 +7,7 @@
 Roda por ÚLTIMO, depois dos importadores e do modelo3d-retoque.py: sai das imagens que já estão na
 pasta, nunca da origem. As de 2048 px eram 2,5 MB no 4G e 240 MB na memória do aparelho.
   · entorno-real/<nome>_m.webp   512 px, a que o modo Leve abre
-  · entorno-real/<nome>_g.webp  1024 px, só com a câmera junto das casas (ver `aproxima`, entorno-real.js)
+  · entorno-real/<nome>_g.webp  1024 px, só com a câmera junto dela (ver `aproxima`, entorno-real.js)
   · escola/tex/<nome>_m.webp     metade (256 px por material), só com a escola aberta
 A imagem inteira continua sendo a do modo Alta.
 """
@@ -40,6 +40,8 @@ if real.exists():
             f = d['f'][:-5] + f'_{s}.webp'
             d[s] = {'f': f, **grava(im, raiz / 'entorno-real' / f, lado, q)}
             soma[n] += d[s]['b']
+    c = M.get('contato'); o = raiz / 'entorno-real' / c['f'] if c else None
+    if o and o.exists() and o.stat().st_size > 32000: Image.open(o).copy().save(o, quality=30, method=6); c['b'] = o.stat().st_size
     print(f'entorno: abertura {soma[0] / 1e3:.0f} KB, de perto {soma[1] / 1e3:.0f} KB')
 
 tex, n = raiz / 'escola' / 'tex', 0

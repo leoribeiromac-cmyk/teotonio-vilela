@@ -64,5 +64,5 @@ if __name__=='__main__':
     for q in(0,1): g=motos.moto(at,q+1); g.soma(pessoas.piloto(at,q)); poe('moto%d'%q,g)
     for q,k in((0,1),(1,1),(2,2)): k==q and poe('cacamba%d'%q,pesados.basculante(at,q))
     pessoas.exporta(globals())
-    im=np.r_[im,faixa]; Image.fromarray(im,'RGBA').save(OUT+'/vida.webp',quality=70,method=6,exact=True)
+    im=np.r_[im,faixa]; Image.fromarray(im,'RGBA').save(OUT+'/vida.webp',quality=45,method=6,exact=True)
     cab=json.dumps(dict(w=W,h=H,itens=ITENS,**globals().get('EXTRA',{})),separators=(',',':')).encode(); cab+=b' '*(-len(cab)%4); d=struct.pack('<I',len(cab))+cab+b''.join(BUF); z=gzip.compress(d,9); open(OUT+'/vida.bin','wb').write(z); import os; print('bin',len(z),'webp',os.path.getsize(OUT+'/vida.webp'),im.shape,'amostras',len(AM))

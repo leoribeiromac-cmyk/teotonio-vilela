@@ -335,7 +335,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   /* `fotos: true` no real.json diz que o pacote tem as imagens feitas de foto. Sem a marca nada é pedido (arquivo que não
      existe é erro 404 no console de quem abre) e o módulo segue com a cor lisa; ?fotos=0 no endereço mostra essa reserva. */
   const pulaFotos = opcoes.semFoto ?? (man.fotos !== true || /[?&]fotos=0(&|$)/.test(location.search));
-  // no celular a imagem de 2048 px dá lugar à de 512 (`m`); a de 1024 (`g`) só desce com a câmera junto das casas (`aproxima`)
+  // no celular a imagem de 2048 px dá lugar à de 512 (`m`); a de 1024 (`g`) só desce com a câmera junto dela (`aproxima`)
   if (opcoes.leve) for (const d of Object.values(man.imagens)) if (d.m) { Object.assign(d, d.m); delete d.p; delete d.e; }
   if (man.formato !== 'entorno-real' || man.versao !== 1) throw new Error('Formato de dados desconhecido');
   const quer = c => !opcoes.camadas || opcoes.camadas.includes(c), porEtapas = !!opcoes.etapas, et = x => porEtapas && x.e > 1 ? x.e : 1;
@@ -380,11 +380,13 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   const LADO = junta ? 260 : 200;
   for (const b of man.blocos) { if (!quer(b.ca)) continue; const c = chaveG(b); let k = et(b) + '|' + c; if (soma3[c] > (junta ? 16000 : 9000)) k += '|' + Math.floor(b.c[0] / LADO + .5) + ',' + Math.floor(b.c[2] / LADO + .5); grupos.has(k) ? grupos.get(k).push(b) : grupos.set(k, [b]); }
   const camJ = new THREE.Group(); camJ.name = 'juntas'; if (junta) grupo.add(camJ);
+  const casas3 = new Map(), casa3 = (x, y, z) => `${x / 3 | 0},${y / 3 | 0},${z / 3 | 0}`;   // por onde passa cada imagem que tem versão de perto, em casas de 3 m
   function montar(L, entra) {
     const b0 = L[0], mid = igual(b0.m, b0.ca === 'avenida'), seg = [], M = man.materiais[mid], g = new THREE.BufferGeometry(), nv = L.reduce((s, b) => s + b.nv, 0), nt = L.reduce((s, b) => s + b.nt, 0), um = L.length === 1, uvs = M.tipo !== 'cor';
     const pos = um ? null : new Float32Array(nv * 3), nor = new Int8Array(nv * 4), cor = new Uint8Array(nv * 4), els = new Uint16Array(nv), uv = !uvs ? null : M.tipo === 'foto' ? new Uint16Array(nv * 2) : new Float32Array(nv * 2), idx = nv > 65535 ? new Uint32Array(nt * 3) : new Uint16Array(nt * 3); let v0 = 0, i0 = 0, posUm;
     for (const b of L) {
       const d = lerBloco(bufs[b.a], b), eb = b.eb || 0; nor.set(d.nor, v0 * 4); const as = Math.round((man.materiais[b.m].assada || 0) * 127); for (let i = 0; i < b.nv; i++) nor[(v0 + i) * 4 + 3] = as; cor.set(d.cor, v0 * 4); if (!tex[M.im] && !prev[M.im]) { if (b.cv) { const s = atob(b.cv); for (let i = 0; i < b.nv; i++) for (let j = 0; j < 3; j++) cor[(v0 + i) * 4 + j] = d.cor[i * 4 + j] * s.charCodeAt(i * 3 + j) / 255; } else if (b.cf) corLisa(b, d, cor, v0); } for (let i = 0; i < b.nv; i++) { const e = els[v0 + i] = d.el[i] + eb, y = d.pos[i * 4 + 1] * b.q + b.c[1] + DES.y, A = alt.image.data; if (y < A[e * 4]) A[e * 4] = y; if (y > A[e * 4 + 1]) A[e * 4 + 1] = y; } alt.needsUpdate = true;
+      const G = leve && !pulaFotos && M.im && man.imagens[M.im].g; if (G) for (let i = 0; i < b.nv; i++) { const k = casa3(d.pos[i * 4] * b.q + b.c[0], d.pos[i * 4 + 1] * b.q + b.c[1], d.pos[i * 4 + 2] * b.q + b.c[2]); (casas3.get(k) || casas3.set(k, new Set()).get(k)).add(M.im); }
       if (um) posUm = d.pos; else for (let i = 0; i < b.nv; i++) for (let j = 0; j < 3; j++) pos[(v0 + i) * 3 + j] = d.pos[i * 4 + j] * b.q + b.c[j] - b0.c[j];
       if (M.tipo === 'foto') uv.set(d.uv, v0 * 2); else if (uvs && b.pl) { const [su, ou, sv, ov] = b.pl; for (let i = 0; i < b.nv; i++) { uv[(v0 + i) * 2] = su * (d.pos[i * 4] * b.q + b.c[0]) + ou; uv[(v0 + i) * 2 + 1] = sv * (d.pos[i * 4 + 2] * b.q + b.c[2]) + ov; } }
       else if (uvs) { const [ou, ov, eu, ev] = b.uv; for (let i = 0; i < b.nv * 2; i += 2) { uv[v0 * 2 + i] = ou % 1 + d.uv[i] / 65535 * eu; uv[v0 * 2 + i + 1] = ov % 1 + d.uv[i + 1] / 65535 * ev; } }
@@ -603,11 +605,13 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   if (leve) { grupo.updateMatrixWorld(true); } estado = opcoes.estado || null; esquadrias(); aplica(true); if (!porEtapas) contato(1).catch(() => {});
   // ---- segunda etapa: um passo por quadro, para o desenho não parar
   const quadro = () => new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 120); });      // com a aba escondida não há quadro
-  let dePerto = !leve || !!pulaFotos;
+  // a imagem de 1024 px só desce com a câmera a poucos metros de uma parede ou chão que a usa, e só ela
+  let olhada = '', vindo = false;
   api.aproxima = async camera => {
-    const c = opcoes.caixa; if (dePerto || !c || morto || com.falta) return; const p = camera.position;
-    if (Math.hypot(Math.max(c[0] - p.x, 0, p.x - c[2]), Math.max(c[1] + p.z, 0, -p.z - c[3]), Math.max(0, p.y - 60)) > 25) return; dePerto = true;
-    for (const [i, d] of Object.entries(man.imagens)) if (d.g && tex[i]) { let t = null; try { t = await imagem(d.g.f, d.tipo, 3); } catch { } if (!t || morto) { if (t) t.dispose(); return; } const velha = tex[i]; lixo.push(t); opcoes.aquecer?.(t); tex[i] = t; veste(i); velha.dispose(); }
+    if (!casas3.size || vindo || morto || com.falta) return; const p = aqui(camera), k = casa3(p.x, p.y, p.z); if (k === olhada) return; olhada = k; vindo = true;
+    const quer = new Set(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) for (const i of casas3.get(casa3(p.x + a * 3, p.y + b * 3, p.z + c * 3)) || []) quer.add(i);
+    for (const i of quer) { const d = man.imagens[i]; if (!d.g || !tex[i]) continue; let t = null; try { t = await imagem(d.g.f, d.tipo, 3); } catch { olhada = ''; } if (!t) break; if (morto) { t.dispose(); return; } delete d.g; const velha = tex[i]; lixo.push(t); opcoes.aquecer?.(t); tex[i] = t; veste(i); velha.dispose(); }
+    vindo = false;
   };
   const veste = i => { for (const id in mats) if (man.materiais[id].im === i) { mats[id].map = tex[i]; mats[id].needsUpdate = true; } if (prev[i]) { prev[i].dispose(); delete prev[i]; } invalidar(); };
   let fila = Promise.resolve();
@@ -647,7 +651,7 @@ async function abrirModulo(ctx) {
   const [g] = await Promise.all([carregarEntorno(THREE, new URL('entorno-real/', ctx.dados).href, {
       desloc: des, etapas: true, semProvisorio: true /* o chão do visor já está ali: o provisório, grosso, passava por cima da pista até o fundo chegar */, estado: 'projeto', leve: !ctx.alta, juntar: true, detalheChao: ctx.alta ? 1 : .8, sombras: true, anisotropia: ctx.alta ? 8 : 4,
       mascara: { uniforms: { mEsc: ctx.MASCARA.mEsc, cEsc: ctx.MASCARA.cEsc, mEnt: ctx.MASCARA.mEnt, cEnt: ctx.MASCARA.cEnt }, glsl: ctx.MASC_GLSL },
-      luzFoto: 1 / ctx.renderer.toneMappingExposure, folhagem: { ganho: 1.55, sat: .78 }, semTampa: true, caixa: ctx.def.caixa,          // a luz que veio na foto não passa pelo sol daqui: compensa a exposição do visor
+      luzFoto: 1 / ctx.renderer.toneMappingExposure, folhagem: { ganho: 1.55, sat: .78 }, semTampa: true,          // a luz que veio na foto não passa pelo sol daqui: compensa a exposição do visor
       casas: ctx.casas, rua: ctx.rua && ((x, z) => ctx.rua(x + des.x, -(z + des.z))),       // sem foto: fachada desenhada (casas.js)
       camadas: ['edificacoes', 'muros', 'terreno', 'terreno_escola', 'corte_projeto', 'fundo', 'mata', 'arvores_lote', 'arvores', 'fundo_arvores', 'postes', 'fios'].concat(ctx.Q_ALTA ? ['fundo_mata'] : []),   // os eucaliptos do fundo (estimados) só no modo Alta
       invalidar: () => ctx.invalidar(2), aoEtapa: () => { ctx.invalidarSombra(); ctx.invalidar(3); }, aquecer: t => ctx.renderer.initTexture(t),
