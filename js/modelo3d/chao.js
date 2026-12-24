@@ -85,8 +85,8 @@ vec3 cbuq(vec2 p, vec4 k) {
   float ej = max(linha(d + 1.55 + .02 * (n2.r - .5), .012), linha(d - 1.52 + .02 * (n2.g - .5), .012)), et = linha((fract(q + .5) - .5) * 86. + .05 * (n2.r - .5), .016); float em = max(ej * (.55 + .45 * n2.a), et) * v;
   float bej = exp(-pow(min(abs(d + 1.62), abs(d - 1.45)) / .09, 2.)) * v; c *= 1. - .10 * bej; c = mix(c, vec3(.016), em * .8);
   float ce = fx < .5 ? -3.3 : fx < 1.5 ? .35 : 3.2, x = abs(d - ce), roda = exp(-pow((x - .82) / .27, 2.)) * v, eixo = exp(-pow(x / .33, 2.)) * v;
-  c *= 1. + roda * (.03 + .20 * n1.b); chR -= .11 * roda * (.3 + n1.r); chN *= 1. - .45 * roda; float ol = eixo * smoothstep(.46, .80, n1.r * .5 + n2.r * .5); c *= 1. - .34 * ol; chR -= .16 * ol;
-  float po = smoothstep(1.25, .40, k.z + (n2.g - .5) * 1.1) * v; c = mix(c, vec3(.128, .110, .086) * (.7 + .6 * g.b), po * (.20 + .42 * n1.b)); c *= 1. - .22 * smoothstep(.62, .44, k.z) * v;
+  c *= 1. + roda * (.03 + .20 * n1.b); chR -= .11 * roda * (.3 + n1.r); chN *= 1. - .45 * roda; float ol = eixo * smoothstep(.46, .80, n1.r * .5 + n2.r * .5); c *= 1. - .34 * ol; chR -= .08 * ol;
+  float po = smoothstep(1.25, .40, k.z + (n2.g - .5) * 1.1) * smoothstep(1.28, .85, k.z) * v; c = mix(c, vec3(.128, .110, .086) * (.7 + .6 * g.b), po * (.20 + .42 * n1.b)); c *= 1. - .22 * smoothstep(.62, .44, k.z) * v;
   return c; }
 `;
 const RECEITA = {
@@ -168,6 +168,7 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
 
   /* Veste o material com a receita. A cópia (varredura do cinema, seção) leva a roupa junto:
      o clone() do three.js não copia o onBeforeCompile. */
+  const TINTA = nome => !alta || /ciclovia|tatil|solo|humus|c_subl|c_bgs|agua|pintura/.test(nome) ? '' : nome === 'asfalto' ? 'c *= vec3(.80, .90, 1.05);' : 'c *= vec3(.86, .95, 1.07);';   // a luz da Alta é mais quente que a do Leve: sem isto o cinza virava bege
   function veste(m, nome, { forca = 1 } = {}) {
     if (!RECEITA[nome]) return m;
     for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'aoMap']) if (nome !== 'agua') m[k] = null;
@@ -176,10 +177,10 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT).replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = aC; vW = (modelMatrix * vec4(transformed, 1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + COMUM.replace(/ESC_G/g, ESC))
-        .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; chN = vec2(0.); chR = .9; chD = length(vViewPosition); ${RECEITA[nome]} diffuseColor.rgb = max(c, vec3(.004)); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; chN = vec2(0.); chR = .9; chD = length(vViewPosition); ${RECEITA[nome]} ${TINTA(nome)} diffuseColor.rgb = max(c, vec3(.004)); }`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(chR, .05, 1.);')
         // o reflexo rasante do céu azulava asfalto e concreto: superfície áspera e suja quase não espelha
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + (nome === 'agua' ? '' : `\nmaterial.specularColor *= ${nome === 'pintura' ? '.5' : '.38'};`))
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + (nome === 'agua' ? '' : `\nmaterial.specularColor *= ${nome === 'pintura' ? '.5' : nome === 'asfalto' ? '.24' : '.38'};`))
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec3 gn = nmundo(); vec2 r = chN * ${(1.25 * forca).toFixed(3)}; vec3 dw = abs(gn.y) > .7 ? vec3(r.x, 0., r.y) : abs(gn.x) > abs(gn.z) ? vec3(0., r.y, r.x) : vec3(r.x, r.y, 0.); normal = normalize(normal + mat3(viewMatrix) * dw); }`);
     };
     m.customProgramCacheKey = () => 'chao|' + nome + '|' + forca;

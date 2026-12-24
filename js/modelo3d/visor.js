@@ -359,68 +359,42 @@ function macroize(m, amp = .16, scale = 1 / 31) {
   };
   m.customProgramCacheKey = () => 'macro' + amp + '|' + scale;
 }
-TX.asfalto = canvasTex(1024, (g, S) => { speckle(g, S, '#3a3c3f', 26000, ['#1d1e20', '#55575a', '#6b6d70', '#2a2b2d', '#80807c'], .6, 2.1, 7); mottled(g, S, ['#000', '#777'], 3, 120, 40, 160, .07); });
-TX.concreto = canvasTex(1024, (g, S) => { speckle(g, S, '#b9b7b0', 16000, ['#a9a7a0', '#c9c7c0', '#9d9a92', '#d4d2cb'], .5, 1.6, 11); mottled(g, S, ['#8e8b84', '#d8d6cf'], 5, 160, 30, 120, .08);
-  g.strokeStyle = 'rgba(70,68,62,.55)'; g.lineWidth = 3; for (const p of [0, S / 2]) { g.beginPath(); g.moveTo(p, 0); g.lineTo(p, S); g.stroke(); g.beginPath(); g.moveTo(0, p); g.lineTo(S, p); g.stroke(); } });
-TX.rigido = canvasTex(1024, (g, S) => { speckle(g, S, '#aeaca5', 14000, ['#9b988f', '#c2c0b8', '#8f8c84'], .5, 1.5, 13); mottled(g, S, ['#7d7a72', '#cfcdc6'], 9, 140, 40, 160, .09);
-  g.strokeStyle = 'rgba(40,40,36,.75)'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 2); g.lineTo(S, 2); g.stroke(); g.beginPath(); g.moveTo(2, 0); g.lineTo(2, S); g.stroke();
-  g.strokeStyle = 'rgba(60,58,52,.18)'; g.lineWidth = 1; for (let i = 0; i < 90; i++) { const y = i * S / 90; g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); } });
-TX.ciclovia = canvasTex(512, (g, S) => { speckle(g, S, '#9c3d33', 9000, ['#7f2f27', '#b04b40', '#8c352c'], .5, 1.5, 17); mottled(g, S, ['#5a1d18', '#c05a4c'], 2, 90, 20, 80, .08); });
-TX.sarjeta = canvasTex(512, (g, S) => { speckle(g, S, '#bdbab2', 7000, ['#a8a59d', '#cfccc4', '#98958d'], .5, 1.4, 19); g.strokeStyle = 'rgba(60,58,52,.5)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 1); g.lineTo(S, 1); g.stroke(); });
 TX.grama = canvasTex(1024, (g, S) => { g.fillStyle = '#4f7a31'; g.fillRect(0, 0, S, S); mottled(g, S, ['#3a5f22', '#6d9340', '#7a8f3a', '#4a6b2a'], 21, 420, 20, 110, .22); const r = rng(5);
   for (let i = 0; i < 60000; i++) { const x = r() * S, y = r() * S, l = 2 + r() * 5; g.strokeStyle = ['#3d6424', '#6f9a3c', '#86a84a', '#2f5019'][i % 4]; g.globalAlpha = .55; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 2, y - l); g.stroke(); } g.globalAlpha = 1; });
 TX.terreno = canvasTex(1024, (g, S) => { g.fillStyle = '#5f7a38'; g.fillRect(0, 0, S, S); mottled(g, S, ['#7b6a45', '#4d6a2c', '#8a8a4a', '#6d5a3a', '#3f5a24'], 23, 520, 25, 140, .25); const r = rng(8);
   for (let i = 0; i < 45000; i++) { const x = r() * S, y = r() * S; g.strokeStyle = ['#4a6a2a', '#7a9444', '#5b4a30', '#93a257'][i % 4]; g.globalAlpha = .45; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 3, y - 2 - r() * 4); g.stroke(); } g.globalAlpha = 1; });
-const soilTex = (base, cols, seed, grav) => canvasTex(512, (g, S) => { speckle(g, S, base, grav, cols, .6, grav > 9000 ? 3.5 : 2.2, seed); mottled(g, S, cols, seed + 1, 80, 20, 70, .12); });
-TX.cbuq = soilTex('#232426', ['#111', '#444', '#5a5a58'], 31, 9000);
-TX.bgtc = soilTex('#8d8c84', ['#6f6e67', '#a7a69d', '#5d5c56', '#b9b7ad'], 33, 12000);
-TX.bgs = soilTex('#8a7f6e', ['#6a6152', '#a39883', '#5a5244', '#b3a894'], 35, 14000);
-TX.ccr = soilTex('#9d9b93', ['#85837b', '#b3b1a8'], 37, 8000);
-TX.brita = soilTex('#7e7a72', ['#5e5a54', '#9a958c', '#4a4640'], 39, 15000);
-TX.subleito = soilTex('#9a5536', ['#7d4128', '#b0663f', '#8a4a2e'], 41, 3000);
-TX.solo = soilTex('#8b4a2d', ['#6d3620', '#a75b36', '#7a4027', '#5c2d1a'], 43, 2500);
-TX.humus = soilTex('#4a3524', ['#2f2116', '#5d4430', '#3a2a1c'], 45, 3000);
-TX.tatil_alerta = canvasTex(256, (g, S) => { g.fillStyle = '#e8b81a'; g.fillRect(0, 0, S, S); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const x = (i + .5) * S / 6, y = (j + .5) * S / 6; const gr = g.createRadialGradient(x - 3, y - 3, 1, x, y, 13); gr.addColorStop(0, '#fff2b8'); gr.addColorStop(1, '#b8900e'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); } });
-TX.tatil_direcional = canvasTex(256, (g, S) => { g.fillStyle = '#2d5fa8'; g.fillRect(0, 0, S, S); for (let i = 0; i < 4; i++) { const x = (i + .5) * S / 4; const gr = g.createLinearGradient(x - 14, 0, x + 14, 0); gr.addColorStop(0, '#1f4580'); gr.addColorStop(.5, '#6f9ae0'); gr.addColorStop(1, '#1f4580'); g.fillStyle = gr; g.fillRect(x - 12, 8, 24, S - 16); } });
-TX.rampa = canvasTex(256, (g, S) => { speckle(g, S, '#c3c0b8', 3000, ['#aaa79f', '#d6d3cb'], .5, 1.3, 51); g.strokeStyle = 'rgba(90,88,80,.35)'; g.lineWidth = 3; for (let i = 0; i < 16; i++) { g.beginPath(); g.moveTo(0, i * S / 16); g.lineTo(S, i * S / 16); g.stroke(); } });
 const drawGrelha = (g, S) => { g.fillStyle = '#2b2b2b'; g.fillRect(0, 0, S, S); g.fillStyle = '#0c0c0c'; for (let i = 0; i < 9; i++) g.fillRect(12 + i * 27, 14, 14, S - 28); g.strokeStyle = '#4a4a4a'; g.lineWidth = 4; g.strokeRect(4, 4, S - 8, S - 8); };
-TX.grelha = canvasTex(256, drawGrelha, { repeat: false });
 TX.grelhaR = canvasTex(256, drawGrelha);
 TX.tampao = canvasTex(256, (g, S) => { g.fillStyle = '#353331'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, 7); g.fill(); g.strokeStyle = '#5a5652'; g.lineWidth = 5; for (let r = 30; r < S / 2; r += 22) { g.beginPath(); g.arc(S / 2, S / 2, r, 0, 7); g.stroke(); } for (let a = 0; a < 16; a++) { g.beginPath(); g.moveTo(S / 2, S / 2); g.lineTo(S / 2 + Math.cos(a * Math.PI / 8) * S / 2, S / 2 + Math.sin(a * Math.PI / 8) * S / 2); g.stroke(); } }, { repeat: false });
 TX.muro = canvasTex(512, (g, S) => { speckle(g, S, '#b6ada0', 5000, ['#a39a8d', '#c7bfb3'], .5, 1.5, 61); g.strokeStyle = 'rgba(80,72,62,.45)'; g.lineWidth = 3; const h = S / 10; for (let i = 0; i < 10; i++) { g.beginPath(); g.moveTo(0, i * h); g.lineTo(S, i * h); g.stroke(); const off = (i % 2) * S / 8; for (let j = 0; j < 5; j++) { const x = off + j * S / 4; g.beginPath(); g.moveTo(x, i * h); g.lineTo(x, (i + 1) * h); g.stroke(); } } });
-TX.alerta_amarela = canvasTex(256, (g, S) => { g.fillStyle = '#e3b21c'; g.fillRect(0, 0, S, S); g.strokeStyle = 'rgba(120,90,10,.5)'; g.lineWidth = 3; g.strokeRect(1, 1, S - 2, S - 2); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const x = (i + .5) * S / 6, y = (j + .5) * S / 6; const gr = g.createRadialGradient(x - 4, y - 4, 1, x, y, 15); gr.addColorStop(0, '#fff0b0'); gr.addColorStop(1, '#a8800c'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); } });
-TX.alerta_azul = canvasTex(256, (g, S) => { g.fillStyle = '#2b5ea6'; g.fillRect(0, 0, S, S); g.strokeStyle = 'rgba(10,30,70,.6)'; g.lineWidth = 3; g.strokeRect(1, 1, S - 2, S - 2); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const x = (i + .5) * S / 6, y = (j + .5) * S / 6; const gr = g.createRadialGradient(x - 4, y - 4, 1, x, y, 15); gr.addColorStop(0, '#a9c4f0'); gr.addColorStop(1, '#1b3f78'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); } });
-TX.direcional_azul = canvasTex(256, (g, S) => { g.fillStyle = '#3563a8'; g.fillRect(0, 0, S, S); g.strokeStyle = 'rgba(20,40,80,.35)'; g.lineWidth = 3; g.strokeRect(1, 1, S - 2, S - 2); for (let i = 0; i < 4; i++) { const y = (i + .5) * S / 4; const gr = g.createLinearGradient(0, y - 16, 0, y + 16); gr.addColorStop(0, '#2a5190'); gr.addColorStop(.5, '#6f93cf'); gr.addColorStop(1, '#2a5190'); g.fillStyle = gr; g.fillRect(14, y - 14, S - 28, 28); } });
-TX.muroE = canvasTex(1024, (g, S) => { speckle(g, S, '#b3b0a8', 14000, ['#a19e96', '#c4c1b9', '#8f8c85'], .5, 1.5, 71); mottled(g, S, ['#8a877f', '#cac7bf'], 7, 120, 40, 160, .10); g.strokeStyle = 'rgba(70,68,62,.35)'; g.lineWidth = 2; for (let i = 1; i < 8; i++) { g.beginPath(); g.moveTo(0, i * S / 8); g.lineTo(S, i * S / 8); g.stroke(); } g.fillStyle = 'rgba(60,58,52,.25)'; for (let i = 0; i < 4; i++) for (let j = 1; j < 8; j++) { g.beginPath(); g.arc((i + .5) * S / 4, j * S / 8 - S / 16, 4, 0, 7); g.fill(); } });
-TX.tampaBL = canvasTex(256, (g, S) => { speckle(g, S, '#a3a098', 5000, ['#8f8c84', '#b8b5ad', '#7d7a72'], .5, 1.4, 81); mottled(g, S, ['#6f6c65', '#c2bfb7'], 3, 40, 20, 60, .1); });
 TX.gradil = canvasTex(256, (g, S) => { g.clearRect(0, 0, S, S); g.strokeStyle = '#2f3a33'; g.lineWidth = 5; for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(i * S / 8 + 2, 0); g.lineTo(i * S / 8 + 2, S); g.stroke(); } g.lineWidth = 9; g.beginPath(); g.moveTo(0, 6); g.lineTo(S, 6); g.stroke(); g.beginPath(); g.moveTo(0, S - 20); g.lineTo(S, S - 20); g.stroke(); });
 
 function mat(tex, { rough = .9, metal = 0, tile = 3, color = 0xffffff, bump = 0 } = {}) {
-  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: metal, color });
-  if (bump) { m.bumpMap = tex; m.bumpScale = bump; }
+  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: metal, color });   // tex null: a roupa vem do chao.js
+  if (bump && tex) { m.bumpMap = tex; m.bumpScale = bump; }
   m.userData.tile = tile; return m;
 }
 const MAT = {
-  asfalto: mat(TX.asfalto, { rough: .93, tile: 4, bump: 0.6 }),
-  sarjeta: mat(TX.sarjeta, { rough: .85, tile: 1.0 }),
-  rigido: mat(TX.rigido, { rough: .85, tile: 4.5, bump: .3 }),
-  ciclovia: mat(TX.ciclovia, { rough: .85, tile: 3 }),
-  passeio: mat(TX.concreto, { rough: .88, tile: 3, bump: .3 }),
-  plataforma: mat(TX.concreto, { rough: .86, tile: 2.5, bump: .3, color: 0xe6e2da }),
+  asfalto: mat(null, { rough: .93, tile: 4, bump: 0.6 }),
+  sarjeta: mat(null, { rough: .85, tile: 1.0 }),
+  rigido: mat(null, { rough: .85, tile: 4.5, bump: .3 }),
+  ciclovia: mat(null, { rough: .85, tile: 3 }),
+  passeio: mat(null, { rough: .88, tile: 3, bump: .3 }),
+  plataforma: mat(null, { rough: .86, tile: 2.5, bump: .3, color: 0xe6e2da }),
   grama: mat(TX.grama, { rough: 1, tile: 3, bump: .5 }),
   terreno: mat(TX.terreno, { rough: 1, tile: 6, bump: .6 }),
-  cbuq: mat(TX.cbuq, { tile: .8 }), bgtc: mat(TX.bgtc, { tile: .8 }), bgs: mat(TX.bgs, { tile: .8 }), ccr: mat(TX.ccr, { tile: .8 }), brita: mat(TX.brita, { tile: .8 }),
-  subleito: mat(TX.subleito, { tile: 1.5 }), solo: mat(TX.solo, { tile: 2.5 }), humus: mat(TX.humus, { tile: 1.5 }), concreto: mat(TX.concreto, { tile: 3 }),
-  guia: mat(TX.sarjeta, { tile: 1.0, rough: .8, color: 0xf2f0ea }),
-  barreira: mat(TX.muroE, { tile: 2.0, rough: .8 }),
-  tatil_alerta: mat(TX.tatil_alerta, { tile: .5, rough: .7 }), tatil_direcional: mat(TX.tatil_direcional, { tile: .5, rough: .7 }), rampa: mat(TX.rampa, { tile: 1.2 }),
+  cbuq: mat(null, { tile: .8 }), bgtc: mat(null, { tile: .8 }), bgs: mat(null, { tile: .8 }), ccr: mat(null, { tile: .8 }), brita: mat(null, { tile: .8 }),
+  subleito: mat(null, { tile: 1.5 }), solo: mat(null, { tile: 2.5 }), humus: mat(null, { tile: 1.5 }), concreto: mat(null, { tile: 3 }),
+  guia: mat(null, { tile: 1.0, rough: .8, color: 0xf2f0ea }),
+  barreira: mat(null, { tile: 2.0, rough: .8 }),
+  tatil_alerta: mat(null, { tile: .5, rough: .7 }), tatil_direcional: mat(null, { tile: .5, rough: .7 }), rampa: mat(null, { tile: 1.2 }),
   muro: mat(TX.muro, { tile: 2.4, rough: .95 }),
-  muroE: mat(TX.muroE, { tile: 2.65, rough: .85 }),
+  muroE: mat(null, { tile: 2.65, rough: .85 }),
   dren: new THREE.MeshStandardMaterial({ color: 0x8f9492, roughness: .9 }),
-  tampaBL: mat(TX.tampaBL, { tile: .7, rough: .85, color: 0xd9d6cf }),
+  tampaBL: mat(null, { tile: .7, rough: .85, color: 0xd9d6cf }),
   grelha: mat(TX.grelhaR, { tile: .9, rough: .55, metal: .5 }),
-  tatil_alerta_amarela: mat(TX.alerta_amarela, { tile: 1, rough: .7 }), tatil_alerta_azul: mat(TX.alerta_azul, { tile: 1, rough: .7 }), tatil_direcional_azul: mat(TX.direcional_azul, { tile: 1, rough: .7 }),
-  cmagro: mat(TX.ccr, { tile: .8 }),
+  tatil_alerta_amarela: mat(null, { tile: 1, rough: .7 }), tatil_alerta_azul: mat(null, { tile: 1, rough: .7 }), tatil_direcional_azul: mat(null, { tile: 1, rough: .7 }),
+  cmagro: mat(null, { tile: .8 }),
 };
 MAT.dren.userData.tile = 1;
 MAT.terreno.vertexColors = true;
@@ -459,17 +433,12 @@ const SOLID = {
   vazio: new THREE.MeshBasicMaterial({ color: 0x0b0c0d, side: THREE.DoubleSide }),
 };
 // ---------- córrego: pedra argamassada (bacia / dissipador) and a low water sheet with moving ripples
-TX.pedra = canvasTex(512, (g, S) => { g.fillStyle = '#8e8a80'; g.fillRect(0, 0, S, S); const r = rng(61), n = 9, c = S / n;
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const cx = (i + .5 + (r() - .5) * .5) * c, cy = (j + .5 + (r() - .5) * .5) * c, k = 7 + (r() * 3 | 0), rad = c * (.42 + r() * .1), t = 70 + r() * 45, h = r();
-    const col = `rgb(${t + h * 14 | 0},${t + h * 8 | 0},${t - 4 | 0})`;
-    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.beginPath(); for (let q = 0; q < k; q++) { const a = q / k * Math.PI * 2 + r() * .3, rr = rad * (.8 + r() * .25); const x = cx + ox + Math.cos(a) * rr, y = cy + oy + Math.sin(a) * rr; q ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.fillStyle = col; g.fill(); g.strokeStyle = 'rgba(40,38,34,.45)'; g.lineWidth = 2; g.stroke(); } }
-  speckle(g, S, 'rgba(0,0,0,0)', 5000, ['#6f6b62', '#a9a59b'], .4, 1.2, 62); });
 TX.aguaN = canvasTex(256, (g, S) => { const im = g.createImageData(S, S), H = new Float32Array(S * S); const W = [[1, 2, .9, .3], [3, 1, .5, 1.7], [2, 5, .35, 2.9], [6, 3, .2, .6], [5, 7, .15, 4.1], [9, 4, .1, 2.2]];
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let h = 0; for (const [a, b, amp, ph] of W) h += amp * Math.sin(2 * Math.PI * (a * x + b * y) / S + ph) + amp * .6 * Math.sin(2 * Math.PI * (b * x - a * y) / S + ph * 1.7); H[y * S + x] = h; }
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const dx = H[y * S + (x + 1) % S] - H[y * S + (x + S - 1) % S], dy = H[((y + 1) % S) * S + x] - H[((y + S - 1) % S) * S + x]; const nx = -dx * 1.2, ny = dy * 1.2, l = Math.hypot(nx, ny, 1), o = 4 * (y * S + x);
     im.data[o] = (nx / l * .5 + .5) * 255; im.data[o + 1] = (ny / l * .5 + .5) * 255; im.data[o + 2] = (1 / l * .5 + .5) * 255; im.data[o + 3] = 255; }
   g.putImageData(im, 0, 0); }, { srgb: false });
-SOLID.pedra = mat(TX.pedra, { tile: 2, rough: .95, bump: 1.2 }); SOLID.pedra.name = 'pedra';
+SOLID.pedra = mat(null, { tile: 2, rough: .95, bump: 1.2 }); SOLID.pedra.name = 'pedra';
 SOLID.agua = new THREE.MeshPhysicalMaterial({ color: 0x55664a, roughness: .06, metalness: 0, transparent: true, opacity: .6, depthWrite: false, normalMap: TX.aguaN, normalScale: new THREE.Vector2(.22, .22), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 SOLID.agua.userData.tile = 3; SOLID.agua.name = 'agua';
 if (Q_ALTA) SOLID.agua.userData.envFixed = true;
@@ -603,7 +572,7 @@ async function buildTile(T, meta) {
   await tick();
   for (const [k0, S] of Object.entries(T.skirt || {})) {
     const side = k0.startsWith('S|'), k = side ? k0.slice(2) : k0;
-    if (!S || !S.p) continue; const m = MAT['sk_' + k] || MAT.sk_solo; const mesh = new THREE.Mesh(geomFrom(S, m.userData.tile, false), m); mesh.receiveShadow = true; if (side) { mesh.userData.sideSkirt = true; if (HQ.entOK) mesh.visible = false; }
+    if (!S || !S.p) continue; const m = MAT['sk_' + k] || MAT.sk_solo; const mesh = new THREE.Mesh(geomFrom(S, m.userData.tile, false), m); mesh.receiveShadow = true; if (!side && k === 'solo') { mesh.userData.fundo = true; if (corteLigado) mesh.visible = false; } if (side) { mesh.userData.sideSkirt = true; if (HQ.entOK) mesh.visible = false; }
     addTo(['solo', 'humus', 'subleito'].includes(k) ? 'ter' : 'pav', mesh, { disc: 'Corte do modelo', t: SKINFO[k] || k, rows: [], src: k === 'solo' || k === 'humus' ? 'representação' : '5P-105/151' });
   }
   await tick();
@@ -1256,17 +1225,20 @@ const VIEWNAME = { geral: 'Visão geral', pedestre: 'Esquina', motorista: 'Motor
 const VIEWS = {};
 for (const [k, v] of Object.entries(M.views || {})) { if (!v || !v.pos || !v.tgt) continue; VIEWS[k] = { pos: V(...v.pos), tgt: V(...v.tgt), opac: v.opac ?? 1, layers: v.layers || {}, nome: v.nome || VIEWNAME[k] || (k[0].toUpperCase() + k.slice(1)) }; }
 if (!Object.keys(VIEWS).length) { const E = M.extent || { xmin: -50, xmax: 50, ymin: -50, ymax: 50 }; const cx = (E.xmin + E.xmax) / 2, cy = (E.ymin + E.ymax) / 2, R = Math.max(E.xmax - E.xmin, E.ymax - E.ymin); VIEWS.geral = { pos: V(cx - Uv[0] * R * .5 + Rv[0] * R * .45, cy - Uv[1] * R * .5 + Rv[1] * R * .45, R * .45), tgt: V(cx, cy, 3), opac: 1, layers: {}, nome: 'Visão geral' }; }
-if (VIEWS.corte && !(M.views.corte || {}).layers?.ilus) VIEWS.corte.layers = { ilus: false, est: false, ...VIEWS.corte.layers };   // carro cortado ao meio não ajuda a ler a camada
 const vbar = $('views');
 for (const [k, v] of Object.entries(VIEWS)) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.view = k; b.textContent = v.nome; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => goView(k)); vbar.appendChild(b); }
 /* CORTE DAS CAMADAS: a vista corta a pista de verdade numa estaca com pavimento rígido, asfalto,
    ciclovia e passeio (a tampaDaFatia desenha as camadas da mesma STRUCT da seção). Sai ao trocar
    de vista, de trecho ou de estaca. O índice pode trazer outra estaca em views.corte.fatia. */
-let corteLigado = null;
+let corteLigado = null, corteEscondeu = [];   // carro e placa de estaca cortados ao meio não ajudam a ler a camada: somem no corte e voltam depois
 function corteDaVista(k) {
   const v = k && VIEWS[k], f = v && (v.fatia || (k === 'corte' && ALN.PE ? CORTE_PADRAO : null));
   if (!f && !corteLigado) return null;
-  corteLigado = f || null; fatiaConfig(f ? { ...f, prof: f.prof || 3.2 } : null); if (!f) return null;
+  const camada = (id, on) => { GRP[id].visible = on; const c = $('L_' + id); if (c) c.checked = on; };
+  if (f && !corteLigado) { corteEscondeu = ['ilus', 'est'].filter(id => GRP[id].visible); corteEscondeu.forEach(id => camada(id, false)); }
+  if (!f) { corteEscondeu.forEach(id => camada(id, true)); corteEscondeu = []; }
+  corteLigado = f || null; scene.traverse(o => { if (o.userData.fundo) o.visible = !f; });   // a chapa de baixo do modelo riscava a face do corte
+  fatiaConfig(f ? { ...f, prof: f.prof || 3.2 } : null); if (!f) return null;
   const A = ALN[f.eixo || 'PD'], p = A.pos(f.m), d = A.dir(f.m), r = [d[1], -d[0]], z = A.z(f.m), c = f.cam || [7, 9, 4.2, 2, -.35];   // [à frente, à direita, acima] e o alvo [à direita, acima]
   return { pos: V(p[0] + d[0] * c[0] + r[0] * c[1], p[1] + d[1] * c[0] + r[1] * c[1], z + c[2]), tgt: V(p[0] + r[0] * c[3], p[1] + r[1] * c[3], z + c[4]) };
 }
@@ -2328,6 +2300,7 @@ function legendaAparece(L) {   // entra subindo; sai esmaecendo (no voo entre tr
   box.hidden = false; box.classList.add('on');
 }
 async function apresentar({ gravar = false } = {}) {
+  if (corteLigado) pressView(null);
   // dois toques seguidos em "Gravar" abriam duas apresentações (o módulo vem por import, e o "on" só valia depois)
   if (APRES.on || APRES.abrindo) return;
   APRES.abrindo = true;
