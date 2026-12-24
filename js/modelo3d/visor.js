@@ -826,135 +826,18 @@ plantTreesQ(feat('arvores_exist'), 'exi', (a, k) => {
     info: { disc: 'Cadastro existente', t: 'Árvore existente', rows: [['Situação', a.situacao || '—'], ['Diâmetro (cadastro)', d ? `${fmt(d, 2)} m` : '—'], ['Altura no modelo', `${fmt(H, 1)} m (ilustrativa)`]], src: 'Levantamento 5T (ÁRVORE)' } };
 }, false);
 
+let GENTE = null;   // carros, ônibus e pessoas (vida.js)
 // ---------- illustrative elements (NOT part of the project): shrubs, cars, buses, people — layer "ilus"
 {
   const ILUS = (t, extra = []) => ({ disc: 'Ilustrativo', t, rows: [['Observação', 'elemento ilustrativo para dar escala e realismo — não faz parte do projeto'], ...extra], src: 'modelo' });
-  const mBody = Q_ALTA ? new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .38, metalness: .35, clearcoat: 1, clearcoatRoughness: .06 }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3, metalness: .45 });
-  const mCarGlass = new THREE.MeshStandardMaterial({ color: Q_ALTA ? 0x0e1418 : 0x1a232a, roughness: Q_ALTA ? .02 : .06, metalness: Q_ALTA ? .92 : .75 });
-  const mTire = new THREE.MeshStandardMaterial({ color: 0x141516, roughness: .9 });
-  const mHead = new THREE.MeshStandardMaterial({ color: 0xf4efe0, emissive: 0x3a382c, roughness: .3 });
-  const mTail = new THREE.MeshStandardMaterial({ color: 0x8e1612, emissive: 0x2a0503, roughness: .35 });
-  const mCloth = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9 });
-  const mSkin = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .75 });
   const mShrub = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
-  mBody.name = 'carro_pintura'; mCarGlass.name = 'vidro'; mTire.name = 'pneu'; mHead.name = 'farol'; mTail.name = 'lanterna'; mCloth.name = 'roupa'; mSkin.name = 'pele';
   const place = (p, azDeg, pitchDeg = 0, sx = 1, sy = 1, sz = 1) => { _o.position.copy(V(p[0], p[1], p[2])); _o.rotation.set((pitchDeg || 0) * Math.PI / 180, bearingRot(azDeg || 0), 0, 'YXZ'); _o.scale.set(sx, sy, sz); _o.updateMatrix(); return _o.matrix; };
-  // side profile [[u, y]] (u = rear→front) extruded across the width; front faces -Z (like the other objects' bearings)
-  function sideExtrude(pts, L, W, bevel = .035) {
-    const sh = new THREE.Shape(pts.map(([u, y]) => new THREE.Vector2(u, y)));
-    const g = new THREE.ExtrudeGeometry(sh, { depth: W - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 1 });
-    g.translate(0, 0, -(W - 2 * bevel) / 2); g.rotateY(Math.PI / 2); g.translate(0, 0, L / 2); g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
-  }
-  const CARS = {
-    sedan: { L: 4.45, W: 1.78, H: 1.44, belt: .9, hood: 1.15, trunk: .95 },
-    hatch: { L: 3.95, W: 1.72, H: 1.48, belt: .92, hood: .95, trunk: .25 },
-    suv: { L: 4.55, W: 1.85, H: 1.7, belt: 1.05, hood: 1.1, trunk: .15 },
-    pickup: { L: 5.2, W: 1.85, H: 1.8, belt: 1.02, hood: 1.2, trunk: 1.85, cab: 1.75 },
-    van: { L: 5.0, W: 1.95, H: 2.05, belt: 1.0, hood: .75, trunk: .05 },
-  };
-  function carProto(t) {
-    const c = CARS[t] || CARS.sedan, { L, W, H, belt, hood, trunk } = c;
-    const body = sideExtrude([[0.06, .2], [L - .06, .2], [L, .42], [L - .04, belt - .14], [L - hood, belt], [trunk, belt + .02], [.03, belt - .08], [0, .45]], L, W);
-    const g0 = trunk - .02, g1 = L - hood + .04, tw = c.cab ? g1 - c.cab : g0;
-    const glass = sideExtrude(c.cab ? [[tw, belt - .01], [g1, belt - .01], [g1 - .55, H], [tw + .12, H]] : [[g0, belt - .01], [g1, belt - .01], [g1 - .7, H], [g0 + (t === 'sedan' ? .55 : .12), H - (t === 'hatch' ? .04 : 0)]], L, W - .1, .03);
-    const roof = sideExtrude(c.cab ? [[tw + .14, H - .05], [g1 - .58, H - .05], [g1 - .6, H + .02], [tw + .16, H + .02]] : [[g0 + (t === 'sedan' ? .58 : .15), H - .05], [g1 - .72, H - .05], [g1 - .74, H + .02], [g0 + (t === 'sedan' ? .6 : .17), H + .02]], L, W - .06, .02);
-    const wheels = []; for (const zz of [-(L / 2 - .82), L / 2 - .9]) for (const xx of [-(W / 2 - .09), W / 2 - .09]) { const w = cyl(.32, .32, .22, 16); w.rotateZ(Math.PI / 2); w.translate(xx, .32, zz); wheels.push(w); }
-    const heads = [], tails = []; for (const xx of [-(W / 2 - .28), W / 2 - .28]) { const hb = new THREE.BoxGeometry(.34, .1, .06); hb.translate(xx, belt - .2, -L / 2 + .02); heads.push(hb); const tb = new THREE.BoxGeometry(.3, .12, .06); tb.translate(xx, belt - .12, L / 2 - .03); tails.push(tb); }
-    return [[mergeGeometries([body, roof]), mBody, true, 'paint'], [glass, mCarGlass, true], [mergeGeometries(wheels), mTire, true], [mergeGeometries(heads), mHead, false], [mergeGeometries(tails), mTail, false]];
-  }
-  // Alta: rounded body with wheel arches, tumblehome greenhouse, pillars, bumpers, tyres with rims, mirrors, plates
-  const mRim = new THREE.MeshStandardMaterial({ color: 0xb9bec2, roughness: .28, metalness: .9 });
-  const mTrim = new THREE.MeshStandardMaterial({ color: 0x17191b, roughness: .62, metalness: .1 });
-  const mPlate = new THREE.MeshStandardMaterial({ color: 0xe9ebe6, roughness: .5 }); mRim.name = 'aro'; mTrim.name = 'plastico'; mPlate.name = 'placa';
-  function tumble(g, y0, y1, k) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > y0) p.setX(i, p.getX(i) * (1 - k * Math.min(1, (y - y0) / (y1 - y0)))); } g.computeVertexNormals(); return g; }
-  function extr(shape, W, bev, segs = 3) { const g = new THREE.ExtrudeGeometry(shape, { depth: W - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: segs, curveSegments: 6 }); g.translate(0, 0, -(W - 2 * bev) / 2); g.rotateY(Math.PI / 2); g.deleteAttribute('uv'); return g; }
-  function carProtoHQ(t) {
-    const c = CARS[t] || CARS.sedan, { L, W, H, belt, hood, trunk } = c; const R = .33, uR = .86, uF = L - .92, bot = .24;
-    const sh = new THREE.Shape(); sh.moveTo(.22, bot); sh.lineTo(uR - R - .06, bot); sh.absarc(uR, R, R + .06, Math.PI, 0, true); sh.lineTo(uF - R - .06, bot); sh.absarc(uF, R, R + .06, Math.PI, 0, true);
-    sh.lineTo(L - .28, bot); sh.quadraticCurveTo(L + .01, bot + .02, L, .5); sh.quadraticCurveTo(L - .01, belt - .1, L - .3, belt - .05); sh.quadraticCurveTo(L - hood * .5, belt + .02, L - hood, belt + .02);
-    if (c.cab) { sh.lineTo(trunk + .05, belt + .02); sh.lineTo(.04, belt + .02); } else { sh.lineTo(trunk + .1, belt + .05); sh.quadraticCurveTo(.03, belt + .03, .02, belt - .18); }
-    sh.lineTo(0, .45); sh.quadraticCurveTo(0, bot, .22, bot);
-    const body = extr(sh, W, .07); body.translate(0, 0, L / 2);
-    const g0 = c.cab ? L - hood - c.cab + .05 : trunk - .02, g1 = L - hood + .02, rs = c.cab ? .08 : (t === 'sedan' ? .6 : t === 'van' ? .05 : .16), fs = t === 'van' ? .5 : .66;
-    const gsh = new THREE.Shape(); gsh.moveTo(g0, belt - .02); gsh.lineTo(g1, belt - .02); gsh.quadraticCurveTo(g1 - fs * .55, H - .1, g1 - fs, H - .04); gsh.lineTo(g0 + rs + .08, H - .04); gsh.quadraticCurveTo(g0 + rs * .35, H - .1, g0, belt - .02);
-    const glass = tumble(extr(gsh, W - .1, .035, 2), belt, H, .13); glass.translate(0, 0, L / 2);
-    const rsh = new THREE.Shape(); rsh.moveTo(g0 + rs + .02, H - .06); rsh.lineTo(g1 - fs - .02, H - .06); rsh.quadraticCurveTo(g1 - fs - .1, H + .025, g1 - fs - .2, H + .03); rsh.lineTo(g0 + rs + .16, H + .03); rsh.quadraticCurveTo(g0 + rs + .06, H + .025, g0 + rs + .02, H - .06);
-    const roof = extr(rsh, (W - .1) * .87, .03, 2); roof.translate(0, 0, L / 2);
-    const um = (g0 + g1) / 2 + (t === 'sedan' ? .15 : 0); const bp = new THREE.BoxGeometry((W - .1) * .93, H - belt - .02, .09); tumble(bp, 0, (H - belt) / 2, .1); bp.translate(0, (belt + H) / 2, L / 2 - um);
-    const parts = [body, roof, bp];
-    for (const sx of [-1, 1]) { const m = new THREE.BoxGeometry(.12, .09, .16); m.translate(sx * (W / 2 + .03), belt + .1, L / 2 - (g1 - .1)); parts.push(m); }
-    const trim = []; const fb = new THREE.BoxGeometry(W - .06, .16, .1); fb.translate(0, bot + .1, -L / 2 + .03); const rb = fb.clone(); rb.translate(0, 0, L - .06); trim.push(fb, rb);
-    for (const sx of [-1, 1]) { const sk = new THREE.BoxGeometry(.04, .09, uF - uR - 2 * R - .2); sk.translate(sx * (W / 2 - .005), bot + .05, L / 2 - (uR + uF) / 2); trim.push(sk); }
-    const tp = [[0, 0]]; for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + i * Math.PI / 8; tp.push([R - .045 + Math.cos(a) * .045, .11 * Math.sin(a) * 1.0]); } tp.push([0, .11]);
-    const tyre = new THREE.LatheGeometry(tp.map(([r, y]) => new THREE.Vector2(Math.max(0.001, r), y)), 20); tyre.rotateZ(Math.PI / 2);
-    const tyres = [], rims = [];
-    for (const u of [uR, uF]) for (const sx of [-1, 1]) { const x = sx * (W / 2 - .13), z = L / 2 - u; const ty = tyre.clone(); ty.translate(x, R, z); tyres.push(ty); const rim = cyl(.215, .215, .225, 18); rim.rotateZ(Math.PI / 2); rim.translate(x, R, z); rims.push(rim); const hub = cyl(.06, .06, .235, 10); hub.rotateZ(Math.PI / 2); hub.translate(x, R, z); rims.push(hub); }
-    const heads = [], tails = [], plates = [];
-    for (const sx of [-1, 1]) { const hb = new THREE.BoxGeometry(.38, .09, .05); hb.translate(sx * (W / 2 - .3), belt - .16, -L / 2 + .06); heads.push(hb); const tb = new THREE.BoxGeometry(.34, .11, .05); tb.translate(sx * (W / 2 - .27), belt - .1, L / 2 - .05); tails.push(tb); }
-    for (const zz of [-L / 2 - .005, L / 2 + .005]) { const pl = new THREE.BoxGeometry(.4, .13, .02); pl.translate(0, bot + .22, zz); plates.push(pl); }
-    return [[mergeGeometries(parts.map(g => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); return g; })), mBody, true, 'paint'], [glass, mCarGlass, true], [mergeGeometries(tyres), mTire, true], [mergeGeometries(rims), mRim, false], [mergeGeometries(trim), mTrim, true], [mergeGeometries(heads), mHead, false], [mergeGeometries(tails), mTail, false], [mergeGeometries(plates), mPlate, false]];
-  }
-  const byType = new Map(); for (const c of feat('carros')) { if (!c || !c.p) continue; const t = CARS[c.tipo] ? c.tipo : 'sedan'; if (!byType.has(t)) byType.set(t, []); byType.get(t).push(c); }
-  const carInfo = ILUS('Veículo (ilustrativo)');
-  for (const [t, list] of byType) {
-    const infos = list.map(() => carInfo); const col = new THREE.Color();
-    (Q_ALTA ? carProtoHQ(t) : carProto(t)).forEach(([geo, m, shadow, paint], j) => { const im = new THREE.InstancedMesh(geo, m, list.length); list.forEach((c, k) => { im.setMatrixAt(k, place(c.p, c.az, c.pitch)); if (paint) { col.set(c.cor || '#cccccc'); im.setColorAt(k, col); } });
-      if (paint) im.instanceColor.needsUpdate = true; im.castShadow = shadow; im.receiveShadow = true; im.computeBoundingSphere(); addInst('ilus', im, infos, false); });
-  }
-  // buses on the rigid bus pads
-  const buses = feat('onibus');
-  if (buses.length) {
-    const L = 12.4, W = 2.55;
-    const body = new THREE.BoxGeometry(W, 2.9, L); body.translate(0, .38 + 1.45, 0);
-    const band = new THREE.BoxGeometry(W + .02, 1.05, L - 1.4); band.translate(0, 2.25, .5);
-    const ws = new THREE.BoxGeometry(W - .2, 1.45, .04); ws.translate(0, 2.05, -L / 2 - .01);
-    const wh = []; for (const zz of [-(L / 2 - 2.6), L / 2 - 3.2]) for (const xx of [-(W / 2 - .2), W / 2 - .2]) { const w = cyl(.5, .5, .3, 16); w.rotateZ(Math.PI / 2); w.translate(xx, .5, zz); wh.push(w); }
-    const infos = buses.map(() => ILUS('Ônibus (ilustrativo)')); const col = new THREE.Color();
-    let BP = [[body, mBody, true], [mergeGeometries([band, ws]), mCarGlass, false], [mergeGeometries(wh), mTire, true]];
-    if (Q_ALTA) {
-      const H = 3.15, b0 = .34; const sh = new THREE.Shape(); sh.moveTo(.3, b0); sh.lineTo(L - .25, b0); sh.quadraticCurveTo(L, b0, L, b0 + .3); sh.lineTo(L - .06, H - .3); sh.quadraticCurveTo(L - .1, H, L - .4, H); sh.lineTo(.3, H); sh.quadraticCurveTo(0, H, 0, H - .3); sh.lineTo(0, b0 + .3); sh.quadraticCurveTo(0, b0, .3, b0);
-      const bb = extr(sh, W, .09); bb.translate(0, 0, L / 2);
-      const gl = []; const band2 = new THREE.BoxGeometry(W + .025, 1.12, L - 3.0); band2.translate(0, 2.2, -.35); gl.push(band2);
-      const wsc = new THREE.BoxGeometry(W - .22, 1.75, .06); wsc.translate(0, 1.95, -L / 2 - .015); gl.push(wsc); const rw = new THREE.BoxGeometry(W - .5, .9, .05); rw.translate(0, 2.3, L / 2 + .01); gl.push(rw);
-      for (const zz of [-L / 2 + 1.35, -.6, L / 2 - 3.3]) { const d = new THREE.BoxGeometry(.03, 2.35, 1.15); d.translate(W / 2 + .012, .5 + 2.35 / 2, zz); gl.push(d); }
-      gl.forEach(g => g.deleteAttribute('uv'));
-      const pil = []; for (let i = 0; i < 7; i++) { const zz = -L / 2 + 2.2 + i * 1.3; for (const sx of [-1, 1]) { if (sx > 0 && Math.abs(zz + .6) < .7) continue; const pl = new THREE.BoxGeometry(.035, 1.14, .09); pl.translate(sx * (W / 2 + .014), 2.2, zz); pl.deleteAttribute('uv'); pil.push(pl); } }
-      const sk = new THREE.BoxGeometry(W + .01, .32, L - .2); sk.translate(0, b0 + .1, 0); sk.deleteAttribute('uv');
-      const tp = [[0, 0]]; for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + i * Math.PI / 8; tp.push([.5 - .06 + Math.cos(a) * .06, .15 * Math.sin(a)]); } tp.push([0, .15]);
-      const tyre = new THREE.LatheGeometry(tp.map(([r, y]) => new THREE.Vector2(Math.max(.001, r), y)), 20); tyre.rotateZ(Math.PI / 2); tyre.deleteAttribute('uv');
-      const ty = [], rm = []; for (const zz of [-(L / 2 - 2.6), L / 2 - 3.2]) for (const sx of [-1, 1]) { const x = sx * (W / 2 - .2); const t = tyre.clone(); t.translate(x, .5, zz); ty.push(t); const r = cyl(.3, .3, .31, 16); r.rotateZ(Math.PI / 2); r.translate(x, .5, zz); r.deleteAttribute('uv'); rm.push(r); }
-      BP = [[mergeGeometries([bb, ...pil.map(g => g.toNonIndexed())]), mBody, true], [mergeGeometries(gl), mCarGlass, false], [mergeGeometries(ty), mTire, false], [mergeGeometries(rm), mRim, false], [sk, mTrim, false]];
-    }
-    BP.forEach(([geo, m, paint]) => {
-      const im = new THREE.InstancedMesh(geo, m, buses.length); buses.forEach((b, k) => { im.setMatrixAt(k, place(b.p, b.az)); if (paint) { col.set(b.cor || '#1f6fb5'); im.setColorAt(k, col); } });
-      if (paint) im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); addInst('ilus', im, infos, false); });
-  }
-  // people
-  const ppl = feat('pessoas');
-  if (ppl.length) {
-    const legs = []; for (const xx of [-.1, .1]) { const l = cyl(.065, .075, .86, 8); l.translate(xx, .43, 0); legs.push(l); }
-    const torso = cyl(.17, .15, .62, 10); torso.translate(0, 1.18, 0); const arms = []; for (const xx of [-.23, .23]) { const a = cyl(.05, .045, .6, 6); a.translate(xx, 1.16, 0); arms.push(a); }
-    const head = new THREE.SphereGeometry(.11, 12, 10); head.translate(0, 1.64, 0);
-    const SK = ['#f1c9a5', '#d9a47c', '#a86f4c', '#6e4630'].map(h => new THREE.Color(h));
-    const infos = ppl.map(() => ILUS('Pedestre (ilustrativo)')); const col = new THREE.Color();
-    const HAIR = ['#1b1512', '#2e211a', '#4a3423', '#0f0e0d', '#6b5a48', '#8f8a83'].map(h => new THREE.Color(h)), SHOE = ['#1a1a1a', '#e8e6e0', '#3b2a20', '#2a3440'].map(h => new THREE.Color(h));
-    let PP = [[mergeGeometries(legs), mCloth, 'calca'], [mergeGeometries([torso, ...arms]), mCloth, 'camisa'], [head, mSkin, 'pele']];
-    if (Q_ALTA) {
-      const cap = (r, l, x, y, z = 0, rz = 0, rx = 0) => { const g = new THREE.CapsuleGeometry(r, l, 4, 10); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); g.deleteAttribute('uv'); return g; };
-      const lg = [cap(.068, .72, -.095, .47, 0, .02), cap(.068, .72, .095, .47, .03, -.02, -.08)];
-      const hip = new THREE.SphereGeometry(.16, 12, 8); hip.scale(1.05, .55, .75); hip.translate(0, .9, 0); hip.deleteAttribute('uv'); lg.push(hip);
-      const tr = cap(.165, .36, 0, 1.21); tr.scale(1, 1, .68); const sho = cap(.075, .3, 0, 1.39, 0, Math.PI / 2); sho.scale(1, 1, .8);
-      const ar = [cap(.052, .5, -.235, 1.13, 0, -.1, .06), cap(.052, .5, .235, 1.13, .02, .1, -.08)];
-      const hands = [new THREE.SphereGeometry(.045, 8, 6).translate(-.265, .83, .02), new THREE.SphereGeometry(.045, 8, 6).translate(.265, .83, -.01)]; hands.forEach(g => g.deleteAttribute('uv'));
-      const hd = new THREE.SphereGeometry(.105, 16, 12); hd.scale(.92, 1.08, 1); hd.translate(0, 1.64, 0); hd.deleteAttribute('uv'); const nk = cap(.05, .08, 0, 1.51); 
-      const hair = new THREE.SphereGeometry(.112, 16, 10, 0, Math.PI * 2, 0, Math.PI * .55); hair.scale(.95, 1.05, 1.04); hair.translate(0, 1.655, .012); hair.deleteAttribute('uv');
-      const shoes = [new THREE.BoxGeometry(.1, .07, .26).translate(-.095, .035, -.04), new THREE.BoxGeometry(.1, .07, .26).translate(.095, .035, -.02)]; shoes.forEach(g => g.deleteAttribute('uv'));
-      PP = [[mergeGeometries(lg), mCloth, 'calca'], [mergeGeometries([tr, sho, ...ar]), mCloth, 'camisa'], [mergeGeometries([hd, nk, ...hands]), mSkin, 'pele'], [hair, mCloth, 'cabelo'], [mergeGeometries(shoes), mCloth, 'sapato']];
-    }
-    PP.forEach(([geo, m, key]) => {
-      const im = new THREE.InstancedMesh(geo, m, ppl.length);
-      ppl.forEach((q, k) => { const s = (q.h || 1.72) / 1.75; im.setMatrixAt(k, place(q.p, q.az, 0, s, s, s)); if (key === 'pele') im.setColorAt(k, SK[k % SK.length]); else if (key === 'cabelo') im.setColorAt(k, HAIR[(k * 7) % HAIR.length]); else if (key === 'sapato') im.setColorAt(k, SHOE[(k * 5) % SHOE.length]); else { col.set(q[key] || '#555555'); im.setColorAt(k, col); } });
-      im.instanceColor.needsUpdate = true; im.castShadow = true; im.computeBoundingSphere(); addInst('ilus', im, infos, false); });
+  // veículos e pessoas: js/modelo3d/vida.js
+  {
+    const obst = []; for (const [k, r] of [['postes', .5], ['postes_exist', .5], ['placas', .42], ['colunas', .5], ['totens', .6], ['controladores', .7], ['arvores', .55], ['arvores_exist', .7]]) for (const o of feat(k)) if (o && Array.isArray(o.p) && fin(o.p[0])) obst.push([o.p[0], o.p[1], r]);
+    GENTE = VIDA.criarVida({ carros: feat('carros'), onibus: feat('onibus'), pessoas: feat('pessoas'), abrigos: feat('abrigos'), obstaculos: obst, V, alta: Q_ALTA, renderer, altura: ngZ });
+    const iV = ILUS('Veículo (ilustrativo)'), iP = ILUS('Pessoa (ilustrativa)');
+    for (const im of GENTE.malhas) addInst('ilus', im, Array(im.instanceMatrix.count).fill(im.material.name === 'roupa' ? iP : iV), false);
   }
   // shrubs (canteiros and surrounding terrain)
   const shr = feat('arbustos');
@@ -2341,7 +2224,7 @@ async function apresentar({ gravar = false } = {}) {
 }
 function pararApresentacao(fim) {
   if (!APRES.on) return;
-  APRES.on = false; cineMod.soltar(); controls.enabled = true; controls.update();
+  APRES.on = false; if (GENTE) GENTE.parar(); cineMod.soltar(); controls.enabled = true; controls.update();
   const a = APRES.antes;
   if (a) {
     setOpacity(a.opac); planeMesh.visible = a.plano; marker.visible = a.anel; mGroup.visible = a.med;
@@ -2356,6 +2239,7 @@ function pararApresentacao(fim) {
 function apresPasso(now) {
   const t = (now - APRES.t0) / 1000 * (window.__apresVel || 1);   // __apresVel: os testes andam devagar, o relógio do WebGL por software não acompanha
   if (t >= APRES.dur) { cineMod.quadro(APRES.dur - 1e-3); pararApresentacao(true); return; }
+  if (GENTE && GRP.ilus.visible && GENTE.andar(t)) invalidarSombra();   // true no primeiro quadro: a sombra de quem saiu do lugar sai do chão
   const e = cineMod.quadro(t);
   if (e && e.i !== APRES.leg) { APRES.leg = e.i; legendaAparece(APRES.planos[e.i].legenda); }
   $('cineBarra').style.width = (100 * t / APRES.dur).toFixed(2) + '%';
@@ -2426,6 +2310,7 @@ if (PARAMS.get('cine') === '1') {
 // tudo o que o laço faz antes de desenhar um quadro (o gravador chama o mesmo)
 function prepararQuadro(now) {
   sky.position.copy(camera.position); if (sky.userData.dome) sky.userData.dome.position.copy(camera.position); updSun();
+  if (GENTE && GRP.ilus.visible) GENTE.dividir(camera);
   camera.getWorldDirection(_d); const bearing = Math.atan2(_d.x, -_d.z); needle.setAttribute('transform', `rotate(${-bearing * 180 / Math.PI})`);
   mmMaybe(now);
 }
@@ -2466,6 +2351,7 @@ $('qBtn').textContent = 'Qualidade: ' + (Q_ALTA ? 'Alta' : 'Leve') + ' → mudar
 $('qBtn').onclick = () => { try { localStorage.setItem(Q_KEY, Q_ALTA ? 'leve' : 'alta'); } catch { } const u = new URL(location.href); u.searchParams.delete('q'); try { location.replace(u.toString()); } catch { location.reload(); } };
 if (Q_ALTA) { window.__hqDone = false; plantDone = plantEZ(); Promise.all([tilesDone.then(() => loadEntorno()).then(() => loadEdif()), plantDone]).then(() => { window.__hqDone = true; carregando = false; invalidar(3); invalidarSombra(); }); $('sunH').value = 9.5; setSun(true); }
 else { window.__edifDone = false; tilesDone.then(() => loadEdif()).then(() => { window.__edifDone = true; carregando = false; invalidar(3); invalidarSombra(); }); }
+window.__vida = GENTE;
 window.__gz = (x, y) => groundZ(x, y);
 // pronto para receber o RDO: o app só manda depois disto (antes, ninguém escutava)
 avisarApp({ tipo: 'pronto', eixos: Object.fromEntries(AXES.map(k => [k, [ALN[k].m0, ALN[k].m1]])) });
