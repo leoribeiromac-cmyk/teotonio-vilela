@@ -72,8 +72,8 @@ function desenhar(S) {
     trilho(L, H); ret('#6b6e6e', 0, H - 12, L, 12); ret('#222', L / 2 - 18, H - 22, 36, 9); sombra(0, 0, L, H, .5); suja(L, H, 26, .14); }));
   function lamina2(a, b, l, h) { x.save(); x.translate(a, b); x.beginPath(); x.rect(0, 0, l, h); x.clip(); lamina(l, 0, h); x.restore(); }
   // pichação: letras altas e finas de um traço só, cada uma diferente da outra (nenhuma forma palavra)
-  function riscos(L, H, n, cor, esp) { const T = [[0, 1, .2, 0, .5, .7, .8, 0, 1, 1], [.1, 0, .1, 1, .1, .5, .9, .1, .3, .5, 1, 1], [.9, .1, .1, .2, .1, .95, 1, .8, .9, .5, .45, .55], [.5, 0, .5, 1, .5, .15, 0, .3, 1, .25], [0, .1, .9, 0, .2, 1, 1, .9], [.1, .1, .1, 1, .9, .9, 1, 0], [.9, 0, .2, .35, .9, .6, .1, 1], [.1, 1, .15, 0, .9, .15, .2, .5, 1, .45]]; x.strokeStyle = cor; x.lineCap = 'round'; x.lineJoin = 'round';
-    for (let k = 0; k < n; k++) { const alt = H * (.26 + r() * .3) / Math.sqrt(n), y0 = H * (.12 + k / n * .72 + r() * .1); let a = L * (.04 + r() * .22); const m = 3 + r() * 4 | 0; for (let i = 0; i < m && a < L * .88; i++) { const g = T[r() * T.length | 0], w = alt * (.35 + r() * .4), h = alt * (.8 + r() * .45), sk = (r() - .5) * .3 * w; x.lineWidth = esp * (.75 + r() * .4); x.beginPath(); for (let j = 0; j < g.length; j += 2) { const u = a + g[j] * w + sk * (1 - g[j + 1]), v = y0 + g[j + 1] * h; j ? x.lineTo(u, v) : x.moveTo(u, v); } if (r() < .3) x.lineTo(a + w * 1.7, y0 + h * (1.05 + r() * .1)); x.stroke(); a += w * (1.2 + r() * .35); } } }
+  function riscos(L, H, n, cor, esp) { const T = [[0, .2, .5, 0, 1, .3, .4, .5, .9, 1, .1, .85], [.2, 0, .2, 1, -.1, .8, .5, .8], [0, .5, 1, 0, .5, .5, 1, 1, .3, .7], [.5, 0, .1, .4, .9, .45, .3, 1.15], [0, 0, .9, .15, .15, .55, .8, .6, .1, 1.1], [.6, 0, .6, .8, .2, 1, 0, .6, 1, .5], [.1, .3, .5, -.1, .9, .3, .5, .7, .5, 1.1], [0, .1, .4, 1, .55, .2, 1, .9, 1.1, -.1]]; x.strokeStyle = cor; x.lineCap = 'round'; x.lineJoin = 'round';
+    for (let k = 0; k < n; k++) { const alt = H * (.26 + r() * .3) / Math.sqrt(n), y0 = H * (.12 + k / n * .72 + r() * .1); let a = L * (.04 + r() * .22); const m = 3 + r() * 4 | 0; for (let i = 0; i < m && a < L * .88; i++) { const g = T[r() * T.length | 0], w = alt * (.25 + r() * .55), h = alt * (.8 + r() * .45), sk = (r() - .5) * .3 * w; x.lineWidth = esp * (.75 + r() * .4); x.beginPath(); for (let j = 0; j < g.length; j += 2) { const u = a + g[j] * w + sk * (1 - g[j + 1]), v = y0 + g[j + 1] * h; j ? x.lineTo(u, v) : x.moveTo(u, v); } if (r() < .3) x.lineTo(a + w * 1.7, y0 + h * (1.05 + r() * .1)); x.stroke(); a += w * (1.2 + r() * .35); } } }
   // loja aberta: fundo escuro em perspectiva, prateleira cheia, luz fria no teto, balcão, piso claro na entrada
   const CORES = ['#8a4238', '#a8904a', '#3f5d7a', '#566b4a', '#b5b1a5', '#94603a', '#5c4a5e', '#4d7072', '#b09c7c', '#4a3a2c'];
   const interior = (L, H, t) => {
@@ -196,7 +196,7 @@ const LET = { n: 3 };   // letreiros em rodízio: duas padarias vizinhas entrega
 export function fachada(V, K, W, tipo, chave, dono, o = {}) {
   const r = sorte(semente(chave)), L = W.L, H = W.H, livre = W.livre || (() => true), relevo = o.relevo !== false, um = a => a[r() * a.length | 0];
   const tom = () => { const t = .82 + r() * .18; return [t, t, t]; };
-  const poe = (q, x, y, l, h, cor = BRANCO) => { if (x < .12 || x + l > L - .12 || y + h > H - .08 || !livre(x, Math.max(.05, y), x + l, y + h)) return false; quadro(V, W, q, x, y, l, h, cor, dono); return true; };
+  const ocupa = [], poe = (q, x, y, l, h, cor = BRANCO) => { if (ocupa.some(q => q[0] < x + l && q[2] > x && q[1] < y + h && q[3] > y) || x < .12 || x + l > L - .12 || y + h > H - .08 || !livre(x, Math.max(.05, y), x + l, y + h)) return false; ocupa.push([x, y, x + l, y + h]); quadro(V, W, q, x, y, l, h, cor, dono); return true; };
   const janela = (x, y, l = 1.4, h = 1.2, q = um(Q.jan)) => { if (!poe(q, x, y, l, h, tom())) return false; if (relevo && o.peitoril) caixa(K, W, x - .06, y - .02, l + .12, .07, 0, .13, CIMENTO, dono); return true; };
   const andares = Math.max(1, Math.floor((H - .35) / 2.75)), pe = andares > 1 ? Math.min(3.15, H / andares) : 3;
   const alto = (x0, l) => { for (let f = 1; f < andares; f++) { const n = Math.max(1, Math.floor(l / 2.7)), w = Math.min(1.5, l / n - .7), q = o.jan ?? um(Q.jan); for (let i = 0; i < n; i++) { const x = x0 + (i + .5) * l / n - w / 2; if (r() < .9) janela(x, f * pe + .95, w, Math.min(1.25, H - f * pe - 1.2), q); if (relevo && r() < .16) { const y = f * pe + .25; if (livre(x, y, x + .8, y + .55)) { caixa(K, W, x, y, .8, .55, 0, .3, [.8, .8, .77], dono); quadro(V, W, Q.ar, x, y, .8, .55, BRANCO, dono, .32); } } } } };
@@ -220,7 +220,7 @@ export function fachada(V, K, W, tipo, chave, dono, o = {}) {
     alto(0, L);
   } else if (tipo === 'lado') {
     const n = Math.floor(L / 3.4); for (let i = 0; i < n; i++) { const c = (i + .5) * L / n; for (let f = 0; f < andares; f++) { const k = r(); if (k < .3) janela(c - .6, f * pe + 1.05, 1.2, Math.min(1.1, H - f * pe - 1.4)); else if (k < .5) poe(Q.vent, c - .3, f * pe + 1.6, .6, .55); } }
-    if (L > 5 && r() < (o.pinta ?? .4)) { const w = Math.min(L - .8, 4.6 + r() * 2), h = Math.min(H - .5, 2.3), x = (L - w) * r(); if (h > 1.3) poe(um(r() < .55 ? Q.grafite : Q.picho), x, .2, w, h); }
+    if (L > 5 && r() < (o.pinta ?? .4)) { const w = Math.min(L - .8, 4.6 + r() * 2), h = Math.min(H - .5, 2.3), q = um(r() < .55 ? Q.grafite : Q.picho); if (h > 1.3) for (let k = 0; k < 6 && !poe(q, .15 + (L - w - .3) * r(), .2, w, h); k++); }
   } else if (tipo === 'muro') {
     for (let x = .4 + r() * 5; x < L - 3; x += 5.5 + r() * 9) { const w = Math.min(L - x - .3, H * 2.1); if (w < 2) break; poe(um(r() < .4 ? Q.grafite : Q.picho), x, .12, w, H - .3); }
   } else if (tipo === 'caixilho') { const n = Math.max(1, Math.round(L / 1.55)); for (let i = 0; i < n; i++) quadro(V, W, Q.caixilho, i * L / n, .02, L / n, H - .04, o.cor || BRANCO, dono, .02); }
@@ -300,10 +300,11 @@ export function criarEdificacoes({ THREE, E, alta, rua, addInst }) {
           const k = Math.max(1, Math.round(l.L / (grande ? 15 : 7.5 + r() * 3))), L = l.L / k;
           for (let j = 0; j < k; j++) { const s0 = j * L, cor = k === 1 ? cor0 : TINTAS[(nTinta + j * 5 + (r() * 3 | 0)) % TINTAS.length], sd = r(), A = [l.a[0] + l.d[0] * s0, l.a[1] + l.d[1] * s0], B = [A[0] + l.d[0] * L, A[1] + l.d[1] * L], W = W0(s0, L); sobe(A, B, b.z0, zt, cor, 0, sd);
             fachada(V, K, W, beira ? (grande && H > 5.5 && r() < .55 ? 'galpao' : 'loja') : 'casa', b.id + l.i + '|' + j, di, { peitoril: true });
-            if (L > 3) { caixa(K, W, 0, H - .16, L, .2, -.06, .12, CIMENTO, di); caixa(K, W, 0, 0, .2, H - .16, 0, .07, cor.map(x => x * .62), di); if (H > 5.4 && r() < .7) caixa(K, W, .05, 3.0, L - .1, .14, 0, r() < .5 ? .95 : .3, CIMENTO, di); }
+            if (L > 3) { caixa(K, W, 0, H - .16, L, .2, -.17, .12, CIMENTO, di); caixa(K, W, 0, 0, .2, H - .16, 0, .07, cor.map(x => x * .62), di); if (H > 5.4 && r() < .7) caixa(K, W, .05, 3.0, L - .1, .14, 0, r() < .5 ? .95 : .3, CIMENTO, di); }
             if (r() < .6) caixa(K, W, L - .32, .1, .11, H - .5, 0, .11, [.75, .74, .7], di); }
         } else { const q = r(), tipo = cru || q < .3 ? (q < .16 ? 2 : 1) : 0, cor = tipo === 2 ? BAIANO : tipo ? BLOCO : cor0.map(x => x * .9); sobe(l.a, l.c, b.z0, zt, cor, tipo, r()); if (l.L > 1.8) fachada(V, K, W0(0, l.L), 'lado', b.id + l.i, di, { pinta: beira ? .55 : .1, peitoril: true }); }
-        sobe(l.c, l.a, zTelha - .1, zt, CIMENTO, 0, .1);   // a face de dentro da platibanda
+        sobe(l.c, l.a, zTelha - .1, zt, CIMENTO, 0, .1, -.15, l.N);   // a face de dentro da platibanda e a tampa dela
+        if (!fr) caixa(K, W0(0, l.L), 0, H - .02, l.L, .05, -.17, .05, CIMENTO, di);
       }
       for (const h of furos) { const q = areaS(h) < 0 ? h : h.slice().reverse(); q.forEach((a, i) => sobe(a, q[(i + 1) % q.length], b.z0, zt, cor0, 0, .3)); }
       const [ct, kt] = b.a < 260 && r() < .5 ? TELHAS[2] : grande ? TELHAS[r() < .7 ? 3 : 1] : TELHAS[[0, 1, 4, 3][r() * 4 | 0]];
