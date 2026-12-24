@@ -1216,6 +1216,7 @@ const MODS = criarModulos(MODS_DEF, { THREE, M, V, ALN, camera, controls, render
   // para quem SUBSTITUI peças do modelo: a máscara de chão, as peças tocáveis e o leitor de .bin
   modeloPronto: () => new Promise(r => { const v = () => carregando ? setTimeout(v, 200) : r(); v(); }),
   dados: new URL(BASE, location.href).href, pickables, MASC_GLSL, MASCARA, painel: $('views'), voar: (p, q) => { pressView(null); stopDrive(); flyTo(V(...p), V(...q)); }, avisarApp,
+  selo: (s, gravar) => selar(s, gravar), gravador: { iniciar: (nome, aviso) => gravacaoIniciar(nome, aviso), fim: s => gravacaoFim(s) },
   lerPacote: async u => { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return desempacotar(await gunzip(await r.arrayBuffer())); },
   /** some com as peças repetidas (árvore, carro, arbusto) cujo pé cai em testa(x, z); devolve quem as repõe */
   semInstancias: (camadas, testa) => {
@@ -1827,7 +1828,7 @@ async function saveBlob(name, blob) {
     toast('Arquivo enviado para download.'); return true;
   } catch (e) { return false; }
 }
-$('shotBtn').onclick = () => { renderNow(); renderer.domElement.toBlob(async blob => { const ok = await saveBlob('teotonio-vilela-vista.png', blob); if (!ok) { $('shotImg').src = URL.createObjectURL(blob); $('shot').hidden = false; } }, 'image/png'); };
+$('shotBtn').onclick = () => { renderNow(); imagemSelada().toBlob(async blob => { const ok = await saveBlob(SELO.v ? SELO.v.arquivo + '.png' : 'teotonio-vilela-vista.png', blob); if (!ok) { $('shotImg').src = URL.createObjectURL(blob); $('shot').hidden = false; } }, 'image/png'); };
 $('shotX').onclick = () => $('shot').hidden = true;
 // ---------- gallery of photoreal renders
 {
@@ -2123,7 +2124,7 @@ window.addEventListener('message', e => {
     $('carimbo').hidden = !cb; $('carimboT').textContent = cb ? String(cb.t || '') : ''; $('carimboS').textContent = cb ? String(cb.s || '') : '';
     // já, e não num setTimeout: o 'ir' que o app manda logo depois tem de achar as faixas NOVAS
     clearTimeout(RDO.timer); montarRDO();
-    { const iso = /^\d{4}-\d{2}-\d{2}$/.test(d.data || '') ? d.data : null; if (iso !== RDO.data) { RDO.data = iso; MODS.data(iso); } }
+    { const iso = /^\d{4}-\d{2}-\d{2}$/.test(d.data || '') ? d.data : null; if (iso !== RDO.data) { RDO.data = iso; if (!APRES.on) MODS.data(iso); } }
   } else if (d.tipo === 'miniaturas') mostrarMiniaturas(d);
   else if (d.tipo === 'ir') irPara(d);
   else if (d.tipo === 'soltar') { RDO.sel = null; RDO.aberta = null; marcarSel(); info.hidden = true; }   // o app fechou a estaca
@@ -2268,10 +2269,10 @@ async function telaAcesa(on) {
   } catch (e) { _telaAcesa = null; }
 }
 document.addEventListener('visibilitychange', () => {
-  if (!APRES.on) return;
+  if (!APRES.on && !APRES.grav) return;
   const rec = APRES.grav && APRES.grav.rec;
   if (document.hidden) {
-    APRES.pausaEm = performance.now();
+    if (APRES.on) APRES.pausaEm = performance.now();
     try { if (rec && rec.state === 'recording') rec.pause(); } catch (e) { }
   } else {
     if (APRES.pausaEm) { APRES.t0 += performance.now() - APRES.pausaEm; APRES.pausaEm = 0; }
@@ -2280,12 +2281,36 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 const cineUI = $('cineUI');
+/* O SELO: enquanto o cronograma PREVISTO da escola está aberto, a palavra e a
+   data saem escritas na imagem capturada e no vídeo. Sem isso, a foto da obra
+   "pronta" circulava como se fosse da obra de verdade. O painel não vai na
+   imagem (é HTML), então quem escreve é o visor. */
+const SELO = { v: null, gravar: null };
+function selar(s, gravar) { SELO.v = s || null; SELO.gravar = s ? gravar || null : null; const b = $('gravBtn'), n = 'Gravar vídeo ' + (SELO.gravar ? 'do previsto' : 'da apresentação'); if (b.textContent !== n) b.textContent = n; }
+function desenharSelo(g, W, H) {
+  const S = SELO.v; if (!S) return; const u = Math.min(W / 400, H / 480), x = 14 * u, h = (62 + 17 * S.linhas.length) * u, y = H - h;
+  g.save(); g.textBaseline = 'alphabetic'; g.fillStyle = 'rgba(10,18,32,.84)'; g.fillRect(0, y, W, h); g.fillStyle = '#3f86e8'; g.fillRect(0, y, W, 4 * u);
+  g.font = `700 ${22 * u}px "Space Grotesk", Arial, sans-serif`; const l = g.measureText(S.tag).width + 16 * u;
+  g.fillStyle = '#2563b8'; g.fillRect(x, y + 15 * u, l, 31 * u); g.fillStyle = '#fff'; g.fillText(S.tag, x + 8 * u, y + 38 * u);
+  g.font = `600 ${27 * u}px "JetBrains Mono", monospace`; g.fillText(S.data, x + l + 12 * u, y + 40 * u);
+  g.font = `500 ${13 * u}px "Space Grotesk", Arial, sans-serif`; g.fillStyle = 'rgba(255,255,255,.9)'; S.linhas.forEach((t, i) => g.fillText(t, x, y + (64 + 17 * i) * u, W - 2 * x));
+  g.restore();
+}
+function imagemSelada() {   // logo depois de renderNow(): o canvas do WebGL só vale nesse instante
+  const src = renderer.domElement; if (!SELO.v) return src;
+  const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height; const g = cv.getContext('2d'); g.drawImage(src, 0, 0); desenharSelo(g, cv.width, cv.height); return cv;
+}
 /* O roteiro da apresentação sai do PRÓPRIO modelo (vistas e trechos do
    index.json): abertura do alto, cada trecho com o nome e as estacas, o
    motorista chegando ao cruzamento e, no fim, o que o RDO já lançou. Obra
    nova com modelo ganha a apresentação dela sem ninguém escrever roteiro. */
 function roteiroApresentacao() {
-  const P = [], tr = TRECHOS.map(t => ({ nome: t.nome, desc: t.desc || '', pos: t.pos, tgt: t.tgt }));
+  const P = [], pe = stage.clientHeight > stage.clientWidth;
+  /* Trecho que olha para um módulo (a escola): a vista é a que o módulo declara. A do índice é de antes do
+     entorno medido, e caía debaixo das árvores do pátio, de costas para os muros. */
+  const vista = t => { const d = MODS_DEF.find(d => d.botao && d.caixa && (d.camadas || []).every(c => GRP[c.id] && GRP[c.id].visible) && t.tgt[0] > d.caixa[0] && t.tgt[0] < d.caixa[2] && t.tgt[1] > d.caixa[1] && t.tgt[1] < d.caixa[3]), B = d && d.botao;
+    return B ? { pos: pe && B.posEmPe || B.pos, tgt: pe && B.alvoEmPe || B.alvo } : { pos: t.pos, tgt: t.tgt }; };
+  const tr = TRECHOS.map(t => ({ nome: t.nome, desc: t.desc || '', ...vista(t) }));
   const vv = k => VIEWS[k] ? { pos: [VIEWS[k].pos.x, -VIEWS[k].pos.z, VIEWS[k].pos.y], tgt: [VIEWS[k].tgt.x, -VIEWS[k].tgt.z, VIEWS[k].tgt.y] } : null;
   const geral = vv('geral') || vv(Object.keys(VIEWS)[0]);
   const lerp3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
@@ -2340,13 +2365,17 @@ async function apresentar({ gravar = false } = {}) {
   if (APRES.on || APRES.abrindo) return;
   APRES.abrindo = true;
   let c; try { c = await cineCarregar(); } catch (e) { APRES.abrindo = false; toast('Não foi possível abrir a apresentação: ' + (e && e.message || e)); return; }
+  // a escola e o entorno do caminho entram já (o voo passa por cima deles), e o previsto não entra no filme
+  let roteiro; try { roteiro = roteiroApresentacao(); } catch (e) { APRES.abrindo = false; toast('Não foi possível montar a apresentação: ' + (e && e.message || e)); return; }
+  MODS.fecharBotoes();
+  { const pts = roteiro.planos.flatMap(p => [...(p.cam.pos || []), ...(p.cam.alvo || [])]), h = setTimeout(() => toast('Preparando a apresentação…', 6000), 400); await MODS.preparar(pts, 6000); clearTimeout(h); }
   /* A gravação começa ANTES do modo cinema: no cinema o #toast some, e o
      "este navegador não grava vídeo" não aparecia — a apresentação seguia
      muda, e quem pediu o vídeo ficava sem ele e sem saber. */
-  if (gravar && !gravacaoIniciar()) { APRES.abrindo = false; return; }
+  if (gravar && !gravacaoIniciar()) { APRES.abrindo = false; MODS.soltar(); return; }
   let R;
-  try { R = c.carregar(roteiroApresentacao()); }
-  catch (e) { if (APRES.grav) gravacaoFim(false); APRES.abrindo = false; toast('Não foi possível montar a apresentação: ' + (e && e.message || e)); return; }
+  try { R = c.carregar(roteiro); }
+  catch (e) { if (APRES.grav) gravacaoFim(false); APRES.abrindo = false; MODS.soltar(); toast('Não foi possível montar a apresentação: ' + (e && e.message || e)); return; }
   stopDrive(); tween = null; info.hidden = true;
   /* O que é ferramenta de quem usa — a seção cortada e o plano laranja, o
      anel do "Ir para estaca", as medidas, a transparência escolhida — não
@@ -2355,7 +2384,7 @@ async function apresentar({ gravar = false } = {}) {
   APRES.antes = { pos: camera.position.clone(), alvo: controls.target.clone(), hora: +$('sunH').value,
                   opac: +$('opac').value / 100, plano: planeMesh.visible, clip: clipOn, anel: marker.visible, med: mGroup.visible };
   planeMesh.visible = false; marker.visible = false; mGroup.visible = false; if (clipOn) applyClip(false);
-  MODS.fecharBotoes();
+  MODS.fecharBotoes(); if (RDO.data) MODS.data(null);   // o filme mostra a obra pronta, e não a escola na data da linha do RDO
   APRES.on = true; APRES.abrindo = false; APRES.t0 = performance.now(); APRES.pausaEm = 0; APRES.dur = R.dur; APRES.planos = c.planos; APRES.leg = -1;
   controls.enabled = false; document.documentElement.classList.add('cine-on'); cineUI.hidden = false;
   $('cineGrav').hidden = !APRES.grav;
@@ -2365,7 +2394,7 @@ async function apresentar({ gravar = false } = {}) {
 }
 function pararApresentacao(fim) {
   if (!APRES.on) return;
-  APRES.on = false; cineMod.soltar(); controls.enabled = true; controls.update();
+  APRES.on = false; MODS.soltar(); if (RDO.data) MODS.data(RDO.data); cineMod.soltar(); controls.enabled = true; controls.update();
   const a = APRES.antes;
   if (a) {
     setOpacity(a.opac); planeMesh.visible = a.plano; marker.visible = a.anel; mGroup.visible = a.med;
@@ -2390,7 +2419,8 @@ function apresPasso(now) {
 /* GRAVAR: o vídeo sai do próprio aparelho (MediaRecorder), com a legenda
    desenhada no quadro — o WebGL e o texto num canvas só. MP4 onde o navegador
    grava MP4 (Safari, Chrome recente); senão WebM. */
-function gravacaoIniciar() {
+function gravacaoIniciar(assunto = 'apresentacao', aviso = 'Gravação interrompida: o vídeo só sai da apresentação inteira.') {
+  if (APRES.grav) return false;
   const tipos = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   const tipo = window.MediaRecorder ? tipos.find(t => MediaRecorder.isTypeSupported(t)) : null;
   if (!tipo) { toast('Este navegador não grava vídeo. Use “Apresentar a obra” para ver o voo, ou grave num computador com Chrome ou Edge.', 7000); return false; }
@@ -2399,26 +2429,27 @@ function gravacaoIniciar() {
   const g = cv.getContext('2d'), partes = [];
   let rec; try { rec = new MediaRecorder(cv.captureStream(30), { mimeType: tipo, videoBitsPerSecond: 10e6 }); } catch (e) { toast('Não foi possível gravar aqui: ' + (e && e.message || e), 6000); return false; }
   rec.ondataavailable = ev => { if (ev.data && ev.data.size) partes.push(ev.data); };
-  const G = APRES.grav = { rec, cv, g, partes, tipo, salvar: false };
+  const G = APRES.grav = { rec, cv, g, partes, tipo, aviso, salvar: false };
   /* O vídeo pronto vira um LINK para tocar: o download tem de nascer de um toque
      (o fim da apresentação não é um, e o navegador pode barrar o arquivo).
      O `onstop` chega depois (é assíncrono): ele lê a gravação DELE (G), não a
      que estiver em APRES.grav — uma nova pode já ter começado. */
   rec.onstop = () => { if (APRES.grav === G) APRES.grav = null; if (!G.salvar) return;
     // sem um quadro gravado (aba escondida, aparelho que não desenhou), avisa em vez de sumir calado
-    if (!partes.length || !partes.some(b => b.size > 0)) { toast('Nada foi gravado: o 3D não chegou a desenhar durante a apresentação. Tente de novo com a tela à vista.', 6000); return; }
+    if (!partes.length || !partes.some(b => b.size > 0)) { toast('Nada foi gravado: o 3D não chegou a desenhar durante a gravação. Tente de novo com a tela à vista.', 6000); return; }
     const ext = /mp4/.test(tipo) ? 'mp4' : 'webm';
-    const nome = 'apresentacao-' + (M.title || 'modelo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 40) + '.' + ext;
+    const nome = assunto + '-' + (M.title || 'modelo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 40) + '.' + ext;
     const a = $('gravLink'), velho = a.href; a.href = URL.createObjectURL(new Blob(partes, { type: tipo.split(';')[0] })); a.download = nome; if (velho && velho.startsWith('blob:')) URL.revokeObjectURL(velho);
     $('gravMB').textContent = (partes.reduce((s, b) => s + b.size, 0) / 1048576).toFixed(1).replace('.', ',') + ' MB · ' + ext.toUpperCase(); $('gravPronto').hidden = false; };
-  rec.start(1000);
+  rec.start(1000); telaAcesa(true); invalidar(2);
   return true;
 }
 function gravacaoQuadro() {
   const G = APRES.grav; if (!G) return; const { cv, g } = G, W = cv.width, H = cv.height;
   g.drawImage(renderer.domElement, 0, 0, W, H);
   const v = +$('cineVeu').style.opacity || 0; if (v > 0) { g.fillStyle = `rgba(0,0,0,${v})`; g.fillRect(0, 0, W, H); }
-  const L = APRES.leg >= 0 && APRES.planos[APRES.leg] && APRES.planos[APRES.leg].legenda;
+  desenharSelo(g, W, H);
+  const L = APRES.on && APRES.leg >= 0 && APRES.planos[APRES.leg] && APRES.planos[APRES.leg].legenda;
   if (L) {
     const u = H / 1080, x = 64 * u, y = H - 96 * u;
     g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14 * u;
@@ -2428,11 +2459,11 @@ function gravacaoQuadro() {
     g.restore();
   }
 }
-function gravacaoFim(salvar) { const G = APRES.grav; if (!G) return; G.salvar = salvar; APRES.grav = null; try { G.rec.stop(); } catch (e) { } $('cineGrav').hidden = true; if (!salvar) toast('Gravação interrompida: o vídeo só sai da apresentação inteira.', 4000); }
+function gravacaoFim(salvar) { const G = APRES.grav; if (!G) return; G.salvar = salvar; APRES.grav = null; try { G.rec.stop(); } catch (e) { } $('cineGrav').hidden = true; if (!APRES.on) telaAcesa(false); if (!salvar) toast(G.aviso, 4000); }
 // fechou o aviso do vídeo pronto: o arquivo (dezenas de MB na memória) é solto
 $('gravX').onclick = () => { $('gravPronto').hidden = true; const a = $('gravLink'); if (a.href && a.href.startsWith('blob:')) { URL.revokeObjectURL(a.href); a.removeAttribute('href'); } };
 $('apresBtn').onclick = () => apresentar();
-$('gravBtn').onclick = () => apresentar({ gravar: true });
+$('gravBtn').onclick = () => SELO.gravar ? SELO.gravar() : apresentar({ gravar: true });   // com o previsto aberto, o vídeo é o dele
 $('cineSair').onclick = () => pararApresentacao(false);
 // qualquer toque no 3D devolve a câmera a quem tocou
 for (const ev of ['pointerdown', 'wheel']) renderer.domElement.addEventListener(ev, () => { if (APRES.on) { if (ev === 'pointerdown') APRES.engole = true; pararApresentacao(false); } }, { passive: true });
