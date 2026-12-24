@@ -287,7 +287,11 @@ export const VISTAS = {
     pedestre:  { d: [[-13.5, -23, 5.6], [6, 14, 3.8]],       r: [[-13.5, -23, 5.9], [1, 14, 3.4]] },
     motorista: { d: [[-31, -46, 4.4], [6, 8, 4.0]],          r: [[-31, -46, 4.6], [6, 8, 3.4]] },
     drenagem:  { d: [[-28, -52, 24], [4, 4, 0]],             r: [[-30, -56, 27], [4, 6, -3]] },
-    corte:     { fatia: { eixo: 'PD', m: 4738, t0: -40, t1: 40, prof: 9 }, d: [[7, 9, 4.2], [0, 2, -.35]], r: [[5.6, 6.6, 3.1], [0, 1.6, -.45]] },
+    corte:     { fatia: { eixo: 'PD', m: 4664, t0: -40, t1: 40, prof: 3.4, degraus: true, ladoTubo: 'd',   // o corredor de ônibus, a pista e o tronco da drenagem na mesma face; o Muro E ao lado
+                 rotulos: [[-14.5, 'e', [['SMA', 'SMA', 'capa de rolamento', '#0c0c0d'], ['CBUQ', 'CBUQ', '2 camadas de 4 cm', '#4b4b50'], ['BGTC', 'BGTC', 'brita com cimento', '#b9bcb8'], ['BGS', 'BGS', 'brita graduada', '#c9a45f'], ['Subleito', 'Subleito', 'compactado', '#b4552a']]],
+                           [-17.3, 'd', [['Concreto', 'Concreto', 'corredor de ônibus', '#d9d6ce'], ['CCR', 'CCR', 'concreto rolado', '#98958d'], ['BGS', 'BGS', 'sub-base', '#c9a45f']]]],
+                 nota: [[-8.6, -.35, 'd', 'Muro E', '2,65 m', 'sapata 2,00 × 0,30 m', '#cfccc4'], [-18.3, -2.6, 'd', 'Medidas de projeto', '', '5P-105/151 · 5C-104', null]] },
+                 d: [[10.2, -11.6, 4.7], [.9, -14.0, -.95]], r: [[9.8, -14.7, 5.2], [1.2, -15.75, -1.15]] },
     muro:      { d: [[29, 46, 9.8], [47, 76, 7.2]],           r: [[28, 48, 9.5], [48, 78, 6.5]] },
     planta:    { d: [[-52.6, -136.5, 690], [-53.5, -136, 0]], r: [[-54, -136.9, 1030], [-53.5, -136, 0]] },
     corrego:   { d: [[-100, -42, 16], [-77, -59, .5]],          r: [[-104, -39.5, 18], [-77, -61, 0]] },
