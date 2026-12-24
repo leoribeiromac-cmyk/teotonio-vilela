@@ -1220,7 +1220,7 @@ $('closePrem').onclick = () => prem.hidden = true; prem.addEventListener('click'
 // ---------- views + trechos
 let tween = null, focusHint = null;
 const hint = (x, y) => { focusHint = { p: [x, y], t: performance.now() }; };
-function flyTo(p1, q1) { tween = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), p1, q1 }; hint(q1.x, -q1.z); }
+function flyTo(p1, q1, noCorte) { if (corteLigado && !noCorte) pressView(null); tween = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), p1, q1 }; hint(q1.x, -q1.z); }
 const VIEWNAME = { geral: 'Visão geral', pedestre: 'Esquina', motorista: 'Motorista', drenagem: 'Drenagem', corte: 'Corte das camadas', muro: 'Muro E', planta: 'Planta' };
 const VIEWS = {};
 for (const [k, v] of Object.entries(M.views || {})) { if (!v || !v.pos || !v.tgt) continue; VIEWS[k] = { pos: V(...v.pos), tgt: V(...v.tgt), opac: v.opac ?? 1, layers: v.layers || {}, nome: v.nome || VIEWNAME[k] || (k[0].toUpperCase() + k.slice(1)) }; }
@@ -1251,7 +1251,7 @@ function goView(k, instant) {
   invalidarSombra();
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (instant || reduce) { tween = null; camera.position.copy(v.pos); controls.target.copy(v.tgt); controls.update(); hint(v.tgt.x, -v.tgt.z); return; }
-  flyTo(v.pos.clone(), v.tgt.clone());
+  flyTo(v.pos.clone(), v.tgt.clone(), true);
 }
 const TRECHOS = (M.trechos || []).filter(t => t && t.pos && t.tgt);
 { const ts = $('trechoSel'); ts.innerHTML = `<option value="">Ir para…</option>` + TRECHOS.map((t, i) => `<option value="${i}">${esc(t.nome)}${t.desc ? ' · ' + esc(t.desc) : ''}</option>`).join('');
