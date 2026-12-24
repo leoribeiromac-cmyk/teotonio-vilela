@@ -786,11 +786,21 @@ async function plantEZ() {
    superfícies quase na mesma cota brigam na tela. Cada máscara é uma imagem em planta
    (255 = lá tem chão melhor); vazia enquanto o módulo não chega (modulos.js). */
 const vazia = () => { const x = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); x.needsUpdate = true; return x; };
-const MASCARA = { mEnt: { value: vazia() }, cEnt: { value: new THREE.Vector4(0, 0, 1, 1) }, mEsc: { value: vazia() }, cEsc: { value: new THREE.Vector4(0, 0, 1, 1) } };
+const MASCARA = { mEnt: { value: vazia() }, cEnt: { value: new THREE.Vector4(0, 0, 1, 1) }, mEsc: { value: vazia() }, cEsc: { value: new THREE.Vector4(0, 0, 1, 1) }, mPas: { value: vazia() }, cPas: { value: new THREE.Vector4(0, 0, 1, 1) } };
 const MASC_GLSL = 'uniform sampler2D mEnt, mEsc; uniform vec4 cEnt, cEsc; bool temChao(sampler2D m, vec4 c, vec3 p) { vec2 q = vec2(p.x - c.x, c.y - p.z) / c.zw; return q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1. && texture2D(m, q).r > .5; }';
 { const m = MAT.terreno, obc = m.onBeforeCompile, k = m.customProgramCacheKey();
   m.onBeforeCompile = sh => { obc(sh); Object.assign(sh.uniforms, MASCARA); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + MASC_GLSL).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (temChao(mEnt, cEnt, vMacroP) || temChao(mEsc, cEsc, vMacroP)) discard;'); };
   m.customProgramCacheKey = () => k + 'mk'; }
+/* O PASSEIO que ainda não foi feito: no cronograma da escola, o piso, a grama, o tátil, a guia e a tampa da
+   boca de lobo (e o solo do corte, que passava por cima da cava) só aparecem onde a atividade de passeio já terminou
+   (mPas: 255 = ainda não). A pista não entra
+   nesta lista: é sempre a de projeto. Com a obra pronta a máscara é vazia e nada muda. */
+for (const m of [...['passeio', 'grama', 'plataforma', 'rampa', 'guia', 'tatil_alerta_amarela', 'tatil_alerta_azul', 'tatil_direcional_azul', 'tampaBL', 'grelha', 'dren', ...Object.keys(MAT).filter(k => k.startsWith('sk_'))].map(k => MAT[k]), SOLID.vazio]) {
+  const obc = m.onBeforeCompile, k = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => { obc.call(m, sh, r); sh.uniforms.mPas = MASCARA.mPas; sh.uniforms.cPas = MASCARA.cPas;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPasP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPasP = (modelMatrix * vec4(position, 1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPasP; uniform sampler2D mPas; uniform vec4 cPas;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ vec2 q = vec2(vPasP.x - cPas.x, cPas.y - vPasP.z) / cPas.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1. && texture2D(mPas, q).r > .5) discard; }'); };
+  m.customProgramCacheKey = () => k + 'pas'; }
 // ---------- entorno ilustrativo (Alta): ground ring + low-detail trees and bushes
 async function loadEntorno() {
   try {

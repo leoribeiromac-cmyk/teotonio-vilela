@@ -14,6 +14,8 @@ no `sw.js` e rodar `tests/modelo3d*.test.js`.
 - **Lugar**: só translação (`desloc` em `modulos.json`), conferida pelo `tests/modelo3d-escola.test.js`.
 - **A avenida, a guia e o passeio são os do modelo do app**, nunca os de fora. O chão da escola passa
   6 cm por baixo deles onde já existem (`cobre`, no `pronto.bin`).
+- **Durante a obra o passeio do app some** onde a atividade de passeio daquele dia não terminou (máscara `Pas`, no visor.js), só na
+  zona da escola; a pista nunca some. O encosto do terreno na beira da pista (`borda`, `piso`, no `pronto.bin`) é feito na tela.
 - **O que sai do modelo** com o módulo na cena: muros B, C, D e rampa daqui (`REPETE`, em `escola.js`); terreno,
   casas de OSM, árvores e arbustos sorteados em cima do chão medido (`cobre`, em `entorno-real.js`). Volta tudo quando o
   módulo sai.

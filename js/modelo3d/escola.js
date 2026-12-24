@@ -17,9 +17,9 @@ const sua = v => v * v * (3 - 2 * v);
 
 /* material: camada da imagem, tamanho do quadro (m), relevo, brilho, sujeira no pé, escorrido do topo, cor (linear) */
 const MT = {
-  concreto: ['concreto', 2.8, 1, .10, .55, .5, [.40, .388, .362]], forma: ['compensado', 1.25, .6, .06, .35, 0, [.50, .315, .155]], rachao: ['rachao', 2, 1.15, .05, 0, 0, [.34, .325, .305]], brita: ['rachao', .42, 1, .05, 0, 0, [.38, .37, .355]],
+  concreto: ['concreto', 2.8, 1, .10, .55, .5, [.300, .291, .272]], forma: ['compensado', 1.25, .6, .06, .35, 0, [.50, .315, .155]], rachao: ['rachao', 2, 1.15, .05, 0, 0, [.34, .325, .305]], brita: ['rachao', .42, 1, .05, 0, 0, [.38, .37, .355]],
   magro: ['granular', 1.3, 1.6, .05, .1, 0, [.43, .41, .375]], aterro: ['aterro', 2.2, 1.6, .02, 0, 0, [.232, .110, .080]], piso: ['piso', 1.8, 1.3, .10, .15, 0, [.395, .392, .378]], podotatil: ['granular', .8, 1.2, .08, 0, 0, [.36, .10, .062]], metal: ['granular', .7, .25, .75, 0, 0, [.46, .47, .48]],
-  alvenaria: ['bloco', 1.6, 1.1, .05, .4, .2, [.42, .41, .385]], bloco: ['bloco', 1.6, 1.1, .05, .5, .5, [.38, .37, .345]], reboco_cinza: ['reboco', 2.4, 1.1, .05, .5, .45, [.44, .43, .405]], reboco_azul: ['reboco', 2.4, 1.2, .10, .6, .7, [.14, .27, .47]], muro_cinza: ['reboco', 2.6, 1, .06, .5, .45, [.44, .43, .405]],
+  alvenaria: ['granular', 1.1, .9, .05, .4, .35, [.335, .325, .300]], bloco: ['granular', 1.1, .9, .05, .5, .6, [.300, .290, .268]], bloco14: ['granular', 1.1, .8, .05, .45, .35, [.350, .341, .318]], reboco_cinza: ['reboco', 2.4, 1.1, .05, .5, .45, [.44, .43, .405]], reboco_azul: ['reboco', 2.4, 1.2, .10, .6, .6, [.048, .185, .450]], muro_cinza: ['reboco', 2.6, 1, .06, .5, .45, [.44, .43, .405]],
   concreto_velho: ['velho', 2, 1.5, .06, .6, .7, [.26, .25, .23]], piso_verm: ['velho', 1.8, 1.4, .10, .3, .2, [.27, .10, .075]], metal_verde: ['reboco', .9, .5, .55, 0, .2, [.045, .19, .11]], portao_azul: ['reboco', 1.4, .5, .5, .4, .3, [.062, .128, .255]], portao: ['granular', .9, .4, .5, .3, .2, [.38, .39, .40]],
   maderit: ['compensado', 1.2, .6, .08, .3, 0, [.44, .20, .11]], tapume: ['granular', 1.1, .3, .60, .5, .25, [.47, .485, .495]], cerquite: ['granular', .5, 0, .25, 0, 0, [.92, .12, .008]], pontalete: ['compensado', .9, .8, .05, .5, 0, [.47, .30, .165]],
   tubo: ['granular', .5, .3, .4, 0, 0, [.66, .65, .62]], grama: ['grama', 1.6, 1.4, .02, 0, 0, [.115, .150, .052]], aco: ['granular', 1, 0, .6, 0, 0, [.15, .135, .125]],
@@ -69,9 +69,10 @@ export async function criarEscola(ctx) {
 
   /* ---------- estado das peças ---------- */
   const NE = J.elems.length, aE = new Float32Array(256 * 4 * 4), tE = guarda(new THREE.DataTexture(aE, 256, 4, THREE.RGBAFormat, THREE.FloatType));
-  J.elems.forEach((e, i) => { aE.set([1, e.p === 'pronto' ? 0 : 1, e.md, e.sai || 0], i * 4); aE.set([e.y[0], e.y[1], e.lg || 1, MATS.indexOf(e.m)], (256 + i) * 4); aE.set([0, 1, 0, 0], (512 + i) * 4); }); tE.needsUpdate = true;
+  J.elems.forEach((e, i) => { aE.set([1, e.p === 'pronto' ? 0 : 1, e.md, e.sai || 0], i * 4); aE.set([e.y[0], e.y[1], e.lg || 1, MATS.indexOf(/^A2_FECH_/.test(e.id) ? 'bloco14' : e.m)], (256 + i) * 4); aE.set([0, 1, 0, 0], (512 + i) * 4); }); tE.needsUpdate = true;
   const gan = MATS.map(m => { const [c, , , , , , a] = MT[m], q = J.tex[c]; return `vec4(${a.map((v, i) => F(v / q[i])).join(',')},${CAM.indexOf(c)}.)`; }), cam3 = CAM.map(c => `vec3(${J.tex[c].map(F).join(',')})`);
-  const U = { uE: { value: tE }, tC: { value: tex.c }, tN: { value: tex.n }, uFoto: { value: 0 } };
+  const NT = P.chao.w * P.chao.h, hAlt = new Uint16Array(NT), tAlt = guarda(new THREE.DataTexture(hAlt, P.chao.w, P.chao.h, THREE.RedFormat, THREE.HalfFloatType)); tAlt.minFilter = tAlt.magFilter = THREE.LinearFilter; tAlt.unpackAlignment = 2;
+  const U = { uE: { value: tE }, tC: { value: tex.c }, tN: { value: tex.n }, uFoto: { value: 0 }, tAlt: { value: tAlt }, uObra: { value: 0 } };
   const im = m => MATS.indexOf(m) + '.';
 
   const COMUM = `uniform highp sampler2DArray tC, tN; uniform float uFoto;
@@ -81,9 +82,18 @@ export async function criarEscola(ctx) {
     const vec3 cMed[${CAM.length}] = vec3[](${cam3.join(',')});
     vec3 eTri(vec4 g, float esc, float rel, vec2 uv, inout vec2 nT) { int k = int(g.w + .5); vec2 u = uv / esc, dx = dFdx(u), dy = dFdy(u); vec3 c = cMed[k];
       if (uFoto > .5) { c = pow(textureGrad(tC, vec3(u, g.w), dx, dy).rgb, vec3(2.2)); nT = (textureGrad(tN, vec3(u, g.w), dx, dy).rg * 2. - 1.) * rel; }
-      return c * g.rgb * .78; }`;
-  const MOVE = `attribute float aEl, aOr, aAo; uniform highp sampler2D uE; varying vec4 vEs; varying vec4 vPo; varying float vAo; varying vec3 vNo;
-    float mover(inout vec3 p, float el, float o) { int k = int(el + .5); vec4 e0 = texelFetch(uE, ivec2(k, 0), 0), e1 = texelFetch(uE, ivec2(k, 1), 0), e2 = texelFetch(uE, ivec2(k, 2), 0); float on = e0.x, sa = e0.y, md = e0.z; vEs = vec4(e1.w, md > 3.5 && on < 1. ? on : 2., e2.x, e1.y); if (on <= 0. || sa >= 1.) return 0.;
+      return c * g.rgb * .78; }
+    /* a mesma imagem só com o miúdo: a mancha grande da foto, que se repete a cada quadro, sai na divisão pela média da vizinhança */
+    vec3 eMiudo(vec4 g, float esc, float rel, float k, vec2 uv, inout vec2 nT) { vec3 b = cMed[int(g.w + .5)] * g.rgb * .78; vec2 u = uv / esc, dx = dFdx(u), dy = dFdy(u);
+      if (uFoto < .5) return b * (1. + (eh2(floor(uv * 90.)) - .5) * .12 * (1. - smoothstep(.3, 1.2, length(fwidth(uv * 90.)))) + (eru(uv * 9.) - .5) * .14);
+      vec3 c = textureGrad(tC, vec3(u, g.w), dx, dy).rgb, m = textureLod(tC, vec3(u, g.w), 4.6).rgb; nT = (textureGrad(tN, vec3(u, g.w), dx, dy).rg * 2. - 1.) * rel;
+      return b * mix(1., clamp(pow(dot(c, vec3(.34)) / max(.02, dot(m, vec3(.34))), 2.2), .3, 2.2), k); }
+    /* linha de meia largura w: de longe ela enfraquece em vez de piscar */
+    float eLin(float d, float w, float px) { float a = px * .7 + 1e-4; return (1. - smoothstep(w - a, w + a, abs(d))) * min(1., w / a); }
+    const mat2 eGira = mat2(.80, .60, -.60, .80);
+    float enu(vec2 p) { return eru(p) * .55 + eru(eGira * p * 2.13 + 7.7) * .28 + eru(eGira * eGira * p * 4.9 + 1.3) * .17; }`;
+  const MOVE = `attribute float aEl, aOr, aAo; uniform highp sampler2D uE; varying vec4 vEs; varying vec4 vPo; varying float vAo; varying vec3 vNo; varying float vBa;
+    float mover(inout vec3 p, float el, float o) { int k = int(el + .5); vec4 e0 = texelFetch(uE, ivec2(k, 0), 0), e1 = texelFetch(uE, ivec2(k, 1), 0), e2 = texelFetch(uE, ivec2(k, 2), 0); float on = e0.x, sa = e0.y, md = e0.z; vBa = e1.x; vEs = vec4(e1.w, md > 3.5 && on < 1. ? on : 2., e2.x, e1.y); if (on <= 0. || sa >= 1.) return 0.;
       if (on < 1.) {
         if (md > .5 && md < 1.5) { float w = e1.z, q = clamp((on * (1. + w) - o) / w, 0., 1.); p.y = q <= 0. ? min(p.y, e1.x - .06) : min(p.y, mix(e1.x, e1.y, q)); }
         else if (md > 1.5 && md < 2.5) p.y = min(p.y, e1.x - .03 + .2 * max(0., floor(on * ((e1.y - e1.x) / .2 + 1.) - o)));
@@ -96,7 +106,7 @@ export async function criarEscola(ctx) {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + MOVE).replace('#include <begin_vertex>', BEGIN).replace('#include <project_vertex>', PROJ);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vEs; varying vec4 vPo; varying float vAo; varying vec3 vNo;
+      varying vec4 vEs; varying vec4 vPo; varying float vAo, vBa; varying vec3 vNo; uniform sampler2D tAlt; uniform float uObra; float aoE = 1.;
       const vec4 gM[${nM}] = vec4[](${gan.join(',')}); const vec4 pM[${nM}] = vec4[](${MATS.map(m => `vec4(${MT[m].slice(1, 5).map(F).join(',')})`).join(',')}); const float eM[${nM}] = float[](${MATS.map(m => F(MT[m][5])).join(',')});
       vec2 nEsc; vec3 tEsc, bEsc; float rEsc, mEsc; ${COMUM}`)
       .replace('#include <color_fragment>', `
@@ -104,30 +114,62 @@ export async function criarEscola(ctx) {
         int m = int(vEs.x + .5); vec4 pm = pM[m]; vec3 nG = normalize(vNo), an = abs(nG); vec2 uv; nEsc = vec2(0.);
         if (an.y > .62) { uv = vec2(vPo.x, -vPo.z); tEsc = vec3(1, 0, 0); bEsc = vec3(0, 0, -1); } else if (an.x > an.z) { float s = sign(nG.x); uv = vec2(-vPo.z * s, vPo.y); tEsc = vec3(0, 0, -s); bEsc = vec3(0, 1, 0); } else { float s = sign(nG.z); uv = vec2(vPo.x * s, vPo.y); tEsc = vec3(s, 0, 0); bEsc = vec3(0, 1, 0); }
         if (abs(vEs.x - ${im('pontalete')}) < .5) uv = uv.yx;
-        vec3 c = eTri(gM[m], pm.x, pm.y, uv, nEsc); float dv = length(vViewPosition), perto = 1. - smoothstep(9., 30., dv), lado = step(an.y, .6);
+        float dv = length(vViewPosition), perto = 1. - smoothstep(9., 30., dv), lado = step(an.y, .6), px = length(fwidth(uv)) * .7, topo = vEs.w - vPo.y;
+        bool concr = abs(vEs.x - ${im('concreto')}) < .5, blo = abs(vEs.x - ${im('bloco')}) < .5 || abs(vEs.x - ${im('bloco14')}) < .5 || abs(vEs.x - ${im('alvenaria')}) < .5, azul = abs(vEs.x - ${im('reboco_azul')}) < .5, velho = abs(vEs.x - ${im('concreto_velho')}) < .5;
+        vec3 c = concr || blo || azul || velho ? eMiudo(gM[m], pm.x, pm.y, concr ? .75 : azul ? .5 : 1., uv, nEsc) : eTri(gM[m], pm.x, pm.y, uv, nEsc);
+        float mn = enu(uv * .31 + vEs.x), mm = enu(eGira * uv * .87 + 31.);
         if (uFoto < .5) {                                                   // sem imagem: o desenho do material em conta
-          float g = efr(uv * 5.) - .5; c *= 1. + g * .16 + (eh2(floor(uv * 160.)) - .5) * .10 * perto;
-          if (abs(vEs.x - ${im('bloco')}) < .5 || abs(vEs.x - ${im('alvenaria')}) < .5) { vec2 q = uv / vec2(.4, .2); q.x += .5 * mod(floor(q.y), 2.); vec2 b = floor(q), f = fract(q); float j = max(smoothstep(.030, .012, min(f.x, 1. - f.x)), smoothstep(.055, .025, min(f.y, 1. - f.y))); c *= (.88 + .24 * eh2(b)) * (1. - .42 * j * mix(.35, 1., perto)); }
-          if (abs(vEs.x - ${im('forma')}) < .5 || abs(vEs.x - ${im('pontalete')}) < .5) c *= .86 + .28 * eru(vec2(uv.x * 1.5, uv.y * 46.));
-          if (abs(vEs.x - ${im('grama')}) < .5) c *= .62 + .76 * efr(uv * 24.);
+          if (abs(vEs.x - ${im('forma')}) < .5 || abs(vEs.x - ${im('pontalete')}) < .5) c *= .80 + .40 * eru(vec2(uv.x * 1.5, uv.y * 46.));
+          else if (abs(vEs.x - ${im('grama')}) < .5) c *= .62 + .76 * efr(uv * 24.);
+          else if (abs(vEs.x - ${im('rachao')}) < .5) { vec2 q = uv / .15 + (eru(uv * 5.) - .5) * .5, b = floor(q); float d1 = 9., d2 = 9., hb = 0.; for (int k = 0; k < 9; k++) { vec2 v = vec2(k % 3 - 1, k / 3 - 1), w = b + v; float h = eh2(w + 3.), d = length(v + vec2(h, eh2(w + 9.)) - fract(q)); if (d < d1) { d2 = d1; d1 = d; hb = h; } else d2 = min(d2, d); } c *= (.65 + .8 * hb) * mix(.30, 1., smoothstep(.02, .22, d2 - d1)); }
+          else if (!concr && !blo) c *= 1. + (efr(uv * 5.) - .5) * .16 + (eh2(floor(uv * 160.)) - .5) * .10 * perto;
         }
-        if (uFoto > .5 && abs(vEs.x - ${im('concreto')}) < .5) { vec2 lx = vec2(0.); vec3 c2 = eTri(gM[m], pm.x * 1.73, 0., uv.yx * vec2(-1., 1.) + 5.3, lx); c = mix(mix(c, c2, smoothstep(.35, .65, eru(uv * .45 + 11.))), gM[m].rgb * cMed[int(gM[m].w + .5)] * .78, .45); }
-        float mn = efr(uv * .33 + vEs.x); c *= .84 + .32 * mn;
-        if (abs(vEs.x - ${im('concreto')}) < .5 && lado > .5) {              // concreto de forma: junta das chapas a cada 1,22 × 2,44, furo dos tirantes, nata mais clara
-          vec2 q = uv / vec2(1.22, 2.44), f = fract(q); float j = max(smoothstep(.0085, .002, min(f.x, 1. - f.x)), smoothstep(.0045, .001, min(f.y, 1. - f.y))); c *= (1. - .30 * j * mix(.25, 1., perto)) * (.94 + .12 * eh2(floor(q) + 7.));
-          vec2 h = abs(fract(uv / .61) - .5) * .61; float r = length(h); c *= 1. - .55 * smoothstep(.017, .011, r) * perto; }
+        if (abs(vEs.x - ${im('rachao')}) < .5) c = mix(gM[m].rgb * cMed[int(gM[m].w + .5)] * .78, c, .62);
+        c *= .84 + .32 * mn;
+        if (concr) {
+          /* concreto de forma: chapas de 1,22 × 2,44 em pé a partir da base; cada chapa tem a sua mancha, o seu tom e os seus furos de tirante */
+          c *= .66 + .44 * mm + .26 * mn;
+          if (lado > .5) { vec2 g = vec2(uv.x / 1.22 + eh2(vec2(vBa, 3.)), (vPo.y - vBa) / 2.44), q = floor(g), f = fract(g) * vec2(1.22, 2.44), e = min(f, vec2(1.22, 2.44) - f); float h1 = eh2(q + 3.7), h2 = eh2(q + 19.3);
+            float man = enu((h1 > .5 ? eGira * uv : uv) * 1.35 + h2 * 53.); c *= (.84 + .30 * h1) * (.74 + .50 * man); c *= mix(vec3(1.), vec3(1.05, 1., .91), smoothstep(.45, .8, man) * h2);
+            float bo = min(e.x, e.y); c *= 1. - .16 * exp(-bo * 16.) * (.4 + h2);                                      // a borda da chapa puxa água: mais escura
+            float jx = eLin(e.x, .0045, px), jy = eLin(e.y, .0045, px); c *= 1. - .62 * max(jx, jy); c += .055 * eLin(e.x - .014, .006, px) * step(.35, eh2(vec2(q.x + step(.61, f.x), 5.))) * smoothstep(.35, .7, eru(vec2(q.x, vPo.y * 2.3)));   // junta e rebarba de nata
+            nEsc.x += (step(.61, f.x) * 2. - 1.) * smoothstep(.02, .0, e.x) * .35 * perto;
+            vec2 th = vec2(abs(abs(f.x - .61) - .305), abs(fract((f.y - .305) / .61 + .5) - .5) * .61); float r = length(th), fu = 1. - smoothstep(.017, .017 + px + .003, r), an2 = (1. - smoothstep(.030, .034 + px, r)) * (1. - fu); float k = min(1., .02 / px);
+            c = mix(c, c * mix(.30, .55, h2), fu * k); c *= 1. + .20 * an2 * k; c *= 1. - .20 * (1. - smoothstep(.004, .020 + px * .5, abs(abs(f.x - .61) - .305))) * step(.5, eh2(q + floor(f.y / .61) + 41.)) * smoothstep(.61, .05, mod(-(f.y - .305), .61)) * (1. - fu);   // furo, bucha e a ferrugem que desce dele
+            float cam = eLin(vPo.y - vBa - 1.30 - .5 * eh2(vec2(vBa, 9.)) - .05 * eru(vec2(uv.x * 1.7, 2.)), .012, px); c *= 1. - .24 * cam;                 // emenda de concretagem
+            vec2 bi = floor(uv * 34.); float bh = eh2(bi + 77.); c *= 1. - .45 * step(.93, bh) * (1. - smoothstep(.10, .28, length(fract(uv * 34.) - .5))) * min(1., .012 / px); }
+          else c *= 1.06;
+        }
+        if (blo && lado > .5) {
+          /* fiada de 20 cm e bloco de 40, juntas de 1 cm um pouco para dentro; cada bloco com o seu tom */
+          vec2 q = vec2(uv.x, vPo.y - vBa) / vec2(.40, .20); q.x += .5 * mod(floor(q.y), 2.); vec2 b = floor(q), d = (.5 - abs(fract(q) - .5)) * vec2(.40, .20); float hb = eh2(b + 5.3), hc = eh2(b + 31.);
+          c *= (.76 + .44 * hb) * (.82 + .36 * mm); c *= mix(vec3(1.05, .99, .90), vec3(.96, 1., 1.05), hc); c *= .90 + .20 * eru(uv * 13. + hb * 40.);
+          float j = max(eLin(d.y, .0075, px * .8), eLin(d.x, .0070, px * .8)); vec3 ma = gM[m].rgb * cMed[int(gM[m].w + .5)] * .78 * (abs(vEs.x - ${im('bloco14')}) < .5 ? .50 : .42) * (.8 + .5 * eru(uv * 3.)); c = mix(c, ma, min(1., j * 1.25));
+          nEsc.y += (step(.5, fract(q.y)) * 2. - 1.) * smoothstep(.016, .004, d.y) * .9 * perto; nEsc.x += (step(.5, fract(q.x)) * 2. - 1.) * smoothstep(.014, .004, d.x) * .8 * perto;
+        }
+        if (azul && lado > .5) {
+          /* tinta velha: desbota em manchas largas e descasca em poucos lugares, mais no pé e no topo; nada se repete */
+          c *= .72 + .56 * mm; c = mix(c, c * vec3(1.35, 1.12, .98) + .012, smoothstep(.50, .80, mn));
+          float al = vPo.y - vBa, d1 = enu(uv * 1.15 + 71.) + .30 * (eru(eGira * uv * 9.) - .5), bei = .10 * exp(-al * 3.) + .07 * exp(-topo * 5.); float de = smoothstep(.775, .795, d1 + bei); c = mix(c, vec3(.165, .158, .145) * (.65 + .6 * efr(uv * 6.)), de); c *= 1. - .35 * smoothstep(.735, .775, d1 + bei) * (1. - de);
+        }
+        if (velho) c *= .62 + .72 * mm;
         if (abs(vEs.x - ${im('tapume')}) < .5 && lado > .5) { float o = sin(uv.x * 42.); nEsc.x += cos(uv.x * 42.) * .55; c *= .90 + .10 * o; }
         if (abs(vEs.x - ${im('cerquite')}) < .5) { vec2 f = abs(fract(uv / .055) - .5); if (dv < 26. && max(f.x, f.y) < .33) discard; }
         if (abs(vEs.x - ${im('podotatil')}) < .5 && an.y > .6) { vec2 d = fract(uv / .05) - .5; float r = length(d); nEsc += d * 3. * smoothstep(.40, .30, r) * perto; c *= .86 + .22 * smoothstep(.36, .22, r); }
-        if (lado > .5) { float pe = vPo.y - vEs.w; float es = eM[m] * .55 * smoothstep(-1.7 * eru(vec2(uv.x * 2.2, 3.7)), 0., pe) * smoothstep(.35, .8, eru(vec2(uv.x * 9., uv.y * .4))); c *= 1. - es; }
-        c = mix(c, vec3(.225, .125, .075) * (.7 + .6 * mn), pm.w * .55 * smoothstep(.42, .10, vAo) * lado);           // pé respingado de terra
+        if (lado > .5) {                                                       // chuva que escorre do topo: fios de comprimento e força diferentes
+          float s1 = eru(vec2(uv.x * 6.5, 3.7 + vEs.x)), s2 = eru(vec2(uv.x * 19., 8.1)), s3 = eru(vec2(uv.x * 1.1, 5.)), L = .25 + 2.1 * s3 * s1; float fio = smoothstep(.42, .80, s1 * .7 + s2 * .42 + (eru(vec2(uv.x * 31., uv.y * .7)) - .5) * .22) * smoothstep(L, L * .15, topo);
+          c *= 1. - eM[m] * 1.05 * fio * vec3(.92, 1., 1.06); c *= 1. - eM[m] * .55 * exp(-max(0., topo) * 9.) * (.4 + .6 * s2); }
+        /* pé sujo: a altura é contada do chão que está ali naquele dia (tAlt), e não da base da peça */
+        vec2 qa = vec2(vPo.x + nG.x * .3 - (${F(P.chao.x)}), ${F(P.chao.z)} - vPo.z - nG.z * .3) / ${F(P.chao.passo)} + .5; float pe = vPo.y - texture2D(tAlt, qa / vec2(${F(P.chao.w)}, ${F(P.chao.h)})).r;
+        { float al = .10 + .30 * eru(vec2(uv.x * 2.1, 4.)) + .16 * eru(vec2(uv.x * 9., 6.)), b = smoothstep(al, al * .12, pe), go = smoothstep(.62, .70, eru(uv * 26.)) * smoothstep(al * 2.6, al * .5, pe); c = mix(c, (azul ? vec3(.085, .070, .058) : vec3(.170, .078, .046)) * (.65 + .6 * mm), pm.w * lado * min(1., 1.2 * b + .4 * go) * mix(.45, 1., uObra)); }
+        aoE = mix(vAo, .50 + .50 * vAo, uObra);                                 // a sombra do ambiente foi medida com tudo reaterrado; em obra a fundação está à vista
         diffuseColor.rgb = c; rEsc = clamp(.98 - pm.z * .75, .28, 1.); mEsc = pm.z > .7 ? .65 : 0.;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rEsc;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mEsc;')
       .replace('#include <normal_fragment_maps>', '{ vec3 n = normalize(tEsc * nEsc.x + bEsc * nEsc.y + normalize(vNo)); normal = normalize((viewMatrix * vec4(n, 0.)).xyz) * faceDirection; }')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vAo; reflectedLight.indirectSpecular *= vAo * vAo;')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= aoE; reflectedLight.indirectSpecular *= aoE * aoE;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(.42, .19, .02) * vEs.z;');
   };
-  material.customProgramCacheKey = () => 'escola-1';
+  material.customProgramCacheKey = () => 'escola-2';
   const fundo = guarda(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }));
   fundo.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + MOVE).replace('#include <begin_vertex>', BEGIN).replace('#include <project_vertex>', PROJ); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vEs; varying vec4 vPo;').replace('#include <map_fragment>', `if (vPo.w > vEs.y || abs(vEs.x - ${im('cerquite')}) < .5) discard;`); };
   fundo.customProgramCacheKey = () => 'escola-fundo';
@@ -142,43 +184,116 @@ export async function criarEscola(ctx) {
   malha(P.malha, 'escola_pronta');
 
   /* ---------- o chão: só a área que a obra da escola mexe ---------- */
-  const T = P.chao, NC = T.w * T.h, alt = new Float32Array(NC), nivel = [T.h0, T.h1, T.h2], pesos = new Uint8Array(NC * 4);
-  const lo = {}, hi = {}; for (const f of [5, 6]) { lo[f] = new Float32Array(T.h).fill(1e9); hi[f] = new Float32Array(T.h).fill(-1e9); for (let i = 0; i < NC; i++) if (T.fa[i] === f && T.ca[i] && T.h2[i] > T.h1[i]) { const r = i / T.w | 0; for (let k = Math.max(0, r - 6); k <= Math.min(T.h - 1, r + 6); k++) { lo[f][k] = Math.min(lo[f][k], T.h1[i]); hi[f][k] = Math.max(hi[f][k], T.h2[i]); } } }
-  const chaoG = guarda(new THREE.BufferGeometry()), pos = new Float32Array(NC * 3); for (let i = 0; i < NC; i++) { pos[i * 3] = T.x + (i % T.w) * T.passo; pos[i * 3 + 2] = T.z - (i / T.w | 0) * T.passo; }
-  const quadro = i => i % T.w < T.w - 1 && (i / T.w | 0) < T.h - 1, dentro = i => T.zona[i] | T.zona[i + 1] | T.zona[i + T.w] | T.zona[i + T.w + 1], Q = new Uint8Array(NC); { const I = []; for (let i = 0; i < NC; i++) if (quadro(i) && dentro(i)) { Q[i] = 1; const a = i, b = i + 1, c = i + T.w, d = c + 1; I.push(a, b, c, b, d, c); } chaoG.setIndex(I); }
-  chaoG.setAttribute('position', new THREE.BufferAttribute(pos, 3)); chaoG.setAttribute('aS', new THREE.BufferAttribute(pesos, 4, true));
+  const T = P.chao, W = T.w, NC = W * T.h, alt = new Float32Array(NC), pesos = new Uint8Array(NC * 4), solta = new Float32Array(NC * 2), X = new Float32Array(NC);
+  const quadro = i => i % W < W - 1 && (i / W | 0) < T.h - 1;
+  /* A PISTA É A DE PROJETO, SEMPRE. O chão antigo está até 3 m acima dela: onde ele encosta, entra o corte (2 na vertical para 1
+     na horizontal), que nasce exatamente na beira da pista — a coluna da grade mais próxima é levada até a linha dela, e a borda
+     sai reta em vez de dentada. Isto é só o encosto do terreno; as cotas da escavação e dos muros são as do 4D. */
+  const beira = new Int32Array(T.h), zona = Uint8Array.from(T.zona), fp = new Uint8Array(NC), H0 = Float32Array.from(T.h0), H1 = Float32Array.from(T.h1), HP = new Float32Array(NC), CA = Uint8Array.from(T.ca);
+  for (let i = 0; i < NC; i++) X[i] = T.x + (i % W) * T.passo;
+  for (let r = 0; r < T.h; r++) { const o = r * W, b = Math.round((T.borda[r] - T.x) / T.passo); beira[r] = b; let c = 0; while (c < W && !(T.zona[o + c] && c >= b)) c++;
+    if (b > 0 && b < W - 1) { X[o + b] = T.borda[r]; if (c < W && c > b && c - b <= 5) for (let k = b; k < c; k++) { zona[o + k] = 1; CA[o + k] = T.ca[o + c]; } }   // da guia até a zona faltam centímetros: sem isto sobra uma lasca de guia
+    for (let k = 0, u = 0; k < W; k++) { const f = T.fa[o + k]; if (f >= 7 && f <= 9) u = f; fp[o + k] = f >= 7 && f <= 9 ? f : u; } }
+  const rua = i => X[i] < T.borda[i / W | 0] + .01 && (T.cobre[i] & 2 || i % W === beira[i / W | 0]), fixo = i => rua(i) || (T.cobre[i] && !zona[i]), solo1 = i => T.cobre[i] ? T.piso[i] : NaN;
+  const nivelRua = new Float32Array(T.h); for (let r = 0; r < T.h; r++) { let v = NaN; for (let c = Math.min(W - 1, beira[r]); c >= 0 && Number.isNaN(v); c--) if (T.cobre[r * W + c] & 2) v = T.piso[r * W + c]; nivelRua[r] = v; }
+  { const src = new Int32Array(NC).fill(-1), D = new Float32Array(NC).fill(1e9), d2 = (i, j) => Math.hypot(X[i] - X[j], ((i / W | 0) - (j / W | 0)) * T.passo), tenta = (i, j) => { if (src[j] >= 0) { const d = d2(i, src[j]); if (d < D[i]) { D[i] = d; src[i] = src[j]; } } };
+    for (let i = 0; i < NC; i++) if (fixo(i)) { src[i] = i; D[i] = 0; }
+    for (let r = 0; r < T.h; r++) for (let c = 0; c < W; c++) { const i = r * W + c; if (c) tenta(i, i - 1); if (r) { tenta(i, i - W); if (c) tenta(i, i - W - 1); if (c < W - 1) tenta(i, i - W + 1); } }
+    for (let r = T.h - 1; r >= 0; r--) for (let c = W - 1; c >= 0; c--) { const i = r * W + c; if (c < W - 1) tenta(i, i + 1); if (r < T.h - 1) { tenta(i, i + W); if (c) tenta(i, i + W - 1); if (c < W - 1) tenta(i, i + W + 1); } }
+    const cota = i => rua(i) ? (T.cobre[i] & 2 ? T.piso[i] : nivelRua[i / W | 0]) : T.piso[i];
+    for (let i = 0; i < NC; i++) { const r = i / W | 0, na = i % W === beira[r];
+      if (fixo(i)) { const y = cota(i) - (na ? .012 : .06); H0[i] = H1[i] = HP[i] = y; T.h2[i] = na ? y : Math.min(T.h2[i], y); continue; }
+      HP[i] = T.cobre[i] ? T.piso[i] - .008 : T.h2[i] + .14; if (!zona[i]) { continue; }
+      const teto = src[i] >= 0 ? cota(src[i]) + 2 * D[i] : 1e9; H0[i] = Math.min(H0[i], teto);
+      if (T.cobre[i] || (!T.cobre[i] && (T.fa[i] === 7 || T.fa[i] === 8) && src[i] >= 0 && D[i] < 4)) { const L = T.cobre[i] ? T.piso[i] : T.h2[i]; H1[i] = Math.min(H1[i], teto, L - .16); } else H1[i] = Math.min(H1[i], teto);
+      if (!T.cobre[i] && (T.fa[i] === 7 || T.fa[i] === 8)) { let v = NaN; for (let k = 1; k < 9 && Number.isNaN(v); k++) v = solo1(i - k); if (Math.abs(HP[i] - v) < .3) HP[i] = v - .004; } }   // encosta no passeio do app sem degrau
+    /* a face do corte não é um plano: barriga e bocado de concha, só para dentro do barranco */
+    const E = Float32Array.from(H1); for (let i = W + 1; i < NC - W - 1; i++) if (CA[i] && zona[i] && !fixo(i) && !T.cobre[i]) { const g = Math.hypot(E[i + 1] - E[i - 1], E[i + W] - E[i - W]) / (2 * T.passo), x = X[i], z = (i / W | 0) * T.passo; const s = Math.sin(x * 5.1 + Math.sin(z * 1.7) * 2) * Math.sin(z * 5.7 + 1.3 * Math.sin(x * 2.3)); H1[i] -= Math.min(1, g) * Math.min(1, Math.max(0, H0[i] - E[i])) * (.05 + .05 * s); }
+  }
+  const lo = {}, hi = {}; for (const f of [5, 6]) { lo[f] = new Float32Array(T.h).fill(1e9); hi[f] = new Float32Array(T.h).fill(-1e9); for (let i = 0; i < NC; i++) if (T.fa[i] === f && CA[i] && T.h2[i] > H1[i]) { const r = i / W | 0; for (let k = Math.max(0, r - 6); k <= Math.min(T.h - 1, r + 6); k++) { lo[f][k] = Math.min(lo[f][k], H1[i]); hi[f][k] = Math.max(hi[f][k], T.h2[i]); } } }
+  const chaoG = guarda(new THREE.BufferGeometry()), pos = new Float32Array(NC * 3); for (let i = 0; i < NC; i++) { pos[i * 3] = X[i]; pos[i * 3 + 2] = T.z - (i / W | 0) * T.passo; }
+  const dentro = i => zona[i] | zona[i + 1] | zona[i + W] | zona[i + W + 1], naRua = i => [i + 1, i + W + 1].every(j => rua(j) && j % W < beira[j / W | 0]), Q = new Uint8Array(NC); { const I = []; for (let i = 0; i < NC; i++) if (quadro(i) && dentro(i)) { Q[i] = 1; if (naRua(i)) continue; const a = i, b = i + 1, c = i + W, d = c + 1; I.push(a, b, c, b, d, c); } chaoG.setIndex(I); }
+  chaoG.setAttribute('position', new THREE.BufferAttribute(pos, 3)); chaoG.setAttribute('aS', new THREE.BufferAttribute(pesos, 4, true)); chaoG.setAttribute('aH', new THREE.BufferAttribute(solta, 2));
   // onde este chão manda, o terreno do modelo e o do entorno não desenham (máscara lida no fragmento)
-  const masc = new Uint8Array(NC); for (let i = 0; i < NC; i++) if (quadro(i)) masc[i] = Q[i] ? 255 : 0; const tMasc = guarda(new THREE.DataTexture(masc, T.w, T.h, THREE.RedFormat, THREE.UnsignedByteType)); tMasc.unpackAlignment = 1; tMasc.minFilter = tMasc.magFilter = THREE.NearestFilter; tMasc.needsUpdate = true;
+  const imagem = (d, f) => { const x = guarda(new THREE.DataTexture(d, W, T.h, THREE.RedFormat, THREE.UnsignedByteType)); x.unpackAlignment = 1; x.minFilter = x.magFilter = f; x.needsUpdate = true; return x; };
+  const tMasc = imagem(Q.map(v => v * 255), THREE.NearestFilter);
+  // e onde o passeio daquele dia ainda não foi feito, o passeio pronto do modelo também não (um valor por ponto da grade, lido com interpolação: a borda sai reta)
+  const semPasseio = new Uint8Array(NC), tPas = imagem(semPasseio, THREE.LinearFilter);
+  /* o que é da calçada antiga e cairia em cima da pista de projeto: encosta na beira dela, ou some se estava inteiro lá */
+  const naPista = new Set();
+  function foraDaPista(M) {
+    const n = new Map(), alvo = new Set(J.elems.map((e, k) => /^(MURETA_EX_N1|MURETA_EX_N2|MURETA_GRAF|LIXEIRA|RAMPA_EX|RAMPA_EX_PAR|CORR_EX|ESC_EX)$/.test(e.id) ? k : -1));
+    for (let i = 0; i < M.nv; i++) { const k = M.el[i]; if (!alvo.has(k)) continue; const r = Math.max(0, Math.min(T.h - 1, Math.round((T.z - M.p[i * 3 + 2]) / T.passo))), x = T.borda[r] + .02, q = n.get(k) || [0, 0]; q[0]++; if (M.p[i * 3] < x) { M.p[i * 3] = x; q[1]++; } n.set(k, q); }
+    for (const [k, [a, b]] of n) if (b > a * .8) naPista.add(k);
+    /* o cerquite foi posto no chão antigo: aqui ele desce (ou sobe) até o piso que está de fato embaixo dele */
+    const cerca = new Set(J.elems.map((e, k) => /^CERQ_/.test(e.id) ? k : -1)), dif = i => (T.cobre[i] ? T.piso[i] : H0[i]) - T.h0[i];
+    for (let i = 0; i < M.nv; i++) { if (!cerca.has(M.el[i])) continue; const x = lim((M.p[i * 3] - T.x) / T.passo, 0, W - 1.01), z = lim((T.z - M.p[i * 3 + 2]) / T.passo, 0, T.h - 1.01), c = x | 0, r = z | 0, u = x - c, v = z - r, o = r * W + c; M.p[i * 3 + 1] += (dif(o) * (1 - u) + dif(o + 1) * u) * (1 - v) + (dif(o + W) * (1 - u) + dif(o + W + 1) * u) * v; }
+  }
   const mChao = guarda(new THREE.MeshStandardMaterial({ roughness: .97, side: THREE.DoubleSide })), solo = (c, a) => `vec4(${a.map((v, i) => F(v / J.tex[c][i])).join(',')},${CAM.indexOf(c)}.)`;
   mChao.onBeforeCompile = s => { Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aS; varying vec4 vS; varying vec3 vPo, vNo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = aS; vPo = position; vNo = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vS; varying vec3 vPo, vNo; vec2 nEsc;\n' + COMUM).replace('#include <color_fragment>', `
-        vec3 an = abs(normalize(vNo)); vec2 uv = an.y > .55 ? vec2(vPo.x, -vPo.z) : an.x > an.z ? vec2(vPo.z, vPo.y) : vPo.xy, na, nb, nc; float r = efr(vPo.xz * 1.3), rb = efr(vPo.xz * 6.);
-        vec3 gr = eTri(${solo('grama', SOLO.grama)}, 1.6, 1.4, uv, na), co = eTri(${solo('corte', SOLO.corte)}, 2.4, 1.6, uv, nb), at = eTri(${solo('aterro', SOLO.aterro)}, 2.2, 1.5, uv, nc);
-        if (uFoto < .5) { gr *= .62 + .76 * efr(uv * 22.); co *= .72 + .56 * efr(vec2(uv.x * 9., uv.y * 2.)); at *= .78 + .44 * efr(uv * 7.); }
-        gr *= mix(vec3(.80, .90, .85), vec3(1.25, 1.12, 1.), r); co *= .8 + .4 * r; at *= .82 + .36 * r;
-        float kp = smoothstep(.45, .55, vS.x); float kc = smoothstep(.35, .65, vS.y + (rb - .5) * .5), ka = smoothstep(.35, .65, vS.z + (rb - .5) * .5), kg = smoothstep(.30, .62, vS.w + (rb - .5) * .55);
-        vec3 c = mix(gr * vec3(1.05, .96, .9), co, kc); nEsc = mix(na, nb, kc); c = mix(c, at, ka); nEsc = mix(nEsc, nc, ka); c = mix(c, gr, kg); nEsc = mix(nEsc, na, kg); { vec2 np; vec3 cp = eTri(${solo('piso', MT.piso[6])}, 1.8, 1.2, vec2(vPo.x, -vPo.z), np); c = mix(c, cp * (.88 + .24 * r), kp); nEsc = mix(nEsc, np, kp); } diffuseColor.rgb = c;`)
-      .replace('#include <normal_fragment_maps>', '{ vec3 g = normalize(vNo), tx = normalize(vec3(g.y, -g.x, 0.)), tz = cross(tx, g); normal = normalize((viewMatrix * vec4(normalize(g + tx * nEsc.x + tz * nEsc.y), 0.)).xyz); }'); };
-  mChao.customProgramCacheKey = () => 'escola-chao';
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aS; attribute vec2 aH; varying vec4 vS; varying vec2 vH; varying vec3 vPo, vNo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = aS; vH = aH; vPo = position; vNo = normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vS; varying vec2 vH; varying vec3 vPo, vNo; vec2 nEsc; float aoC = 1.;\n' + COMUM).replace('#include <color_fragment>', `
+        vec3 N = normalize(vNo), an = abs(N); bool xz = an.x > an.z; vec2 uv = an.y > .55 ? vec2(vPo.x, -vPo.z) : xz ? vec2(vPo.z, vPo.y) : vPo.xy, na, nb, nc; float r = efr(vPo.xz * 1.3), rb = efr(vPo.xz * 6.), g1 = enu(vPo.xz * .37 + 5.), px = length(fwidth(vPo)) * .7;
+        float prof = vH.x - vPo.y, u = xz ? vPo.z : vPo.x, face = 1. - smoothstep(.66, .93, an.y), dv = length(vViewPosition);
+        vec3 gr = eTri(${solo('grama', SOLO.grama)}, 1.6, 1.4, uv, na), at = eMiudo(${solo('aterro', SOLO.aterro)}, 2.2, 1.3, .8, uv, nc);
+        if (uFoto < .5) gr *= .62 + .76 * efr(uv * 22.);
+        gr *= mix(vec3(.80, .90, .85), vec3(1.25, 1.12, 1.), r);
+        /* o CORTE: terra preta com raiz em cima, argila vermelha, e embaixo o solo de alteração mosqueado; as divisas ondulam ao longo da face */
+        vec3 co = eMiudo(${solo('corte', SOLO.corte)}, 2.4, .35, .38, uv, nb);
+        float pf = prof + (eru(vec2(u * .55, 3.)) - .5) * .55 + (eru(vec2(u * 2.3, 9.)) - .5) * .16 + (enu(vec2(u, vPo.y) * 3.1) - .5) * .12;
+        vec3 ca = vec3(.262, .096, .056), cb = mix(vec3(.350, .135, .058), vec3(.285, .095, .050), smoothstep(.4, .6, enu(vec2(u, vPo.y) * 1.9))), cc = mix(vec3(.335, .150, .088), vec3(.285, .100, .060), smoothstep(.30, .70, enu(vec2(u * .55, vPo.y * 1.7) + 9.) * .75 + enu(vec2(u, vPo.y) * 4.3) * .25));
+        vec3 st = mix(mix(ca * .72, vec3(.066, .040, .026), smoothstep(.15, .6, face)), ca, smoothstep(.24, .36, pf)); st = mix(st, cb, smoothstep(1.15, 1.40, pf)); st = mix(st, cc, smoothstep(2.35, 2.65, pf));
+        st *= 1. - .34 * eLin(pf - 1.27, .035, px) - .28 * eLin(pf - 2.5, .03, px); st = mix(st, vec3(.42, .30, .20), .6 * eLin(pf - 1.92 - .1 * eru(vec2(u * 1.3, 1.)), .022, px) * smoothstep(.35, .6, eru(vec2(u * .9, 7.))));   // veio claro de quartzo
+        st = mix(mix(ca, cc, smoothstep(1.2, 2.6, prof)), st, smoothstep(.05, .5, face)); co *= st / vec3(.262, .096, .056);
+        /* marcas da concha: puxadas de 90 cm de largura com cinco dentes, cada uma com o seu começo, a sua força e o seu desvio */
+        { float bx = floor(u / .92 + .25 * eru(vec2(vPo.y * .8, 2.))), h = eh2(vec2(bx, 4.)), by = floor(vPo.y / 1.15 + h * 7.), h2 = eh2(vec2(bx, by)), ly = fract(vPo.y / 1.15 + h * 7.), lx = fract(u / .92 + .25 * eru(vec2(vPo.y * .8, 2.)));
+          float w = (lx + (ly - .5) * (h2 - .5) * .30) * 5., k = abs(fract(w) - .5) * 2., vivo = min(1., face * 1.6) * smoothstep(.04, .22, prof) * smoothstep(.25, .95, h2) * (1. - smoothstep(.25, .8, fwidth(u) * 5.5)) * (.45 + .55 * smoothstep(.30, .55, eru(vec2(u * 2.7, vPo.y * 3.3))));
+          float sul = smoothstep(.35, .95, k); co *= 1. - .40 * sul * vivo; co *= 1. + .12 * smoothstep(.45, .05, k) * vivo; nb.x += (step(.5, fract(w)) * 2. - 1.) * .5 * smoothstep(.2, .8, k) * vivo;
+          co *= 1. - .26 * vivo * (1. - smoothstep(.0, .06, ly)); co *= 1. - .16 * vivo * (1. - smoothstep(.0, .08, min(lx, 1. - lx))); co *= mix(1., (.88 + .20 * h2) * (.62 + .76 * enu(vec2(u * .45, vPo.y * .8) + 17.)), face); }
+        /* o fundo: rasto de esteira, terra solta e umidade no pé */
+        { float cx = vPo.x + .55 * sin(vPo.z * .21) + .3 * sin(vPo.z * .47 + 2.), b = abs(fract(cx / 2.7) - .5) * 2.7, faixa = smoothstep(.62, .68, b) * smoothstep(1.12, 1.06, b) * smoothstep(.38, .56, eru(vPo.xz * .5 + 3.)), sp = fract(vPo.z / .19 + .15 * sin(cx * 9.)), pl = (1. - face) * smoothstep(.15, .5, prof) * (1. - smoothstep(.25, .8, fwidth(vPo.z) * 5.));
+          co *= 1. - .48 * pl * faixa * smoothstep(.50, .70, sp) * (1. - smoothstep(.9, 1., sp)); co *= 1. - .20 * pl * faixa; nb.y += pl * faixa * (smoothstep(.5, .6, sp) - smoothstep(.6, .8, sp)) * .6;
+          co *= mix(vec3(1.), vec3(1.10, .97, .88) * (.50 + 1.0 * g1) * (.78 + .44 * enu(vPo.xz * 1.7 + 3.)), 1. - face * .6); co = mix(co, co * vec3(.66, .56, .50), smoothstep(.56, .66, enu(vPo.xz * .55 + 40.)) * (1. - face)); vec2 t = vPo.xz * 7., tb = floor(t); float to = eh2(tb), bo = smoothstep(.40, .22, length(fract(t) - .5 + (vec2(eh2(tb + 3.), eh2(tb + 8.)) - .5) * .5)) * step(.80 - .35 * vH.y, to) * (1. - smoothstep(.2, .7, fwidth(t.x) + fwidth(t.y))); co *= 1. + bo * (1. - face) * .35 * (to * 2. - 1.1); }
+        co *= .86 + .28 * r; co *= 1. - .30 * smoothstep(.2, 1., vH.y) * (1. - face);
+        /* reaterro: camadas de 30 cm, a de cima ainda marcada pelo rolo */
+        at *= .80 + .40 * r; at *= mix(1., .84 + .22 * eh2(vec2(floor(vPo.y / ${F(.30)} + .15 * eru(vec2(u, 3.))), 2.)), face); at *= 1. - .30 * face * eLin(fract(vPo.y / ${F(.30)} + .15 * eru(vec2(u, 3.))) * .3 - .02, .018, px); at *= mix(.90 + .20 * smoothstep(.35, .65, eru(vec2(vPo.x * .9, vPo.z * .12))), 1., face);
+        float kp = smoothstep(.45, .55, vS.x), kb = smoothstep(.45, .55, vS.y), kc = smoothstep(.02, .10, prof + (rb - .5) * .10), ka = smoothstep(.35, .65, vS.z + (rb - .5) * .5), kg = smoothstep(.30, .62, vS.w + (rb - .5) * .55);
+        vec3 c = mix(gr * vec3(1.05, .96, .9), co, kc); nEsc = mix(na, nb, kc); c = mix(c, at, ka); nEsc = mix(nEsc, nc, ka); c = mix(c, gr, kg); nEsc = mix(nEsc, na, kg);
+        if (kb > 0.) { vec2 nr; vec3 cr = eTri(${solo('rachao', [.33, .32, .30])}, .55, .9, vec2(vPo.x, -vPo.z), nr); if (uFoto < .5) cr *= .7 + .6 * eh2(floor(vPo.xz * 28.)); c = mix(c, cr * (.8 + .4 * r), kb); nEsc = mix(nEsc, nr, kb); }
+        if (kp > 0.) { vec2 np; vec3 cp = eTri(${solo('piso', MT.piso[6])}, 1.8, 1.2, vec2(vPo.x, -vPo.z), np); c = mix(c, cp * (.88 + .24 * r), kp); nEsc = mix(nEsc, np, kp); }
+        aoC = 1. - .45 * vH.y * (1. - kp); diffuseColor.rgb = c;`)
+      .replace('#include <normal_fragment_maps>', '{ vec3 g = normalize(vNo), tx = xz ? vec3(0., 0., 1.) : vec3(1., 0., 0.); if (an.y > .55) tx = vec3(1., 0., 0.); tx = normalize(tx - g * dot(tx, g)); vec3 tz = cross(tx, g); if (an.y > .55 ? tz.z > 0. : tz.y < 0.) tz = -tz; normal = normalize((viewMatrix * vec4(normalize(g + tx * nEsc.x + tz * nEsc.y), 0.)).xyz); }')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= aoC; reflectedLight.indirectSpecular *= aoC;'); };
+  mChao.customProgramCacheKey = () => 'escola-chao-2';
   const chao = new THREE.Mesh(chaoG, mChao); chao.name = 'escola_chao'; chao.receiveShadow = true; chao.castShadow = true; grupo.add(chao);
-  const WD = .35, CAPA = .30;
+  const viz = new Int32Array(NC).fill(-1); for (let i = W; i < NC - W; i++) if (!T.cobre[i]) viz[i] = [i - 1, i - W, i - W - 1, i + 1, i + W, i - 2].find(j => T.cobre[j]) ?? -1;
+  const WD = .35, CAPA = .30, meia = THREE.DataUtils.toHalfFloat;
   function terra() {
-    const Pj = J.janelas.map(janela), gD = pl.B.A08, gT = J.janelas[11], pg = { 5: t == null ? 1 : lim((Pj[5] - .985) / .015), 6: Pj[11] };
+    const Pj = J.janelas.map(janela), pg = { 5: t == null ? 1 : lim((Pj[5] - .985) / .015), 6: Pj[11] };
     for (let i = 0; i < NC; i++) {
-      const ph = T.ph[i] / 255 * (1 - WD), ca = T.ca[i], fa = T.fa[i], r = i / T.w | 0; let y = T.h0[i], cor = 0, ate = 0, gra = 0, pis = 0;
-      if (ca) { const p = lim((Pj[ca] - ph) / WD); y += (T.h1[i] - y) * p; cor = p; }
-      if (fa) { const p = lim((Pj[fa] - ph) / WD), h2 = T.h2[i]; if ((fa === 5 || fa === 6) && ca && h2 >= T.h1[i]) { if (p > 0) { const b = lo[fa][r], q = (hi[fa][r] - b) * p / CAPA, k = Math.floor(q); y = p >= 1 ? h2 : Math.max(y, Math.min(h2, b + (k + sua(lim((q - k) / .3))) * CAPA)); ate = 1; } } else { y += (h2 - y) * p; if (p > .5) { pis = 1; if (fa < 9 && !T.cobre[i]) y += .14; } } /* a grade guarda o fundo da calçada: 14 cm de base e placa */ if ((fa === 5 || fa === 6) && pg[fa] > 0 && p >= 1) gra = ph / (1 - WD) < pg[fa] * 1.02 ? 1 : 0; }
+      const ph = T.ph[i] / 255 * (1 - WD), ca = CA[i], fa = T.fa[i], r = i / W | 0; let y = H0[i], ate = 0, gra = 0, pis = 0, bri = 0, sem = 0;
+      if (ca) y += (H1[i] - y) * lim((Pj[ca] - ph) / WD);
+      if (fixo(i)) { y = H1[i]; if (!(T.cobre[i] & 2)) pis = 1; }                                                 // pista, ou passeio que esta obra não toca
+      else if (T.cobre[i] && zona[i]) {                                       // a faixa do passeio: terra, base de brita, piso — e, pronto, o passeio do modelo do app volta (a grade fica 6 cm por baixo)
+        const p = t == null ? 1 : lim((Pj[fp[i] || 7] - ph) / WD); if (p >= 1) { y = T.h2[i]; pis = 1; } else { sem = 1; if (p > 0) { y += (HP[i] - .09 - y) * lim(p / .45); bri = p > .30 ? 1 : 0; if (p > .6) { y = HP[i]; pis = 1; } } }
+      } else if (fa) { const p = lim((Pj[fa] - ph) / WD), h2 = T.h2[i]; if ((fa === 5 || fa === 6) && ca && h2 >= H1[i]) { if (p > 0) { const b = lo[fa][r], q = (hi[fa][r] - b) * p / CAPA, k = Math.floor(q); y = p >= 1 ? h2 : Math.max(y, Math.min(h2, b + (k + sua(lim((q - k) / .3))) * CAPA)); ate = 1; } }
+        else { const f = (fa === 7 || fa === 8) && zona[i] ? HP[i] : h2; y += (f - y) * p; if (p > .5) pis = 1; else if (p > .2 && fa < 9) bri = 1; } if ((fa === 5 || fa === 6) && pg[fa] > 0 && p >= 1) gra = ph / (1 - WD) < pg[fa] * 1.02 ? 1 : 0; }
       if (t == null && !fa && ca) { y = T.h2[i]; ate = 1; }
-      alt[i] = y; pos[i * 3 + 1] = y; pesos[i * 4] = pis * 255; pesos[i * 4 + 1] = cor * 255; pesos[i * 4 + 2] = ate * 255; pesos[i * 4 + 3] = gra * 255;
+      if (i % W <= beira[r] && i % W > beira[r] - 3) sem = t == null ? 0 : semPasseioDaLinha(r, Pj);
+      if (i % W === beira[r]) pis = sem ? 0 : 1;
+      alt[i] = y; pos[i * 3 + 1] = y; pesos[i * 4] = pis * 255; pesos[i * 4 + 1] = bri * 255; pesos[i * 4 + 2] = ate * 255; pesos[i * 4 + 3] = gra * 255; semPasseio[i] = sem * 255; hAlt[i] = meia(y);
     }
-    chaoG.attributes.position.needsUpdate = chaoG.attributes.aS.needsUpdate = true; chaoG.computeVertexNormals(); chaoG.computeBoundingSphere();
+    for (let i = 0; i < NC; i++) if (zona[i] && !T.cobre[i]) semPasseio[i] = viz[i] < 0 ? 255 : semPasseio[viz[i]];   // o tátil da rampa que saiu do modelo (a da escola tem o seu) some sempre; a beira do passeio acompanha a vizinha
+    for (let i = 0; i < NC; i++) { const c = i % W, r = i / W | 0; let m = 0; if (zona[i] && c > 3 && r > 3 && c < W - 4 && r < T.h - 4) m = Math.max(alt[i - 1], alt[i + 1], alt[i - W], alt[i + W], alt[i - 3], alt[i + 3], alt[i - 3 * W], alt[i + 3 * W]) - alt[i]; solta[i * 2] = fixo(i) ? alt[i] + .16 : H0[i]; solta[i * 2 + 1] = lim(m * 1.1 - .15); }   // pé do corte: sombra, torrão e umidade
+    chaoG.attributes.position.needsUpdate = chaoG.attributes.aS.needsUpdate = chaoG.attributes.aH.needsUpdate = tPas.needsUpdate = tAlt.needsUpdate = true; chaoG.computeVertexNormals(); chaoG.computeBoundingSphere();
   }
+  /* do lado da pista não há passeio para esconder: ali a máscara repete a da beira, para a guia sair inteira, até a face dela */
+  const semPasseioDaLinha = (r, Pj) => { const i = r * W + Math.max(0, beira[r]) + 1, p = lim((Pj[fp[i] || 7] - T.ph[i] / 255 * (1 - WD)) / WD); return zona[i] && T.cobre[i] && p < 1 ? 1 : 0; };
 
   /* ---------- a obra: o que só existe durante a construção ---------- */
   let obra = null, barras = [];
   function trazObra() {
-    return obra ??= Promise.all([lerPacote(base + 'obra.bin'), lerPacote(base + 'ferro.bin')]).then(([O, B]) => { if (morto) return; malha(O.malha, 'escola_obra');
+    return obra ??= Promise.all([lerPacote(base + 'obra.bin'), lerPacote(base + 'ferro.bin')]).then(([O, B]) => { if (morto) return; foraDaPista(O.malha); malha(O.malha, 'escola_obra');
       const cil = guarda(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true)), mB = guarda(new THREE.MeshStandardMaterial({ color: new THREE.Color(.20, .13, .095), roughness: .75, metalness: .25 }));
       mB.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 iA, iB; attribute float iO; attribute vec2 iE;\n${MOVE.replace('attribute float aEl, aOr, aAo;', '')}`)
         .replace('#include <beginnormal_vertex>', 'vec3 ei = normalize(iB - iA), la = normalize(cross(ei, abs(ei.y) < .9 ? vec3(0., 1., 0.) : vec3(1., 0., 0.))), lb = cross(ei, la); vec3 objectNormal = la * normal.x + lb * normal.z;')
@@ -189,7 +304,7 @@ export async function criarEscola(ctx) {
       if (t != null) aplica(); }).catch(e => { obra = null; throw e; });
   }
   function aplica() {
-    J.elems.forEach((e, k) => { const a = k * 4, on = t == null ? (e.p === 'pronto' ? 1 : 0) : e.on ? prog(e.on) : 1, of = e.off ? (t == null ? 1 : prog(e.off)) : 0; aE[a] = on; aE[a + 1] = of; aE[(512 + k) * 4] = t != null && ((on > 0 && on < 1) || (of > 0 && of < 1)) ? .22 : 0; }); tE.needsUpdate = true;
+    J.elems.forEach((e, k) => { const a = k * 4, on = naPista.has(k) ? 0 : t == null ? (e.p === 'pronto' ? 1 : 0) : e.on ? prog(e.on) : 1, of = e.off ? (t == null ? 1 : prog(e.off)) : 0; aE[a] = on; aE[a + 1] = of; aE[(512 + k) * 4] = t != null && ((on > 0 && on < 1) || (of > 0 && of < 1)) ? .22 : 0; }); tE.needsUpdate = true; U.uObra.value = t == null ? 0 : 1;
     for (const m of barras) { const e = J.elems[m.userData.k], c = e.conc != null ? ID[e.conc] : -1; m.visible = t != null && aE[m.userData.k * 4] > 0 && !(c >= 0 && aE[c * 4] >= 1); }
     const o = pecas.find(m => m.name === 'escola_obra'); if (o) o.visible = t != null;
     terra(); invalidarSombra(); invalidar(3);
@@ -199,7 +314,8 @@ export async function criarEscola(ctx) {
 
   const ray = { hit: [] };
   return { grupo, plano: () => pl, cenarios: CR.cenarios.map(c => ({ id: c.id, nome: c.nome, total: PL[c.id].total, fim: PL[c.id].dias[PL[c.id].total - 1], inicio: CR.inicio })), tudoPronto: pronto, elementos: J.elems, frentes: CR.frentes,
-    mascara: { tex: tMasc, caixa: [T.x + des.x, T.z + des.z, T.w * T.passo, T.h * T.passo] }, chao: { alt, ...T },
+    mascara: { tex: tMasc, caixa: [T.x + des.x, T.z + des.z, T.w * T.passo, T.h * T.passo] },
+    passeio: { tex: tPas, caixa: [T.x + des.x - T.passo / 2, T.z + des.z + T.passo / 2, T.w * T.passo, T.h * T.passo] }, chao: { alt, ...T },
     get dia() { return t; }, get cenario() { return pl.id; },
     /** dia do cronograma previsto (0 a total); null = a obra pronta */
     async mostrarDia(v) { t = v == null ? null : lim(v, 0, pl.total); aplica(); if (t != null && !barras.length) await trazObra(); },
@@ -222,7 +338,7 @@ export async function abrir(ctx) {
     ctx.modeloPronto()]);                                         // baixa enquanto a avenida termina; entra depois: as peças que ele troca já têm de estar na cena
   ctx.por('esc', api.grupo); api.grupo.updateMatrixWorld(true);
   const saem = ctx.pickables.filter(o => o.visible && o.userData.info && REPETE.test(o.userData.info.t)); for (const o of saem) o.visible = false;
-  const desfaz = ctx.mascara('Esc', api.mascara.tex, api.mascara.caixa);
+  const tira = [ctx.mascara('Esc', api.mascara.tex, api.mascara.caixa), ctx.mascara('Pas', api.passeio.tex, api.passeio.caixa)], desfaz = () => tira.forEach(f => f());
   let painel = null, rdo = null, frente = null;
   // no cronograma, as árvores que o projeto ainda vai plantar e os carros ilustrativos saem da frente da obra
   const d = ctx.def.desloc, limpaFrente = sim => { if (sim && !frente) frente = ctx.semInstancias(['pai', 'ilus'], (x, z) => x - d[0] > -24 && x - d[0] < 12 && z - d[2] > -52 && z - d[2] < 34); else if (!sim && frente) { frente(); frente = null; } ctx.invalidarSombra(); ctx.invalidar(3); };
