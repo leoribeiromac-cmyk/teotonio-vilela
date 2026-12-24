@@ -1,0 +1,461 @@
+// ENTORNO MEDIDO no visor do app: leitor do formato ENTORNO-REAL v1.
+//
+// Casas, muros, chão, árvores, postes e fios em volta da obra, medidos nas fotos do
+// voo de 23/10/2026. É o leitor do pacote original (que recebe o THREE de quem chama),
+// com o que o app precisa a mais:
+//
+//  · `desloc` — o pacote tem a própria origem (x leste, y = cota − 750, z sul); aqui ele
+//    entra num grupo deslocado, e tudo o que compara com a câmera desconta isso. A conta
+//    está em js/modelo3d/modulos.js, a mesma da escola.
+//  · SEM IMAGEM, COR LISA — as imagens são feitas de foto da rua e não entram no
+//    repositório (público). Faltando elas, cada parede e telhado sai na cor média que
+//    tem na foto (`cf` do bloco, medida por ferramentas/modelo3d-entorno-importar.py) e
+//    a folhagem é desenhada no aparelho.
+//  · a camada `avenida` não existe aqui: pista, guia e calçada são as do projeto.
+//
+//   const g = await carregarEntorno(THREE, 'modelo3d/teotonio/entorno-real/', { desloc, etapas: true, … });
+//   g.userData.api.estado('projeto') · .mostrar(camada, liga) · .detalhe(camera) · .chegou(camera)
+//   · .tocar(raio, camera, tela) → { el, ponto } | null · .dispor()
+
+export const SITUACOES = {
+  'medido':     { cor: '#1f6fd0', texto: 'Medido' },
+  'estimado':   { cor: '#e8a200', texto: 'Estimado' },
+  'ilustrativo':{ cor: '#8f7fae', texto: 'Ilustrativo' },
+  'sem foto':   { cor: '#d0402a', texto: 'Sem foto' },
+  'projeto':    { cor: '#a9aca8', texto: 'Projeto' }
+};
+// Camadas que cada estado desliga. O elemento que atrapalha a avenida nova traz no manifesto `conf` {a: esconde|esmaece, m: motivo}
+// e o que deixou de existir traz `ate` (AAAA-MM-DD). Sem estado, nada disso é escondido: só chao_voo, que cobriria a avenida.
+export const ESTADOS = { projeto: ['chao_voo'], voo: ['avenida', 'corte_projeto'] };
+const ESPECIES = ['copa', 'alta', 'araucaria', 'palmeira', 'arbusto'];
+
+/* ---------- leitura ---------- */
+async function baixar(url, sinal, soma) {
+  const r = await fetch(url, { signal: sinal });
+  if (!r.ok) throw new Error(`Não foi possível baixar ${url} (${r.status})`);
+  if (!r.body) { const b = new Uint8Array(await r.arrayBuffer()); soma(b.length); return b; }
+  const L = []; let n = 0; const rd = r.body.getReader();
+  for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); n += value.length; soma(value.length); }
+  const b = new Uint8Array(n); let o = 0; for (const p of L) { b.set(p, o); o += p.length; } return b;
+}
+async function abrir(b, f) {
+  if (f.endsWith('.json')) { const s = atob(JSON.parse(new TextDecoder().decode(b)).b64); b = Uint8Array.from(s, c => c.charCodeAt(0)); }
+  if (b[0] !== 0x1f || b[1] !== 0x8b) return b;                       // o servidor já descompactou
+  return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+export function lerBloco(b, d) {
+  const n = d.nv; let o = d.o;
+  const d16 = k => { const r = new Uint16Array(k); let a = 0; for (let i = 0; i < k; i++) r[i] = a = (a + (b[o + i] | b[o + k + i] << 8)) & 65535; o += k * 2; return r; };
+  const d8 = k => { const r = new Uint8Array(k); let a = 0; for (let i = 0; i < k; i++) r[i] = a = (a + b[o + i]) & 255; o += k; return r; };
+  const jun = (T, c, passo, f) => { const v = Array.from({ length: c }, () => f(n)), r = new T(n * passo); for (let j = 0; j < c; j++) for (let i = 0; i < n; i++) r[i * passo + j] = v[j][i]; return r; };
+  if (!d.k) return { pos: jun(Int16Array, 3, 4, d16), nor: jun(Int8Array, 3, 4, d8), uv: jun(Uint16Array, 2, 2, d16), cor: jun(Uint8Array, 4, 4, d8), el: d16(n), idx: d16(d.nt * 3) };
+  // compacto (k = 1): coluna constante vira um número em `u`; posição em zigue-zague; índice conta para trás a partir do próximo vértice novo; sem normal (`sn`), ela sai dos triângulos
+  const z16 = k => { const r = new Uint16Array(k); let a = 0; for (let i = 0; i < k; i++) { const v = b[o + i] | b[o + k + i] << 8; r[i] = a = (a + (v >> 1 ^ -(v & 1))) & 65535; } o += k * 2; return r; };
+  let c = 0; const col = f => k => { const u = d.u[c++]; return u == null ? f(k) : new Uint16Array(k).fill(u); };
+  const pos = jun(Int16Array, 3, 4, col(z16)), nor = d.sn ? null : jun(Int8Array, 3, 4, col(d8)), uv = jun(Uint16Array, 2, 2, col(z16)), cor = jun(Uint8Array, 4, 4, col(d8)), el = col(z16)(n), k = d.nt * 3, idx = new Uint16Array(k);
+  for (let i = 0, novo = 0; i < k; i++) { const v = b[o + i] | b[o + k + i] << 8; idx[i] = novo - v; if (!v) novo++; }
+  return { pos, nor: nor || normais(pos, idx, n), uv, cor, el, idx };
+}
+
+// a cor lisa de cada pedaço (parede, telhado): `cf` traz uma cor por componente ligado, na ordem do primeiro vértice
+function corLisa(b, d, cor, v0) {
+  const s = atob(b.cf), pai = new Int32Array(b.nv).map((_, i) => i), raiz = i => { while (pai[i] !== i) i = pai[i] = pai[pai[i]]; return i; }, I = d.idx, num = new Map();
+  for (let t = 0; t < I.length; t += 3) { const x = raiz(I[t]), y = raiz(I[t + 1]), z = raiz(I[t + 2]), m = Math.min(x, y, z); pai[x] = pai[y] = pai[z] = m; }
+  for (let i = 0; i < b.nv; i++) { const r = raiz(i); let k = num.get(r); if (k === undefined) num.set(r, k = num.size); for (let c = 0; c < 3; c++) cor[(v0 + i) * 4 + c] = d.cor[i * 4 + c] * s.charCodeAt(k * 3 + c) / 255; }
+}
+
+function normais(p, I, n) {                                              // média das faces de cada vértice, pesada pela área
+  const s = new Float32Array(n * 3), r = new Int8Array(n * 4);
+  for (let i = 0; i < I.length; i += 3) { const a = I[i] * 4, b = I[i + 1] * 4, c = I[i + 2] * 4, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    for (const k of [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3]) { s[k] += x; s[k + 1] += y; s[k + 2] += z; } }
+  for (let i = 0; i < n; i++) { const x = s[i * 3], y = s[i * 3 + 1], z = s[i * 3 + 2], l = 127 / (Math.hypot(x, y, z) || 1); r[i * 4] = Math.round(x * l); r[i * 4 + 1] = Math.round(y * l); r[i * 4 + 2] = Math.round(z * l); } return r;
+}
+
+/* ---------- material ---------- */
+// uma textura de 1 linha por 1024 elementos: rgb = cor da situação; a = 255 escolhido
+const corDe = e => e.sit === 'medido' && e.em > .3 ? '#7db4ec' : (SITUACOES[e.sit] || SITUACOES.projeto).cor;     // medido com erro acima de 0,30 m: azul claro
+function paleta(THREE, E) {
+  const L = 1024, H = Math.max(1, Math.ceil(E.length / L)), d = new Uint8Array(L * H * 4);
+  E.forEach((e, i) => { const h = parseInt(corDe(e).slice(1), 16); d.set([h >> 16, h >> 8 & 255, h & 255, 0], i * 4); });
+  const t = new THREE.DataTexture(d, L, H); t.needsUpdate = true; return t;
+}
+const CHAO = new Set(['terreno', 'terreno_escola', 'corte_projeto', 'fundo']);      // camadas que são chão (modulos.js tira o terreno do modelo de baixo delas)
+function vestir(m, U, o = {}) {
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U, o.mascara ? o.mascara.uniforms : {}, { uAssada: { value: o.assada || 0 }, uMacro: { value: o.macro || 0 }, uGanho: { value: o.ganho || 1 }, uSat: { value: o.sat ?? 1 }, uEntra: o.entra || { value: 1 }, uPiso: { value: o.pisoV || [0, 0, 0, 0] } });
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aCor; attribute float aEl, aAss; varying float vAss; varying vec4 vCorE; flat varying float vEl; varying vec3 vMundo;\n#ifdef CARTA\nattribute vec3 aCarta; uniform vec3 uOlho; uniform float uCresce;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CARTA\nfloat dF = distance((modelMatrix * vec4(position - aCarta, 1.)).xyz, uOlho); transformed += uCresce * aCarta * (inversesqrt(clamp(1. - (dF - 28.) * .0092, .2, 1.)) - 1.) * .9;\n#endif')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvCorE = aCor; vEl = aEl; vAss = aAss; vec4 mq = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nmq = instanceMatrix * mq;\n#endif\nvMundo = (modelMatrix * mq).xyz;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec4 vCorE; varying float vAss; flat varying float vEl; varying vec3 vMundo;
+        uniform sampler2D uPal; uniform float uPinta, uAssada, uMacro, uGanho, uSat, uPerto, uEntra, uFotoK;
+        float h2(vec2 p){ p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float ru(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
+        #ifdef PISO
+        ${o.mascara ? o.mascara.glsl : ''}
+        uniform sampler2D uGrao, uCont; uniform vec4 uPiso, uContC, uContV; uniform float uGraoK;
+        #endif`)
+      .replace('#include <color_fragment>', `#include <color_fragment>${o.mascara && o.pisoV ? '\nif (temChao(mEsc, cEsc, vMundo)) discard;' : ''}
+        #if defined(REPETE) && defined(USE_MAP)
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * textureLod(map, vMapUv, 12.).rgb, smoothstep(6., 60., distance(vMundo, cameraPosition)) * .9);   // de longe, a cor média: o desenho da textura repetida não forma grade
+        #endif
+        diffuseColor.rgb *= pow(vCorE.rgb, vec3(2.2)) * uGanho; diffuseColor.rgb = max(vec3(0.), mix(vec3(dot(diffuseColor.rgb, vec3(.2126,.7152,.0722))), diffuseColor.rgb, uSat));
+        if (uMacro > 0.) { float r = ru(vMundo.xz*.07)*.5 + ru(vMundo.xz*.31+7.)*.3 + ru(vMundo.xz*1.7+3.)*.2; diffuseColor.rgb *= 1. + uMacro*(r-.5)*1.5; }
+        #ifdef PISO
+        {                                                              // grão do piso: média zero em cada canal, então a cor média da foto não muda
+          vec3 nG = abs(cross(dFdx(vMundo), dFdy(vMundo))); vec2 qG = nG.y > .7 * max(nG.x, nG.z) ? vMundo.xz : nG.x > nG.z ? vMundo.zy : vMundo.xy;
+          vec4 gG = (texture2D(uGrao, qG * .77) - .50196) + (texture2D(uGrao, mat2(.8, -.6, .6, .8) * qG * .29 + .37) - .50196) * .7;
+          vec4 pG = uPiso; if (pG.x < 0.) { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.2126, .7152, .0722)) + .004, v = clamp((c.g - max(c.r, c.b * 1.05)) / l * 7. + .15, 0., 1.), t = clamp((c.r - c.b) / l * 1.5 - .45, 0., 1.) * (1. - v), k = smoothstep(.13, .24, l); pG = vec4((1. - v - t) * (1. - k), (1. - v - t) * k, v, t); }
+          diffuseColor.rgb *= max(0., 1. + uGraoK * dot(gG * vec4(.8, .5, 1.35, .9), pG) * (1. - smoothstep(5., 26., distance(vMundo, cameraPosition))));
+        }
+        if (uContC.z > 0.) { vec2 q = (vMundo.xz - uContC.xy) / uContC.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) diffuseColor.rgb *= 1. - dot(texture2D(uCont, q).rgb, uContV.rgb); }   // sombra de contato: escurece o chão rente às bases
+        #endif
+        vec4 pal = texelFetch(uPal, ivec2(int(vEl+.5) & 1023, int(vEl+.5) >> 10), 0);
+        if (uEntra < 1. && h2(gl_FragCoord.xy) > uEntra) discard;
+        #ifdef FOLHA
+        { float pt = distance(vMundo, cameraPosition); if (pt < uPerto && h2(gl_FragCoord.xy) > smoothstep(uPerto*.35, uPerto, pt)) discard; }
+        #endif
+        float tomP = dot(diffuseColor.rgb, vec3(.3,.6,.1));
+        diffuseColor.rgb = mix(diffuseColor.rgb, pow(pal.rgb, vec3(2.2)) * (.80 + .4*sqrt(tomP)), uPinta*.94);
+        float assada = (uAssada + vAss) * (1.-uPinta); vec3 fotoLuz = diffuseColor.rgb * assada * uFotoK; diffuseColor.rgb *= 1.-assada;`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fotoLuz * mix(1., vCorE.a, .35); if (pal.a > .7) totalEmissiveRadiance += vec3(.0,.17,.30);')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vCorE.a; reflectedLight.indirectSpecular *= vCorE.a * vCorE.a;');
+  };
+  if (o.folha) m.defines = { ...m.defines, FOLHA: 1 }; if (o.carta) m.defines = { ...m.defines, CARTA: 1 }; if (o.pisoV) m.defines = { ...m.defines, PISO: 1 }; if (o.tipo === 'repete') m.defines = { ...m.defines, REPETE: 1 };
+  m.customProgramCacheKey = () => 'entorno-real-5' + (m.map ? 'f' : '');
+  return m;
+}
+
+// grão dos pisos, feito no aparelho: 512 px por 1,3 m, emenda nos quatro lados. r asfalto, g concreto, b grama, a terra; cada canal com média 128 exata
+const PISOS = { asfalto: [1, 0, 0, 0], concreto: [0, 1, 0, 0], grama: [0, 0, 1, 0], terra: [0, 0, 0, 1], auto: [-1, 0, 0, 0] };
+function graos(THREE) {
+  const L = 512, M = L - 1, n = L * L, r = sorte(23), d = new Uint8Array(n * 4);
+  const poe = (F, amp) => { let m = 0, v = 0; for (const x of F) m += x; m /= n; for (const x of F) v += (x - m) ** 2; const k = amp / Math.sqrt(v / n || 1); let s = 0; const Q = new Int16Array(n); for (let i = 0; i < n; i++) s += Q[i] = Math.max(-126, Math.min(126, Math.round((F[i] - m) * k))); let e = -s; while (e) { const i = r() * n | 0, u = Math.sign(e); if (Math.abs(Q[i] + u) < 127) { Q[i] += u; e -= u; } } return Q; };
+  const mancha = (F, lado, amp) => { const G = Float32Array.from({ length: lado * lado }, () => r() - .5), e = lado / L; for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) { const u = x * e, v = y * e, i = u | 0, j = v | 0, a = u - i, b = v - j, A = a * a * (3 - 2 * a), B = b * b * (3 - 2 * b), g = (p, q) => G[(q % lado) * lado + p % lado]; F[y * L + x] += amp * ((g(i, j) * (1 - A) + g(i + 1, j) * A) * (1 - B) + (g(i, j + 1) * (1 - A) + g(i + 1, j + 1) * A) * B); } };
+  const pedra = (F, q, a, b, v) => { for (let k = 0; k < q; k++) { const x = r() * L, y = r() * L, R = a + r() * r() * b, t = v(), c = Math.ceil(R); for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) { const w = 1 - (i * i + j * j) / (R * R); if (w > 0) F[((y + j | 0) & M) * L + ((x + i | 0) & M)] = t * (.55 + .45 * w) + (j < 0 ? .12 : -.12); } } };
+  const chuvisco = (F, a) => { for (let i = 0; i < n; i++) F[i] += (r() - .5) * a; };
+  const A = new Float32Array(n), C = new Float32Array(n), G = new Float32Array(n), T = new Float32Array(n);
+  pedra(A, 15000, 1, 3.2, () => r() * 1.7 - .85); chuvisco(A, .5); mancha(A, 9, .5);
+  chuvisco(C, .55); mancha(C, 128, .5); mancha(C, 24, .5); mancha(C, 7, .6); pedra(C, 260, .8, 1.8, () => -.9);
+  for (let k = 0; k < 11000; k++) { let x = r() * L, y = r() * L, a = r() * 6.283; const c = 8 + r() * 22, t = r() * 1.8 - .9 + k / 11000 * .7, g = (r() - .5) * .07; for (let i = 0; i < c; i++) { const s = t * (.45 + .55 * i / c); G[((y | 0) & M) * L + ((x | 0) & M)] = s; G[((y + .8 | 0) & M) * L + ((x + .5 | 0) & M)] = s * .8; x += Math.cos(a); y += Math.sin(a); a += g; } } mancha(G, 12, .7);
+  mancha(T, 11, .9); mancha(T, 47, .7); mancha(T, 170, .6); chuvisco(T, .5); pedra(T, 900, 1, 4.5, () => r() * 1.4 - .5);
+  [A, C, G, T].forEach((F, c) => { const Q = poe(F, 42); for (let i = 0; i < n; i++) d[i * 4 + c] = 128 + Q[i]; });
+  const t = new THREE.DataTexture(d, L, L); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+
+/* ---------- árvores ---------- */
+function sorte(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function folhagem(THREE, tipo) {                                       // ramo com folhas, desenhado uma vez no aparelho
+  const L = 256, c = document.createElement('canvas'); c.width = c.height = L; const x = c.getContext('2d'), r = sorte(tipo === 'pena' ? 9 : 4);
+  const folha = (px, py, a, t, w, cor) => { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = cor; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(t * .5, -w, t, 0); x.quadraticCurveTo(t * .5, w, 0, 0); x.fill(); x.restore(); };
+  if (tipo === 'pena') { x.strokeStyle = '#7f8c4e'; x.lineWidth = 5; x.beginPath(); x.moveTo(0, 128); x.lineTo(256, 128); x.stroke();
+    for (let i = 4; i < 250; i += 5) for (const s of [-1, 1]) { const t = 108 * Math.sin(Math.PI * Math.min(1, (i + 30) / 290)) + 8; folha(i, 128, s * (1.05 - i / 560), t, 5, `hsl(${84 + r() * 14} ${34 + r() * 14}% ${42 + r() * 18}%)`); } }
+  else x.fillStyle = '#5d6f3c'; x.beginPath(); x.arc(128, 128, 22, 0, 7); x.fill(); for (let i = 0; i < 620; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 104 * (.72 + .28 * Math.sin(a * 5 + 1)); folha(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, a + (r() - .5) * 2.4, 11 + r() * 12, 3.2 + r() * 2.4, `hsl(${76 + r() * 28} ${22 + r() * 18}% ${36 + r() * 32}%)`); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+// o atlas da folhagem (4 × 3 quadros de 256 px: oito copas, uma folha de palmeira de dois quadros, um arbusto e meia folha), sem foto
+function folhasDesenhadas(THREE) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 768; const x = c.getContext('2d'), r = sorte(31), M = [[84, 38, 38], [104, 34, 36], [70, 40, 40], [66, 16, 40], [74, 46, 42], [28, 26, 38], [140, 22, 38], [100, 28, 38]];
+  const folha = (px, py, a, t, w, cor) => { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = cor; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(t * .5, -w, t, 0); x.quadraticCurveTo(t * .5, w, 0, 0); x.fill(); x.restore(); };
+  M.forEach(([h, s, l], k) => { const cx = (k % 4) * 256 + 128, cy = (k >> 2) * 256 + 128; for (let i = 0; i < 720; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 104 * (.74 + .26 * Math.sin(a * 5 + k)); folha(cx + Math.cos(a) * d, cy + Math.sin(a) * d, a + (r() - .5) * 2.4, 11 + r() * 12, 3 + r() * 2.6, `hsl(${h + r() * 18 - 9} ${s + r() * 12}% ${l - 14 + r() * 28}%)`); } });
+  const pena = (x0, L, h) => { x.strokeStyle = '#7f7a45'; x.lineWidth = 5; x.beginPath(); x.moveTo(x0, 640); x.lineTo(x0 + L, 640); x.stroke(); for (let i = 4; i < L - 6; i += 5) for (const s of [-1, 1]) folha(x0 + i, 640, s * (1.05 - i / L * .45), 100 * Math.sin(Math.PI * Math.min(1, (i + 30) / (L + 40))) + 8, 4.5, `hsl(${h + r() * 14} ${22 + r() * 14}% ${28 + r() * 20}%)`); };
+  pena(0, 512, 84); pena(768, 256, 130); for (let i = 0; i < 260; i++) { const a = -Math.PI / 2 + (r() - .5) * 2.6; folha(640 + (r() - .5) * 60, 735, a, 60 + r() * 110, 4, `hsl(${74 + r() * 24} 22% ${20 + r() * 20}%)`); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+// copa unitária: raio 1 no plano, altura -1..1; escalada depois para as medidas de cada árvore
+function copa(THREE, esp, fr = 1) {
+  const r = sorte(71 + ESPECIES.indexOf(esp)), P = [], N = [], UV = [], C = [], I = [], v = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3(), n = new THREE.Vector3();
+  const quad = (c, u, w, luz, t0, t1, nr) => { const b = P.length / 3; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j]) => { P.push(c.x + u.x * i + w.x * j, c.y + u.y * i + w.y * j, c.z + u.z * i + w.z * j); const q = nr || v.set(P.at(-3), P.at(-2) + .25, P.at(-1)).normalize(); N.push(q.x, q.y, q.z); UV.push((i + 1) / 2, (j + 1) / 2); const k = 255 * luz; C.push(t0, t1, t0 * .9, k); }); I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+  if (esp === 'palmeira') for (let i = 0; i < 26; i++) {
+    const a = i * 2.39996, s = .75 - 1.35 * (i / 26), d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); let x0 = 0, y0 = .1, ang = s;
+    for (let k = 0; k < 4; k++) { const L = .27, x1 = x0 + Math.cos(ang) * L, y1 = y0 + Math.sin(ang) * L * 1.5; const m = new THREE.Vector3(d.x * (x0 + x1) / 2, (y0 + y1) / 2, d.z * (x0 + x1) / 2), h = new THREE.Vector3(d.x * (x1 - x0) / 2, (y1 - y0) / 2, d.z * (x1 - x0) / 2);
+      const b = P.length / 3; quad(m, h, new THREE.Vector3(-d.z * .16, .02, d.x * .16), .5 + .5 * x1, 235, 255, new THREE.Vector3(d.x * .4, .9, d.z * .4).normalize()); for (let j = 0; j < 4; j++) UV[(b + j) * 2] = (k + UV[(b + j) * 2]) / 4; x0 = x1; y0 = y1; ang -= .42; } }
+  else {
+    const G = [];                                                     // blocos de folhas (centro, raio)
+    if (esp === 'araucaria') { for (const [y, R, m, t] of [[.72, .84, 15, .19], [.80, .56, 10, .20], [.86, .27, 6, .20], [.30, .74, 12, .18], [.36, .45, 8, .18], [-.18, .58, 9, .17], [-.62, .42, 6, .15]]) for (let i = 0; i < m; i++) { const a = i / m * 6.283 + y * 9 + r() * .25, q = R * (.92 + r() * .16); G.push([Math.cos(a) * q, y + (r() - .5) * .1, Math.sin(a) * q, t]);
+        if (R > .4) { const L = Math.hypot(q, .3) / 2, s = new THREE.Vector3(-Math.sin(a) * .012, 0, Math.cos(a) * .012), b = P.length / 3; quad(new THREE.Vector3(Math.cos(a) * q / 2, y - .17, Math.sin(a) * q / 2), new THREE.Vector3(Math.cos(a) * q / 2, .16, Math.sin(a) * q / 2), s, .55, 120, 88, new THREE.Vector3(0, 1, 0)); for (let j = 0; j < 8; j++) UV[b * 2 + j] = .5; } } }
+    else { const m = esp === 'alta' ? 13 : esp === 'arbusto' ? 7 : 15; for (let i = 0; i < m; i++) { const y = 1 - 2 * (i + .5) / m, q = Math.sqrt(1 - y * y), a = i * 2.39996 + r() * .5, k = .58; G.push([Math.cos(a) * q * k, y * k - .02, Math.sin(a) * q * k, .40 + r() * .08]); } }
+    const porBloco = Math.max(3, Math.round((esp === 'araucaria' ? 5 : esp === 'arbusto' ? 11 : 14) * fr)), cresce = fr < 1 ? .92 / Math.sqrt(fr) : 1;
+    for (const [x, y, z, R] of G) for (let i = 0; i < porBloco; i++) {
+      const cy = 1 - 2 * (i + .5) / porBloco, q = Math.sqrt(1 - cy * cy), a = i * 2.39996 + r() * 6.283; n.set(Math.cos(a) * q, cy, Math.sin(a) * q); n.normalize();
+      const c = new THREE.Vector3(x, y, z).addScaledVector(n, R * .55); w.set(r() - .5, r() - .5, r() - .5).normalize(); u.crossVectors(n, w).normalize(); w.crossVectors(n, u); u.addScaledVector(n, (r() - .5) * .7); const t = cresce * R * (esp === 'araucaria' ? .95 : .56 + r() * .2), d = Math.min(1, c.length()), tom = 205 + r() * 50;
+      quad(c, u.clone().multiplyScalar(t), w.clone().multiplyScalar(t), Math.max(.34, .30 + .45 * d + .28 * c.y), tom, Math.min(255, tom + 12)); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+  g.setAttribute('aCor', new THREE.BufferAttribute(new Uint8Array(C.map(x => Math.max(0, Math.min(255, x)))), 4, true)); g.setIndex(I); return g;
+}
+function branca(THREE, g) { g.setAttribute('aCor', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count * 4).fill(255), 4, true)); return g; }
+
+/* ---------- carga ---------- */
+// `com`: o que o pacote principal empresta às regiões (imagens já baixadas, grão, sombra). Uso interno
+export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new Map() }) {
+  base = base.endsWith('/') ? base : base + '/'; const junta = !!opcoes.juntar;
+  const { sinal, invalidar = () => {}, leve = false } = opcoes, DES = opcoes.desloc || new THREE.Vector3(), sombras = opcoes.sombras !== false;
+  let nMan = 0; const man = JSON.parse(new TextDecoder().decode(await baixar(base + 'real.json', sinal, n => { nMan += n; })));
+  if (man.formato !== 'entorno-real' || man.versao !== 1) throw new Error('Formato de dados desconhecido');
+  const quer = c => !opcoes.camadas || opcoes.camadas.includes(c), porEtapas = !!opcoes.etapas, et = x => porEtapas && x.e > 1 ? x.e : 1;
+  const arqs = man.arquivos.map(a => quer(a.ca) ? a : null), tex = {}, prev = {}, bufs = [], lixo = [];
+  const usos = { 1: new Set(), 2: new Set(), 3: new Set() }; for (const b of man.blocos) if (quer(b.ca)) { const i = man.materiais[b.m].im; if (i) usos[et(b)].add(i); }
+  // o que desce em cada etapa. Imagem da segunda usada já na primeira entra antes numa cópia pequena (`p`) e troca quando a inteira chega
+  const cheias = k => [...new Set([...usos[1], ...usos[2], ...usos[3]])].filter(i => k === (usos[1].has(i) && (et(man.imagens[i]) === 1 || !man.imagens[i].p) ? 1 : usos[1].has(i) || usos[2].has(i) ? 2 : 3));
+  const pequenas = porEtapas ? [...usos[1]].filter(i => et(man.imagens[i]) > 1 && man.imagens[i].p) : [];
+  const pesa = k => arqs.reduce((s, a) => s + (a && et(a) === k ? a.b : 0), 0) + cheias(k).reduce((s, i) => s + man.imagens[i].b, 0) + (k === 1 ? nMan + pequenas.reduce((s, i) => s + man.imagens[i].p.b, 0) : 0) + (k === (porEtapas ? 2 : 1) ? [man.fichas, man.contato].reduce((s, x) => s + (x ? x.b : 0), 0) : 0);
+  const total = { 1: pesa(1), 2: pesa(2), 3: pesa(3) }, lidos = { 1: nMan, 2: 0, 3: 0 };
+  const conta = k => { let meu = 0; const f = n => { meu += n; lidos[k] += n; opcoes.aoProgredir && opcoes.aoProgredir(Math.min(lidos[k], total[k]), total[k], k); }; f.desfaz = () => { lidos[k] -= meu; meu = 0; }; return f; };
+  // cai a rede no meio: tenta mais duas vezes antes de desistir
+  const insiste = async (url, k) => { const soma = conta(k); for (let v = 0; ; v++) try { return await baixar(url, sinal, soma); } catch (e) { soma.desfaz(); if (v > 1 || sinal?.aborted || /\((4\d\d)\)$/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 700 * (v + 1))); } };
+  const imagem = (f, tipo, k) => { const u = new URL(base + f, location.href).href; if (!com.im.has(u)) { const p = trazImagem(f, tipo, k); com.im.set(u, p); p.catch(() => com.im.delete(u)); } return com.im.get(u); };
+  const semImagem = f => { com.falta = true; const d = Object.values(man.imagens).find(x => x.f === f || x.p?.f === f); if (d === man.imagens.folhas4) return folhasDesenhadas(THREE); return null; };
+  // sem a imagem (o repositório público não a tem) o leitor segue com a cor lisa; a primeira que falta poupa os outros pedidos
+  const trazImagem = async (f, tipo, k) => { if ((com.falta || opcoes.semFoto) && !/contato/.test(f)) return semImagem(f); let b; try { b = await insiste(base + f, k); } catch (e) { if (/\((404|403)\)$/.test(e.message)) return semImagem(f); throw e; } const url = URL.createObjectURL(new Blob([b], { type: 'image/webp' })), img = new Image(); img.src = url; try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+    const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = opcoes.anisotropia || 4; if (tipo === 'repete') t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
+  const arquivo = async (i, k) => { bufs[i] ??= await abrir(await insiste(base + arqs[i].f, k), arqs[i].f); };
+  // o texto das fichas (medidas, erro, fontes) e o mapa de contato vêm em arquivos à parte; sem `etapas`, já na carga
+  const textos = async k => { if (!man.fichas || man.fichas.ok) return; const F = JSON.parse(new TextDecoder().decode(await insiste(base + man.fichas.f, k))); for (const i in F) { const e = man.elementos[i], { conf, ...x } = F[i]; Object.assign(e, x); if (conf) Object.assign(e.conf, conf); } man.fichas.ok = true; };
+  const contato = async k => { if (!man.contato || !opcoes.contato && !opcoes.detalheChao) return; const c = man.contato, m = await imagem(c.f, 'atlas', k); if (!m) return; m.colorSpace = THREE.NoColorSpace; m.generateMipmaps = true; U.uCont.value = m; U.uContC.value.set(c.x + DES.x, c.z + DES.z, c.l, c.a); invalidar(); };
+  opcoes.aoProgredir && opcoes.aoProgredir(nMan, total[1], 1);
+  await Promise.all([...arqs.map((a, i) => a && et(a) === 1 && arquivo(i, 1)), ...cheias(1).map(async i => { tex[i] = await imagem(man.imagens[i].f, man.imagens[i].tipo, 1); }), ...pequenas.map(async i => { prev[i] = await imagem(man.imagens[i].p.f, man.imagens[i].tipo, 1); }), ...(porEtapas ? [] : [textos(1)])]);
+
+  const grupo = new THREE.Group(); grupo.name = 'entorno-real';
+  const pal = paleta(THREE, man.elementos), U = { uPal: { value: pal }, uPinta: { value: 0 }, uPerto: { value: 2.6 }, uFotoK: { value: opcoes.luzFoto || 1 }, uOlho: { value: new THREE.Vector3() }, uCresce: { value: 0 }, uGraoK: { value: 1 }, uCont: { value: null }, uContC: { value: new THREE.Vector4() }, uContV: { value: new THREE.Vector4() } }; lixo.push(pal, ...Object.values(tex).filter(Boolean));
+  if (opcoes.detalheChao) { U.uGrao = { value: com.grao ??= graos(THREE) }; lixo.push(U.uGrao.value); }
+  const mats = {}, camadas = {}, malhas = [], cam = n => camadas[n] || (grupo.add(camadas[n] = Object.assign(new THREE.Group(), { name: n })), camadas[n]);
+  const material = (id, entra) => {                                    // `entra`: cópia de passagem, para o que chega na segunda etapa aparecer aos poucos
+    if (!entra && mats[id]) return mats[id]; const d = man.materiais[id];
+    const m = new THREE.MeshStandardMaterial({ color: d.cor, roughness: d.rug, metalness: d.metal, side: d.duplo ? THREE.DoubleSide : THREE.FrontSide, alphaTest: d.recorte || 0, shadowSide: d.duplo ? THREE.DoubleSide : THREE.FrontSide });
+    if (d.im) { m.map = tex[d.im] || prev[d.im] || null; if (!m.map && man.imagens[d.im].cor) m.color.multiply(new THREE.Color(man.imagens[d.im].cor)); } if (d.decalque) { m.polygonOffset = true; m.polygonOffsetFactor = -d.decalque; m.polygonOffsetUnits = -d.decalque * 2; }
+    vestir(m, U, { ...d, ...(d.recorte && opcoes.folhagem), assada: 0, folha: !!d.recorte, carta: leve && !!d.recorte, entra, mascara: opcoes.mascara, pisoV: opcoes.detalheChao && PISOS[d.piso] }); if (!entra) { lixo.push(m); mats[id] = m; } return m;
+  };
+  // Junta blocos: materiais só de cor com o mesmo lado viram um; grupo pequeno vira uma malha só, grupo grande fica por célula (corte pelo enquadramento)
+  const gemeo = {}, igual = (id, av) => { const { rug, im, assada, ...d } = man.materiais[id]; if (d.tipo !== 'cor' && !junta) return id; const k = JSON.stringify([im, d.cor, d.metal, d.macro, !!d.duplo, d.recorte, d.decalque, d.projeta !== false, d.ganho || 1, d.sat ?? 1, d.piso, d.tipo, av && d.tipo === 'cor']); return gemeo[k] ??= id; };
+  const grupos = new Map(), soma3 = {}, estat = [], chaveG = b => (junta ? '' : b.ca + '|') + igual(b.m, b.ca === 'avenida');
+  for (const b of man.blocos) if (quer(b.ca)) { const k = chaveG(b); soma3[k] = (soma3[k] || 0) + b.nt; }
+  const LADO = junta ? 260 : 200;
+  for (const b of man.blocos) { if (!quer(b.ca)) continue; const c = chaveG(b); let k = et(b) + '|' + c; if (soma3[c] > (junta ? 16000 : 9000)) k += '|' + Math.floor(b.c[0] / LADO + .5) + ',' + Math.floor(b.c[2] / LADO + .5); grupos.has(k) ? grupos.get(k).push(b) : grupos.set(k, [b]); }
+  const camJ = new THREE.Group(); camJ.name = 'juntas'; if (junta) grupo.add(camJ);
+  function montar(L, entra) {
+    const b0 = L[0], mid = igual(b0.m, b0.ca === 'avenida'), seg = [], M = man.materiais[mid], g = new THREE.BufferGeometry(), nv = L.reduce((s, b) => s + b.nv, 0), nt = L.reduce((s, b) => s + b.nt, 0), um = L.length === 1, uvs = M.tipo !== 'cor';
+    const pos = um ? null : new Float32Array(nv * 3), nor = new Int8Array(nv * 4), cor = new Uint8Array(nv * 4), els = new Uint16Array(nv), uv = !uvs ? null : M.tipo === 'foto' ? new Uint16Array(nv * 2) : new Float32Array(nv * 2), idx = nv > 65535 ? new Uint32Array(nt * 3) : new Uint16Array(nt * 3); let v0 = 0, i0 = 0, posUm;
+    for (const b of L) {
+      const d = lerBloco(bufs[b.a], b), eb = b.eb || 0; nor.set(d.nor, v0 * 4); const as = Math.round((man.materiais[b.m].assada || 0) * 127); for (let i = 0; i < b.nv; i++) nor[(v0 + i) * 4 + 3] = as; cor.set(d.cor, v0 * 4); if (b.cf && !tex[M.im] && !prev[M.im]) corLisa(b, d, cor, v0); for (let i = 0; i < b.nv; i++) els[v0 + i] = d.el[i] + eb;
+      if (um) posUm = d.pos; else for (let i = 0; i < b.nv; i++) for (let j = 0; j < 3; j++) pos[(v0 + i) * 3 + j] = d.pos[i * 4 + j] * b.q + b.c[j] - b0.c[j];
+      if (M.tipo === 'foto') uv.set(d.uv, v0 * 2); else if (uvs && b.pl) { const [su, ou, sv, ov] = b.pl; for (let i = 0; i < b.nv; i++) { uv[(v0 + i) * 2] = su * (d.pos[i * 4] * b.q + b.c[0]) + ou; uv[(v0 + i) * 2 + 1] = sv * (d.pos[i * 4 + 2] * b.q + b.c[2]) + ov; } }
+      else if (uvs) { const [ou, ov, eu, ev] = b.uv; for (let i = 0; i < b.nv * 2; i += 2) { uv[v0 * 2 + i] = ou % 1 + d.uv[i] / 65535 * eu; uv[v0 * 2 + i + 1] = ov % 1 + d.uv[i + 1] / 65535 * ev; } }
+      for (let i = 0; i < d.idx.length; i++) idx[i0 + i] = d.idx[i] + v0; v0 += b.nv; seg.at(-1)?.ca === b.ca ? seg.at(-1).b += d.idx.length : seg.push({ ca: b.ca, a: i0, b: i0 + d.idx.length }); i0 += d.idx.length;
+    }
+    g.setAttribute('position', um ? new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(posUm, 4), 3, 0) : new THREE.BufferAttribute(pos, 3)); const nb = new THREE.InterleavedBuffer(nor, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(nb, 3, 0, true)); g.setAttribute('aAss', new THREE.InterleavedBufferAttribute(nb, 1, 3, true));
+    if (uv) g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, M.tipo === 'foto')); g.setAttribute('aCor', new THREE.BufferAttribute(cor, 4, true)); g.setAttribute('aEl', new THREE.BufferAttribute(els, 1)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    const m = new THREE.Mesh(g, material(mid, entra)); m.position.fromArray(b0.c); if (um) m.scale.setScalar(b0.q); m.receiveShadow = sombras; m.castShadow = sombras && M.projeta !== false; m.name = b0.ca + '/' + mid; if (M.decalque) m.renderOrder = 1; g.computeBoundingSphere(); m.updateMatrix();
+    const E = { m, todos: idx, els, usa: nt * 3, seg }; if (leve) prepararDetalhe(E, b0.ca, M); estat.push(E); lixo.push(g); malhas.push(m); m.userData.material = mid; { const ch = seg.filter(x => CHAO.has(x.ca)); if (ch.length) m.userData.chao = ch.length === 1 ? idx.slice(ch[0].a, ch[0].b) : Uint32Array.from(ch.flatMap(x => Array.from(idx.subarray(x.a, x.b)))); } for (const b of L) cam(b.ca); (junta ? camJ : cam(b0.ca)).add(m); return E;
+  }
+  for (const L of grupos.values()) if (et(L[0]) === 1) montar(L);
+  // chão provisório: segura o lugar da camada `fundo`, que só chega na segunda etapa (malha polar grossa, vinda no manifesto)
+  let prov = null; const provE = { value: 1 }, tiraProv = () => { if (prov) { prov.removeFromParent(); prov.geometry.dispose(); prov.material.dispose(); prov = null; } };
+  if (porEtapas && man.prov && quer('fundo') && [...grupos.values()].some(L => L[0].ca === 'fundo' && et(L[0]) === 2)) {
+    const { n, k, rf, r, y, c } = man.prov, B = atob(c), P = [], C = [], I = [], el = Math.max(0, man.elementos.findIndex(e => e.tipo === 'fundo'));
+    for (let a = 0; a < k; a++) for (let j = 0; j < n; j++) { const R = r[j] * (rf / r[j]) ** (a / (k - 1)), t = j / n * Math.PI * 2, i = a * n + j; P.push(R * Math.cos(t), y[i] / 10, R * Math.sin(t)); C.push(B.charCodeAt(i * 3), B.charCodeAt(i * 3 + 1), B.charCodeAt(i * 3 + 2), 255); if (a) { const m = (j + 1) % n, p = i - n, q = (a - 1) * n + m, u = a * n + m; I.push(p, q, i, i, q, u); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aCor', new THREE.BufferAttribute(new Uint8Array(C), 4, true)); g.setAttribute('aEl', new THREE.BufferAttribute(new Uint16Array(n * k).fill(el), 1)); g.setIndex(I); g.computeVertexNormals();
+    prov = new THREE.Mesh(g, vestir(new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide }), U, { assada: .65, macro: .5, entra: provE })); prov.name = 'chao_provisorio'; prov.raycast = () => {}; prov.receiveShadow = false; cam('fundo').add(prov); lixo.push({ dispose: tiraProv });
+  }
+  // tampa das regiões: chão grosso do que ainda não desceu, para o fundo aberto não mostrar o céu
+  let tampa = null; const tiraTampa = () => { if (tampa) { tampa.removeFromParent(); tampa.geometry.dispose(); tampa.material.dispose(); tampa = null; } };
+  if (man.tampa && quer('fundo')) {
+    const { x, z, p, l, y, c, q } = man.tampa, B = atob(c), Q = atob(q), P = [], C = [], I = [], el = Math.max(0, man.elementos.findIndex(e => e.tipo === 'fundo'));
+    const rg = [...(man.regioes || []).map(r => []), []], qual = i => { const a = x + (i % l + .5) * p, b = z + (Math.floor(i / l) + .5) * p, k = (man.regioes || []).findIndex(r => a > r.caixa[0] && a < r.caixa[2] && b > r.caixa[1] && b < r.caixa[3]); return rg[k < 0 ? rg.length - 1 : k]; };
+    y.forEach((h, i) => { P.push(x + i % l * p, h / 10 - .6, z + Math.floor(i / l) * p); C.push(B.charCodeAt(i * 3), B.charCodeAt(i * 3 + 1), B.charCodeAt(i * 3 + 2), 255); if (Q.charCodeAt(i >> 3) >> 7 - (i & 7) & 1) qual(i).push(i, i + l, i + 1, i + 1, i + l, i + l + 1); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aCor', new THREE.BufferAttribute(new Uint8Array(C), 4, true)); g.setAttribute('aEl', new THREE.BufferAttribute(new Uint16Array(y.length).fill(el), 1)); g.setIndex(rg.flat()); g.computeVertexNormals();
+    tampa = new THREE.Mesh(g, vestir(new THREE.MeshStandardMaterial({ roughness: 1 }), U, { assada: .6, macro: .5 })); tampa.name = 'tampa'; tampa.userData.rg = rg; tampa.raycast = () => {}; grupo.add(tampa); lixo.push({ dispose: tiraTampa });
+  }
+  // modo leve: cartões de folha com sorteio fixo (longe, sobra uma parte e ela cresce); miudeza da avenida com o tamanho de cada triângulo
+  function prepararDetalhe(E, ca, M) {
+    const P = E.m.geometry.attributes.position, I = E.todos, nt = I.length / 3, q = E.m.scale.x, c = E.m.position;
+    if (M.recorte) {
+      const dono = new Int32Array(P.count).fill(-1), C = [], de = new Int32Array(nt);
+      for (let t = 0; t < nt; t++) { let k = -1; for (let j = 0; j < 3; j++) if (dono[I[t * 3 + j]] >= 0) { k = dono[I[t * 3 + j]]; break; } if (k < 0) { k = C.length; C.push([0, 0, 0, 0]); } de[t] = k; for (let j = 0; j < 3; j++) { const v = I[t * 3 + j]; if (dono[v] < 0) { dono[v] = k; const o = C[k]; o[0] += P.getX(v); o[1] += P.getY(v); o[2] += P.getZ(v); o[3]++; } } }
+      const off = um => new Float32Array(P.count * 3), A = off(); for (const o of C) { o[0] /= o[3]; o[1] /= o[3]; o[2] /= o[3]; }
+      for (let v = 0; v < P.count; v++) if (dono[v] >= 0) { const o = C[dono[v]]; A[v * 3] = P.getX(v) - o[0]; A[v * 3 + 1] = P.getY(v) - o[1]; A[v * 3 + 2] = P.getZ(v) - o[2]; }
+      E.m.geometry.setAttribute('aCarta', new THREE.BufferAttribute(A, 3)); const r = sorte(7); E.carta = de; E.cen = new Float32Array(C.length * 4); C.forEach((o, i) => E.cen.set([o[0] * q + c.x, o[1] * q + c.y, o[2] * q + c.z, r()], i * 4));
+    } else if (ca === 'avenida' && (M.tipo === 'cor' || nt > 9000)) {
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(); E.tam = new Float32Array(nt); E.meio = new Float32Array(nt * 2);
+      for (let t = 0; t < nt; t++) { a.fromBufferAttribute(P, I[t * 3]); b.fromBufferAttribute(P, I[t * 3 + 1]); d.fromBufferAttribute(P, I[t * 3 + 2]); E.meio[t * 2] = a.x * q + c.x; E.meio[t * 2 + 1] = a.z * q + c.z; E.tam[t] = Math.sqrt(b.sub(a).cross(d.sub(a)).length() / 2) * q; }
+    }
+  }
+
+  /* instâncias */
+  const O = new THREE.Object3D(), cor = new THREE.Color(), graus = Math.PI / 180;
+  const lotes = [];
+  // geoLonge: versão com menos folhas, para o que está a mais de 55 m (só no modo leve)
+  const inst = (camada, geo, mat, L, por, geoLonge) => {
+    if (!L.length) return; const B = { mx: [], co: [], el: new Uint16Array(L.length), ms: [] };
+    L.forEach((l, i) => { O.rotation.set(0, 0, 0); B.el[i] = por(l, O, cor.set('#fff')); O.updateMatrix(); B.mx.push(O.matrix.clone()); B.co.push(cor.clone()); });
+    for (const ge of leve && geoLonge ? [geo, geoLonge] : [geo]) { const m = new THREE.InstancedMesh(ge, mat, L.length); ge.setAttribute('aEl', new THREE.InstancedBufferAttribute(new Uint16Array(L.length), 1)); m.castShadow = m.receiveShadow = sombras; m.name = camada; B.mx.forEach((x, i) => { m.setMatrixAt(i, x); m.setColorAt(i, B.co[i]); }); m.computeBoundingSphere(); lixo.push(ge, m); malhas.push(m); cam(camada).add(m); B.ms.push(m); }
+    lotes.push(B);
+  };
+  const liso = (c, o) => { const m = vestir(new THREE.MeshStandardMaterial({ color: c, roughness: .9, ...o }), U); lixo.push(m); return m; };
+  if (!opcoes.semArvores && man.arvores.length) {
+    const fol = {}, folha = t => fol[t] || (lixo.push(fol[t] = folhagem(THREE, t)), fol[t]), tronco = liso('#6e6154');
+    const mf = t => { const m = vestir(new THREE.MeshStandardMaterial({ map: folha(t), alphaTest: .42, side: THREE.DoubleSide, roughness: .85, color: '#c6cfae' }), U, { folha: 1, sat: .72 }); m.forceSinglePass = true; lixo.push(m); return m; };
+    const comum = mf('ramo');
+    ESPECIES.forEach((e, k) => inst('arvores', copa(THREE, e), e === 'palmeira' ? mf('pena') : comum, man.arvores.filter(a => a[1] === k), (a, o, c) => { const [el, , x, y, z, h, d, b, , giro, tom] = a; o.position.set(x, y + (h + b) / 2, z); o.scale.set(d / 2, (h - b) / 2, d / 2); o.rotation.y = giro; c.set(tom); if (e === 'araucaria') c.multiplyScalar(.6); return el; }, leve && e !== 'palmeira' ? copa(THREE, e, .4) : null));
+    inst('arvores', branca(THREE, new THREE.CylinderGeometry(.36, .5, 1, 7, 1, true).translate(0, .5, 0)), tronco, man.arvores.filter(a => ESPECIES[a[1]] !== 'arbusto'), (a, o) => { const [el, , x, y, z, h, , b, t, giro] = a; o.position.set(x, y - .1, z); o.scale.set(t, b + (h - b) * .55 + .1, t); o.rotation.y = giro; return el; });
+  }
+  if (!opcoes.semPostes && man.postes.length) {
+    const pe = man.postes, fuste = liso('#ffffff'), ferro = liso('#8b8f92', { roughness: .6, metalness: .3 }), pt = (p, y) => [p[1], p[2] + y, p[3]];
+    // o fuste é unitário com ponta 0,62 da base; cada poste leva a média dos diâmetros medidos na escala
+    inst('postes', branca(THREE, new THREE.CylinderGeometry(.62, 1, 1, 10, 1).translate(0, .5, 0)), fuste, pe, (p, o, c) => { o.position.set(...pt(p, 0)); const e = (p[5] + p[6]) / 2 / 1.62; o.scale.set(e, p[4], e); c.set(p[7]); return p[0]; });
+    const lista = k => pe.flatMap(p => p[k].map(q => [p, q]));
+    inst('postes', branca(THREE, new THREE.BoxGeometry(1, 1, 1)), liso('#7d7466'), lista(8), ([p, [y, l, az]], o) => { o.position.set(...pt(p, y)); o.scale.set(.1, .12, l); o.rotation.y = -az * graus; return p[0]; });
+    inst('postes', branca(THREE, new THREE.BoxGeometry(1, 1, 1).translate(0, 0, -.5)), ferro, lista(9), ([p, [y, l, az]], o) => { o.position.set(...pt(p, y)); o.scale.set(.06, .06, l); o.rotation.y = -az * graus; return p[0]; });
+    inst('postes', branca(THREE, new THREE.BoxGeometry(1, 1, 1)), ferro, lista(9), ([p, [y, l, az]], o) => { const a = az * graus; o.position.set(p[1] + Math.sin(a) * l, p[2] + y, p[3] - Math.cos(a) * l); o.scale.set(.26, .1, .62); o.rotation.y = -a; return p[0]; });
+    inst('postes', branca(THREE, new THREE.CylinderGeometry(.28, .28, .85, 12)), liso('#7f8784'), lista(10), ([p, [y, az]], o) => { const a = az * graus; o.position.set(p[1] + Math.sin(a) * .5, p[2] + y, p[3] - Math.cos(a) * .5); o.scale.set(1, 1, 1); return p[0]; });
+  }
+  let malhaFios = null, idxFios = null;
+  const uFio = { uTela: { value: new THREE.Vector2(800, 600) }, uCorFio: { value: new THREE.Color('#17191a') } };
+  if (!opcoes.semFios && man.fios.length) {
+    // fita voltada para a câmera, com no mínimo 1 px: o que falta de largura vira transparência
+    const NP = 10, P = [], D = [], S = [], E = [], I = [];
+    for (const [el, ax, ay, az, bx, by, bz, fl, raio] of man.fios) for (let i = 0; i <= NP; i++) {
+      const t = i / NP, x = ax + (bx - ax) * t, z = az + (bz - az) * t, y = ay + (by - ay) * t - 4 * fl * t * (1 - t), dy = by - ay - 4 * fl * (1 - 2 * t), b = P.length / 3;
+      for (const s of [-1, 1]) { P.push(x, y, z); D.push(bx - ax, dy, bz - az); S.push(s * raio); E.push(el); } if (i < NP) I.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aDir', new THREE.Float32BufferAttribute(D, 3)); g.setAttribute('aLado', new THREE.Float32BufferAttribute(S, 1)); g.setAttribute('aEl', new THREE.Uint16BufferAttribute(E, 1)); g.setIndex(I);
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U, ...uFio },
+      vertexShader: 'attribute vec3 aDir; attribute float aLado, aEl; uniform vec2 uTela; varying float vA; flat varying float vE;\nvoid main(){ vE = aEl; vec4 a = projectionMatrix*modelViewMatrix*vec4(position,1.), b = projectionMatrix*modelViewMatrix*vec4(position+normalize(aDir)*.05,1.); vec2 d = (b.xy/b.w-a.xy/a.w)*uTela; d = length(d)>1e-6 ? normalize(d) : vec2(1,0); float px = abs(aLado)*projectionMatrix[1][1]*uTela.y*.5/a.w, w = clamp(px,.65,1.8); vA = clamp(px/w,.22,1.); a.xy += vec2(-d.y,d.x)*sign(aLado)*w*2./uTela*a.w; gl_Position = a; }',
+      fragmentShader: 'uniform vec3 uCorFio; uniform sampler2D uPal; uniform float uPinta; varying float vA; flat varying float vE;\nvoid main(){ vec4 p = texelFetch(uPal, ivec2(int(vE+.5)&1023, int(vE+.5)>>10), 0); vec3 c = mix(uCorFio, pow(p.rgb,vec3(2.2)), uPinta); if(p.a>.7) c = vec3(.1,.5,1.); gl_FragColor = vec4(c, max(vA, max(p.a>.7?1.:0.,uPinta*.8)));\n#include <colorspace_fragment>\n}' });
+    const f = new THREE.Mesh(g, m); f.name = 'fios'; f.renderOrder = 3; f.frustumCulled = false; f.raycast = () => {}; f.onBeforeRender = r => { r.getCurrentViewport(vp); uFio.uTela.value.set(vp.z, vp.w); }; lixo.push(g, m); cam('fios').add(f); malhaFios = g; idxFios = { i: Uint32Array.from(I), e: E }; g.setIndex(new THREE.BufferAttribute(Uint32Array.from(I), 1));
+  }
+  const vp = new THREE.Vector4(), _aq = new THREE.Vector3(), aqui = c => _aq.copy(c.position).sub(DES);   // a câmera na origem do pacote
+
+  /* API */
+  let escolhido = -1, estado = null; const id = new Map(man.elementos.map((e, i) => [e.id, i])), nE = man.elementos.length, voo = man.voo || '2026-10-23';
+  let morto = false, vis = () => true, visTxt = '', fanta = [], fanLiga = true, fanK = ''; const some = new Uint8Array(nE), fora = new Set(), querC = {}, olho = new THREE.Vector3(1e9, 0, 0);
+  const regra = e => { if (e.ate && (estado === 'projeto' || estado === 'voo' && e.ate <= voo)) return 1; return estado === 'projeto' && e.conf ? (e.conf.a === 'esconde' ? 1 : 2) : 0; };
+  const perto = d => Math.min(1, Math.max(.2, 1 - (d - 28) * .0092));                      // a mesma conta está no vertex shader (CARTA)
+  function malha(E) {                                                                      // refaz o índice: tira o escondido e, no modo leve, o que não se vê de longe
+    const I = E.todos, a = E.m.geometry.index, S = a.array === I ? I.slice() : a.array; let n = 0; const ox = olho.x, oy = olho.y, oz = olho.z, detalha = leve && ox < 1e8, el = E.els;
+    const C = E.cen, ok = detalha && E.carta && new Uint8Array(C.length / 4); if (ok) for (let k = 0; k < ok.length; k++) ok[k] = C[k * 4 + 3] < perto(Math.hypot(C[k * 4] - ox, C[k * 4 + 1] - oy, C[k * 4 + 2] - oz)) ? 1 : 0;
+    for (const g of E.seg) { if (junta && !vis(g.ca)) continue;
+      if (ok) for (let t = g.a / 3, i = g.a; i < g.b; t++, i += 3) { if (ok[E.carta[t]] && !some[el[I[i]]]) { S[n++] = I[i]; S[n++] = I[i + 1]; S[n++] = I[i + 2]; } }
+      else if (detalha && E.tam) for (let t = g.a / 3, i = g.a; i < g.b; t++, i += 3) { const d = Math.hypot(E.meio[t * 2] - ox, E.meio[t * 2 + 1] - oz); if (E.tam[t] > (d - 22) * .0019 && !some[el[I[i]]]) { S[n++] = I[i]; S[n++] = I[i + 1]; S[n++] = I[i + 2]; } }
+      else for (let i = g.a; i < g.b; i += 3) if (!some[el[I[i]]]) { S[n++] = I[i]; S[n++] = I[i + 1]; S[n++] = I[i + 2]; } }
+    if (a.array === I) E.m.geometry.setIndex(new THREE.BufferAttribute(S, 1)); else a.needsUpdate = true; E.m.geometry.setDrawRange(0, n); E.usa = n; if (junta) E.m.visible = n > 0 && !E.espera;
+  }
+  function instancias(B) {
+    const n = B.ms.map(() => 0); for (let i = 0; i < B.mx.length; i++) { if (some[B.el[i]]) continue; const e = B.mx[i].elements, k = B.ms.length > 1 && olho.x < 1e8 && Math.hypot(e[12] - olho.x, e[13] - olho.y, e[14] - olho.z) > 55 ? 1 : 0, m = B.ms[k], j = n[k]++; m.setMatrixAt(j, B.mx[i]); m.setColorAt(j, B.co[i]); m.geometry.attributes.aEl.array[j] = B.el[i]; }
+    B.ms.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.geometry.attributes.aEl.needsUpdate = true; });
+  }
+  function refaz(so) {
+    for (const E of estat) if (!so || E.carta || E.tam) malha(E); for (const B of lotes) if (!so || B.ms.length > 1) instancias(B);
+    if (!so && malhaFios) { const { i: I, e } = idxFios, S = malhaFios.index.array; let n = 0; for (let k = 0; k < I.length; k += 6) if (!some[e[I[k]]]) for (let j = 0; j < 6; j++) S[n++] = I[k + j]; malhaFios.index.needsUpdate = true; malhaFios.setDrawRange(0, n); }
+  }
+  function aplica(tudo) {
+    let mudou = tudo; man.elementos.forEach((e, i) => { if (i >= nE) return; const r = i === escolhido ? 0 : fora.has(i) ? 1 : regra(e), h = r ? 1 : 0; if (some[i] !== h) { some[i] = h; mudou = true; } pal.image.data[i * 4 + 3] = i === escolhido ? 255 : 0; });
+    pal.needsUpdate = true; if (camadasVisiveis()) mudou = true;
+    if (mudou) refaz(); fantasma(); for (const r of regs) r.api && copia(r.api); invalidar(); return mudou;
+  }
+  function camadasVisiveis() {
+    const des = ESTADOS[estado || 'projeto'].filter(c => !(estado === 'voo' && c === 'avenida' && !camadas.chao_voo) && !(!estado && opcoes.camadas?.includes(c))); vis = c => querC[c] !== false && !des.includes(c); for (const c in camadas) camadas[c].visible = vis(c);
+    U.uContV.value.set(estado === 'voo' ? 0 : .42, estado === 'voo' ? .42 : 0, 0, 0); const t = Object.keys(camadas).map(c => vis(c) ? 1 : 0).join(''), m = junta && t !== visTxt; visTxt = t; return m;
+  }
+  // o que pode ficar ou sair com a obra (`conf.a` = esmaece): sai da cena e volta como volume claro e translúcido, numa malha à parte, com a profundidade
+  // desenhada antes para as faces de trás não se somarem. A copa usa o recorte da folha
+  function fantasma() {
+    const q = new Set(); if (estado === 'projeto' && fanLiga) man.elementos.forEach((e, i) => { if (i < nE && some[i] && !fora.has(i) && regra(e) === 2) q.add(i); });
+    const k = [...q].join() + '|' + estat.length + visTxt; if (k === fanK) return; fanK = k; for (const m of fanta) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } fanta = []; if (!q.size) return;
+    const J = { solido: { P: [], L: [], N: [] }, folha: { P: [], L: [], T: [] } }; let mapa = null; const v = new THREE.Vector3();
+    for (const E of estat) { const M = man.materiais[E.m.userData.material], j = M.recorte ? J.folha : J.solido, a = E.m.geometry.attributes, I = E.todos; if (M.recorte) mapa = E.m.material.map;
+      for (const g of E.seg) if (vis(g.ca)) for (let i = g.a; i < g.b; i++) if (q.has(E.els[I[i]])) { v.fromBufferAttribute(a.position, I[i]).multiply(E.m.scale).add(E.m.position); j.P.push(v.x, v.y, v.z); j.L.push(E.els[I[i]]); if (M.recorte) j.T.push(a.uv.getX(I[i]), a.uv.getY(I[i])); else j.N.push(a.normal.getX(I[i]), a.normal.getY(I[i]), a.normal.getZ(I[i])); } }
+    const geo = j => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(j.P, 3)); g.setAttribute('aEl', new THREE.Uint16BufferAttribute(j.L, 1)); if (j.T) g.setAttribute('uv', new THREE.Float32BufferAttribute(j.T, 2)); if (j.N) { const c = j.N.filter((_, i) => i % 3 === 1).flatMap(y => { const l = .72 + .28 * y; return [l, l, l]; }); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); } return g; };
+    // perto da câmera o volume some: em primeiro plano ele só atrapalha
+    const some1 = m => { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFan;').replace('#include <project_vertex>', '#include <project_vertex>\nvFan = length(mvPosition.xyz);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFan;').replace('#include <color_fragment>', '#include <color_fragment>\nfloat kF = smoothstep(25., 75., vFan); if (kF < .02) discard; diffuseColor.a *= kF;').replace('#include <alphatest_fragment>', '#ifdef USE_ALPHATEST\nif (diffuseColor.a < alphaTest * kF) discard;\n#endif'); }; m.customProgramCacheKey = () => 'fantasma'; return m; };
+    const poe = (g, m, o, toca) => { some1(m); const x = new THREE.Mesh(g, m); x.name = 'no_caminho'; x.renderOrder = o; x.userData.fantasma = true; if (!toca) x.raycast = () => {}; grupo.add(x); fanta.push(x); };
+    if (J.solido.P.length) { const g = geo(J.solido); poe(g, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), 4, false); poe(g, new THREE.MeshBasicMaterial({ color: '#e9f1f6', vertexColors: true, transparent: true, opacity: .42, depthWrite: false }), 5, true); }
+    if (J.folha.P.length && mapa) poe(geo(J.folha), new THREE.MeshBasicMaterial({ map: mapa, color: '#e9f1f6', transparent: true, opacity: .4, alphaTest: .16, side: THREE.DoubleSide, forceSinglePass: true }), 4, true);
+  }
+  /* regiões: pacotes à parte (`regioes` no manifesto), baixados só quando a câmera chega perto ou alguém pede */
+  const regs = (man.regioes || []).map(r => ({ ...r, api: null, pede: null }));
+  const copia = a => { a.estado(estado); for (const c in querC) a.mostrar(c, querC[c]); };
+  // região já baixada sai do desenho a mais de 240 m da câmera (volta a 210 m); no lugar dela fica a malha grossa
+  let ajK = ''; function ajeita() { const v = regs.map(r => !!(r.inteira && !r.longe)), k = v.join() + regs.map(r => !!r.inteira); if (k === ajK) return; ajK = k; regs.forEach(r => { if (r.g) r.g.visible = !(r.inteira && r.longe); }); if (tampa) { const R = tampa.userData.rg, I = R.flatMap((x, i) => (i < v.length ? v[i] : v.every(Boolean)) ? [] : x); tampa.visible = I.length > 0; if (I.length) tampa.geometry.setIndex(I); } invalidar(); }
+  const longeDe = (r, x, z) => Math.hypot(Math.max(r.caixa[0] - x, 0, x - r.caixa[2]), Math.max(r.caixa[1] - z, 0, z - r.caixa[3]));
+  function trazRegiao(r) {
+    return r.pede ??= (async () => {
+      if (r.api) { await r.api.continuar(); return r.api; }
+      const g = await carregarEntorno(THREE, base + r.pasta, { ...opcoes, estado, etapas: true, aoEtapa: null, aoProgredir: (n, t, e) => opcoes.aoProgredir?.(n, t, 'regiao', r), _regiao: true }, com); if (morto) return g.userData.api.dispor();
+      const a = r.api = g.userData.api; r.de = man.elementos.length; man.elementos.push(...a.elementos); a.elementos.forEach((e, i) => { if (!id.has(e.id)) id.set(e.id, r.de + i); }); a.pintar(U.uPinta.value > 0); a.detalheChao(U.uGraoK.value); copia(a); r.g = g; grupo.add(g); invalidar();
+      await a.tudoPronto; r.inteira = true; ajeita(); if (estado === 'voo') await a.vooPronto; opcoes.aoEtapa && opcoes.aoEtapa('regiao', r); invalidar(); return a;
+    })().catch(e => { r.pede = null; throw e; });
+  }
+  const dono = i => regs.find(r => r.api && i >= r.de && i < r.de + r.api.elementos.length);
+  const api = {
+    manifesto: man, elementos: man.elementos, camadas,
+    get tudoPronto() { return pronto; }, continuar() { if (estado === 'voo') pedeVoo(); return pronto = resto(); }, pesos: total,
+    detalheChao(k) { U.uGraoK.value = +k; for (const r of regs) r.api?.detalheChao(k); invalidar(); },              // 0 desliga, 1 normal (só com a opção detalheChao)
+    pintar(liga) { U.uPinta.value = liga ? 1 : 0; for (const r of regs) r.api?.pintar(liga); invalidar(); },
+    escolher(el) { escolhido = typeof el === 'string' ? id.get(el) ?? -1 : el ?? -1; for (const r of regs) if (r.api) r.api.escolher(dono(escolhido) === r ? escolhido - r.de : -1); aplica(); return man.elementos[escolhido] || null; },   // o escolhido aparece mesmo se o estado o esconde
+    mostrar(camada, liga) { querC[camada] = !!liga; aplica(); },
+    get estadoAtual() { return estado; },
+    estado(nome) { if (nome && !ESTADOS[nome]) throw new Error('Estado desconhecido: ' + nome); estado = nome || null; if (estado === 'voo') pedeVoo(); return aplica(); },
+    get vooPronto() { return voo3 || Promise.resolve(grupo); },        // só com `etapas`: a rua de 23/10 desce quando alguém pede o estado 'voo'
+    get fichasProntas() { return !man.fichas || !!man.fichas.ok; },
+    noCaminho(liga) { fanLiga = !!liga; fantasma(); for (const r of regs) r.api?.noCaminho(liga); invalidar(); },   // os volumes translúcidos do estado 'projeto'
+    // regiões: [{ nome, pasta, caixa, dist, b, perto, pronta }]. `chegou(camera)` pede as que estão a menos de `dist` metros; `trazer(nome)` pede uma. As duas devolvem promessas
+    get regioes() { return regs.map(r => ({ nome: r.nome, pasta: r.pasta, caixa: r.caixa, dist: r.dist, b: r.b, pedida: !!r.pede, pronta: !!r.api })); },
+    trazer(nome) { return Promise.all(regs.filter(r => r.nome === nome).map(trazRegiao)); },
+    longe(camera) { const p = aqui(camera); for (const r of regs) { const d = longeDe(r, p.x, p.z); r.longe = d > (r.longe ? 210 : 240); } ajeita(); },
+    chegou(camera) { this.longe(camera); const p = aqui(camera); for (const r of regs) if (!r.pede && longeDe(r, p.x, p.z) < r.dist) { const q = trazRegiao(r); q.catch(() => {}); } },
+    esconder(ids, liga = true) { for (const k of [].concat(ids)) { const i = typeof k === 'string' ? id.get(k) : k; if (i != null) { const r = dono(i); if (r) r.api.esconder(i - r.de, liga); else liga ? fora.add(i) : fora.delete(i); } } return aplica(); },
+    escondido: el => { const i = typeof el === 'string' ? id.get(el) : el, r = dono(i); return r ? r.api.escondido(i - r.de) : !!some[i]; },
+    // o que o estado 'projeto' esconde ou esmaece, com o motivo
+    conflitos: () => man.elementos.filter(e => e.conf || e.ate),
+    // chame quando a câmera andar; só refaz se ela mudou mais de `passo` metros. Devolve true se refez
+    detalhe(camera, passo = 9) { for (const r of regs) r.api?.detalhe(camera, passo); if (!leve || aqui(camera).distanceTo(olho) < passo) return false; olho.copy(aqui(camera)); U.uOlho.value.copy(camera.position); U.uCresce.value = 1; refaz(true); return true; },
+    caixa(el) { const i = typeof el === 'string' ? id.get(el) : el, rg = dono(i); if (rg) return rg.api.caixa(i - rg.de); const c = new THREE.Box3(), v = new THREE.Vector3(); for (const E of estat) { const P = E.m.geometry.attributes.position; for (let k = 0; k < E.els.length; k++) if (E.els[k] === i) c.expandByPoint(v.fromBufferAttribute(P, k).applyMatrix4(E.m.matrix)); }
+      const u = new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1)); for (const B of lotes) B.el.forEach((e, k) => { if (e === i) c.union(u.clone().applyMatrix4(B.mx[k])); }); for (const f of man.fios) if (f[0] === i) { c.expandByPoint(v.set(f[1], f[2], f[3])); c.expandByPoint(v.set(f[4], f[5], f[6])); } return c.isEmpty() ? null : c; },
+    // raycaster já apontado; tela = {x, y, w, h} em px da área do desenho (só para achar fio)
+    tocar(raio, camera, tela) {
+      const h = raio.intersectObjects([...malhas.filter(m => m.visible && m.parent?.visible), ...fanta], false)[0]; let r = null;
+      if (h) r = { el: h.instanceId != null ? h.object.geometry.attributes.aEl.getX(h.instanceId) : h.object.geometry.attributes.aEl.getX(h.face.a), ponto: h.point, dist: h.distance };
+      const solo = !r || ['terreno', 'avenida', 'fundo'].includes(man.elementos[r.el].tipo); if (tela && camadas.fios?.visible && solo) { const a = new THREE.Vector3(), b = new THREE.Vector3(); let melhor = r ? 6 : 9;
+        for (const f of man.fios) if (!some[f[0]]) for (let i = 0; i < 10; i++) { const p = (t, v) => v.set(f[1] + (f[4] - f[1]) * t, f[2] + (f[5] - f[2]) * t - 4 * f[7] * t * (1 - t), f[3] + (f[6] - f[3]) * t); p(i / 10, a).add(DES); p((i + 1) / 10, b).add(DES); const mundo = a.clone().lerp(b, .5), dist = mundo.distanceTo(camera.position); if (r && dist > r.dist) continue; a.project(camera); b.project(camera); if (a.z > 1 || b.z > 1) continue;
+          const X = v => (v.x + 1) / 2 * tela.w, Y = v => (1 - v.y) / 2 * tela.h, dx = X(b) - X(a), dy = Y(b) - Y(a), t = Math.max(0, Math.min(1, ((tela.x - X(a)) * dx + (tela.y - Y(a)) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(X(a) + dx * t - tela.x, Y(a) + dy * t - tela.y); if (d < melhor) { melhor = d; r = { el: f[0], ponto: mundo, dist }; } } }
+      for (const g of regs) if (g.api) { const x = g.api.tocar(raio, camera, tela); if (x && (!r || x.dist < r.dist)) r = { ...x, el: x.el + g.de }; }
+      return r;
+    },
+    contagem() { const c = {}; for (const e of man.elementos) c[e.sit] = (c[e.sit] || 0) + 1; return c; },
+    dispor() { morto = true; for (const r of regs) r.api?.dispor(); for (const m of fanta) { m.geometry.dispose(); m.material.dispose(); } grupo.removeFromParent(); for (const x of lixo) x.dispose(); }
+  };
+  if (leve) { grupo.updateMatrixWorld(true); } estado = opcoes.estado || null; aplica(true); if (!porEtapas) contato(1).catch(() => {});
+  // ---- segunda etapa: um passo por quadro, para o desenho não parar
+  const quadro = () => new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 120); });      // com a aba escondida não há quadro
+  const veste = i => { for (const id in mats) if (man.materiais[id].im === i) { mats[id].map = tex[i]; mats[id].needsUpdate = true; } if (prev[i]) { prev[i].dispose(); delete prev[i]; } invalidar(); };
+  let fila = Promise.resolve();
+  const naVez = f => { const r = fila.then(async () => { if (morto || sinal?.aborted) return; await quadro(); f(); }); fila = r.catch(() => {}); return r; };
+  const feitos = new Set();
+  async function resto(E3 = 2) {
+    const L2 = [...grupos.values()].filter(L => et(L[0]) === E3 && !feitos.has(L));
+    const T = [...(E3 === 2 ? [[.5, () => textos(2)], [2, () => contato(2)]] : []), ...cheias(E3).filter(i => !tex[i]).map(i => [man.imagens[i].o ?? 0, async () => { const t = await imagem(man.imagens[i].f, man.imagens[i].tipo, E3); if (!t) return; if (morto) return t.dispose(); lixo.push(t); await naVez(() => { if (opcoes.aquecer) opcoes.aquecer(t); tex[i] = t; veste(i); }); }]),
+      ...arqs.flatMap((a, i) => a && et(a) === E3 && !bufs[i] ? [[a.o ?? 0, () => arquivo(i, E3)]] : [])].sort((a, b) => a[0] - b[0]);
+    let k = 0; await Promise.all(Array.from({ length: 4 }, async () => { while (k < T.length && !morto) await T[k++][1](); }));
+    // as malhas são montadas uma por quadro, escondidas, e reveladas juntas
+    if (L2.length && !morto) {
+      const entra = { value: opcoes.semEsmaecer ? 1 : 0 }, novos = [], tmp = {};
+      for (const L of L2) await naVez(() => { const E = montar(L, entra), id = E.m.userData.material; E.m.visible = false; E.espera = true; if (tmp[id]) { E.m.material.dispose(); E.m.material = tmp[id]; } else tmp[id] = E.m.material; feitos.add(L); malha(E); novos.push(E); });
+      if (morto) return grupo; camadasVisiveis(); for (const E of novos) { E.espera = false; E.m.visible = true; } if (E3 === 3 && junta) refaz(); else for (const E of novos) malha(E); fantasma(); if (E3 === 3) opcoes.aoEtapa && opcoes.aoEtapa(3); invalidar();
+      if (!entra.value) { const t0 = performance.now(); do { await quadro(); entra.value = Math.min(1, .02 + (performance.now() - t0) / 500); invalidar(); } while (entra.value < 1 && !morto); }
+      // o provisório só começa a sair quando o fundo já está inteiro na frente dele: não abre buraco
+      if (E3 === 2 && prov && !opcoes.semEsmaecer) { const t0 = performance.now(); do { await quadro(); provE.value = Math.max(0, 1 - (performance.now() - t0) / 400); invalidar(); } while (provE.value > 0 && !morto); } if (E3 === 2) tiraProv();
+      for (const { m } of novos) m.material = material(m.userData.material); for (const id in tmp) tmp[id].dispose();
+    }
+    if (!morto) { for (const i in bufs) if (et(arqs[i]) === E3 || et(arqs[i]) === 1) bufs[i] = 1; if (E3 === 2) opcoes.aoEtapa && opcoes.aoEtapa(2); invalidar(); } return grupo;
+  }
+  // a rua de 23/10 (etapa 3)
+  let voo3 = null; const tem3 = porEtapas && [...grupos.values()].some(L => et(L[0]) === 3);
+  function pedeVoo() { if (tem3 && !voo3) { voo3 = resto(3); voo3.catch(() => { voo3 = null; }); } for (const r of regs) r.api?.estado('voo'); return voo3; }
+  if (estado === 'voo') pedeVoo();
+  if (!porEtapas) for (const i in bufs) bufs[i] = 1;                      // os bytes já viraram malha: solta a memória
+  let pronto = porEtapas ? resto() : Promise.resolve(grupo); pronto.catch(() => {});
+  grupo.userData = { api, manifesto: man, get bytes() { return lidos[1] + lidos[2]; } };
+  return grupo;
+}

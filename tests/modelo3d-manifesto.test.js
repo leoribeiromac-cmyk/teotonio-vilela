@@ -53,7 +53,13 @@ for (const pasta of pastas) {
   const naPasta = [];
   (function andar(d, rel) { for (const n of fs.readdirSync(d)) { const p = path.join(d, n), r = rel ? rel + '/' + n : n; if (fs.statSync(p).isDirectory()) andar(p, r); else naPasta.push(r); } })(dir, '');
   const listados = new Set(((M.pacote && M.pacote.arquivos) || []).map(a => a.f).concat(['index.json']));
-  const sobra = naPasta.filter(f => !listados.has(f));
+  // as imagens feitas de FOTO (casas, chão, materiais da escola) ficam fora do repositório público e fora da lista:
+  // onde faltam, o módulo desenha a cor lisa. Podem existir na máquina de quem importou, nunca no git.
+  const deFoto = f => /^(entorno-real|escola)\/.*\.webp$/.test(f) && f !== 'entorno-real/contato.webp';
+  ok('nenhuma imagem de foto entrou na lista do Offline', ![...listados].some(deFoto));
+  const noGit = require('child_process').execFileSync('git', ['ls-files', pasta], { cwd: RAIZ, encoding: 'utf8' }).split('\n').map(f => f.slice(pasta.replace(/\/*$/, '/').length));
+  ok('nem no repositório', !noGit.some(deFoto), JSON.stringify(noGit.filter(deFoto).slice(0, 5)));
+  const sobra = naPasta.filter(f => !listados.has(f) && !deFoto(f));
   ok('nenhum arquivo solto na pasta (o "Offline" não o guardaria)', sobra.length === 0, JSON.stringify(sobra.slice(0, 5)));
   ok('as texturas do modo Alta apontam para arquivos que existem',
      Object.values((M.pacote && M.pacote.tex) || {}).every(t => fs.existsSync(path.join(dir, t))));

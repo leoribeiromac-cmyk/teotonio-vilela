@@ -7,3 +7,10 @@ tests/tela-*.png
 .clasprc.json
 .clasp.json
 .appscript-deployment-id
+
+# Imagens do entorno medido e da escola no modelo 3D: são feitas de FOTO da rua,
+# e este repositório é público. Só entram com a autorização do escritório; sem
+# elas o modelo mostra a cor lisa de cada parede (js/modelo3d/entorno-real.js).
+modelo3d/*/entorno-real/**/*.webp
+modelo3d/*/escola/**/*.webp
+!modelo3d/*/entorno-real/contato.webp

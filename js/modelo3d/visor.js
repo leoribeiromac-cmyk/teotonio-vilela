@@ -493,12 +493,15 @@ const LYR = [
   { id: 'ter', code: '5T', name: 'Terreno e taludes', sw: '#5f7a38', on: true },
   { id: 'exi', code: 'CAD', name: 'Cadastro existente', sw: '#9c8f7e', on: false },
   { id: 'edi', code: 'OSM', name: 'Edificações existentes (OSM/PMSP)', sw: '#cdb89c', on: true },
+  { id: 'med', code: 'MED', name: 'Entorno medido (fotos do voo)', sw: '#b98a63', on: true },
+  { id: 'esc', code: '4D', name: 'Escola: muros, escada e rampas (previsto)', sw: '#4d79b8', on: true },
   { id: 'est', code: 'EST', name: 'Estacas das pistas', sw: '#c85e14', on: true },
   { id: 'rdo', code: 'RDO', name: 'Serviços lançados (RDO)', sw: '#e0662a', on: true },
   { id: 'fot', code: 'FOT', name: 'Fotos do RDO', sw: '#2f6fd0', on: true },
   { id: 'ilus', code: '—', name: 'Arbustos, carros e pessoas (ilustrativo)', sw: '#8a8f94', on: true },
 ];
 if (Q_ALTA) LYR.push({ id: 'ent', code: '—', name: 'Entorno ilustrativo (terreno e vegetação)', sw: '#6f8f4a', on: true });
+let MODULOS = null;   // escola e entorno medido (modulos.js), depois que os trechos chegam
 const GRP = {}; for (const l of LYR) { GRP[l.id] = new THREE.Group(); GRP[l.id].name = l.id; GRP[l.id].visible = l.on; scene.add(GRP[l.id]); }
 const pickables = [], searchIdx = [];
 const normTxt = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -775,6 +778,15 @@ async function plantEZ() {
   HQ.mod = mod; HQ.bushP = bushP;
   tileVer++; envK(); invalidar(3); invalidarSombra();
 }
+/* Onde o chão MEDIDO (entorno) ou o da ESCOLA manda, o terreno daqui não desenha: duas
+   superfícies quase na mesma cota brigam na tela. Cada máscara é uma imagem em planta
+   (255 = lá tem chão melhor); vazia enquanto o módulo não chega (modulos.js). */
+const vazia = () => { const x = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); x.needsUpdate = true; return x; };
+const MASCARA = { mEnt: { value: vazia() }, cEnt: { value: new THREE.Vector4(0, 0, 1, 1) }, mEsc: { value: vazia() }, cEsc: { value: new THREE.Vector4(0, 0, 1, 1) } };
+const MASC_GLSL = 'uniform sampler2D mEnt, mEsc; uniform vec4 cEnt, cEsc; bool temChao(sampler2D m, vec4 c, vec3 p) { vec2 q = vec2(p.x - c.x, c.y - p.z) / c.zw; return q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1. && texture2D(m, q).r > .5; }';
+{ const m = MAT.terreno, obc = m.onBeforeCompile, k = m.customProgramCacheKey();
+  m.onBeforeCompile = sh => { obc(sh); Object.assign(sh.uniforms, MASCARA); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + MASC_GLSL).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (temChao(mEnt, cEnt, vMacroP) || temChao(mEsc, cEsc, vMacroP)) discard;'); };
+  m.customProgramCacheKey = () => k + 'mk'; }
 // ---------- entorno ilustrativo (Alta): ground ring + low-detail trees and bushes
 async function loadEntorno() {
   try {
@@ -1202,7 +1214,7 @@ const lyrlist = $('lyrlist');
 for (const l of LYR) {
   const row = document.createElement('label'); row.className = 'lyr'; row.htmlFor = 'L_' + l.id;
   row.innerHTML = `<span class="sw" style="background:${l.sw}"></span><span class="code">${l.code}</span><span>${l.name}</span><input type="checkbox" id="L_${l.id}" ${l.on ? 'checked' : ''}>`;
-  lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { GRP[l.id].visible = ev.target.checked; invalidarSombra(); });
+  lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { GRP[l.id].visible = ev.target.checked; invalidarSombra(); if (MODULOS) MODULOS.camada(l.id, ev.target.checked); });
   if ((l.id === 'rdo' || l.id === 'fot') && !EMBED) row.hidden = true;   // fora do app não há RDO para mostrar
 }
 const hud = $('hud'); const tHud = $('toggleHud');
@@ -1298,7 +1310,9 @@ renderer.domElement.addEventListener('pointerup', e => {
   // o toque ATRAVESSA o ilustrativo (carro, pessoa, arbusto): quem toca a faixa da estaca com um carro em cima quer a estaca,
   // não a ficha "elemento ilustrativo"; só tocando o ilustrativo sozinho é que a ficha dele aparece
   ray.setFromCamera(ndc, camera); const hits = ray.intersectObjects(pickables.filter(isVis), true);
-  const hit = hits.find(h => !ehIlustrativo(h.object)) || hits[0];
+  let hit = hits.find(h => !ehIlustrativo(h.object)) || hits[0];
+  const hm = MODULOS && MODULOS.tocar(ray, { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height });   // escola e entorno medido
+  if (hm && !(hit && hit.distance <= hm.dist)) hit = { object: { userData: { info: hm.info }, parent: null }, distance: hm.dist, point: hm.ponto };
   if (window.__measureClick && window.__measureClick(hit)) return;
   const pin = pinNoPonto(e.clientX, e.clientY, hit);
   if (pin != null) { showInfo(RDO.infos[pin]); return; }
@@ -2409,7 +2423,7 @@ if (PARAMS.get('cine') === '1') {
 function prepararQuadro(now) {
   sky.position.copy(camera.position); if (sky.userData.dome) sky.userData.dome.position.copy(camera.position); updSun();
   camera.getWorldDirection(_d); const bearing = Math.atan2(_d.x, -_d.z); needle.setAttribute('transform', `rotate(${-bearing * 180 / Math.PI})`);
-  mmMaybe(now);
+  mmMaybe(now); if (MODULOS) MODULOS.quadro(now);
 }
 renderer.setAnimationLoop(() => {
   if (window.__pause || document.hidden) return;   // test harness: no frames while loading · aba escondida: nada
@@ -2447,6 +2461,12 @@ $('qBtn').onclick = () => { try { localStorage.setItem(Q_KEY, Q_ALTA ? 'leve' : 
 if (Q_ALTA) { window.__hqDone = false; plantDone = plantEZ(); Promise.all([tilesDone.then(() => loadEntorno()).then(() => loadEdif()), plantDone]).then(() => { window.__hqDone = true; carregando = false; invalidar(3); invalidarSombra(); }); $('sunH').value = 9.5; setSun(true); }
 else { window.__edifDone = false; tilesDone.then(() => loadEdif()).then(() => { window.__edifDone = true; carregando = false; invalidar(3); invalidarSombra(); }); }
 window.__gz = (x, y) => groundZ(x, y);
+/* ---------- MÓDULOS DE CENA: a escola em 4D e o entorno medido
+   Baixados só quando a câmera chega perto ou a camada é ligada (modulos.js). O que o
+   módulo SUBSTITUI no modelo sai enquanto ele está na cena e volta quando ele sai. */
+const CTX_MOD = { THREE, scene, GRP, camera, renderer, invalidar, invalidarSombra, Q_ALTA, V, dados: new URL(BASE, location.href).href, pickables, MASCARA, MASC_GLSL,
+  lerPacote: async u => { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return desempacotar(await gunzip(await r.arrayBuffer())); } };
+if (M.modulos !== false && PARAMS.get('modulos') !== '0') tilesDone.then(() => import(new URL('./modulos.js' + new URL(import.meta.url).search, import.meta.url).href)).then(m => { MODULOS = m.criarModulos(CTX_MOD); window.__modulos = MODULOS; invalidar(2); }).catch(e => console.warn('Módulos não carregados:', e && e.message));
 // pronto para receber o RDO: o app só manda depois disto (antes, ninguém escutava)
 avisarApp({ tipo: 'pronto', eixos: Object.fromEntries(AXES.map(k => [k, [ALN[k].m0, ALN[k].m1]])) });
 // ---------- edificações existentes (OpenStreetMap / mapa digital da PMSP): blocos LOD1 extrudados pela altura do OSM

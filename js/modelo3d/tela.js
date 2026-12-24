@@ -1043,7 +1043,9 @@ window.m3dGuardarOffline = async function () {
     }).map(function (a) { return pasta + a.f; });
     var ver = (document.querySelector('script[src*="js/modelo3d/tela.js"]') || { src: '' }).src.replace(/.*\?v=/, '');
     // o cinema (Apresentar a obra) é importado pelo visor com a mesma ?v= dele
-    var lista = ['modelo3d.html', 'js/modelo3d/visor.js?v=' + ver, 'js/modelo3d/cine.js?v=' + ver]
+    var lista = ['modelo3d.html', 'js/modelo3d/visor.js?v=' + ver, 'js/modelo3d/cine.js?v=' + ver,
+      // a escola e o entorno medido são módulos à parte, baixados quando a câmera chega perto
+      'js/modelo3d/modulos.js?v=' + ver, 'js/modelo3d/escola.js?v=' + ver, 'js/modelo3d/entorno-real.js?v=' + ver]
       .concat(M3D_VENDOR).concat(alta ? ['vendor/three/ez-tree/ez-tree.es.js'] : []).concat(arqs);
     var feitos = 0, falhas = 0;
     var mostra = function () { if (b) b.innerHTML = ic('ampulheta') + ' ' + feitos + '/' + lista.length; };

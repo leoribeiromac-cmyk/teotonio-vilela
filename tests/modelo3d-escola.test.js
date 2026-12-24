@@ -1,0 +1,51 @@
+// A ESCOLA E O ENTORNO MEDIDO NO MODELO 3D — sem navegador.
+//
+// Roda em Node puro:  node tests/modelo3d-escola.test.js
+//
+// Confere o que, errado, ninguém vê na hora: a escola no lugar (é só translação — se a
+// origem mudar de um lado, o muro anda para dentro da pista), as datas do cronograma
+// PREVISTO (saem da rede de atividades, não estão escritas em lugar nenhum) e os
+// pacotes abrindo com índice dentro dos vértices.
+const fs = require('fs'), path = require('path'), zlib = require('zlib');
+const RAIZ = path.join(__dirname, '..'), DIR = path.join(RAIZ, 'modelo3d/teotonio');
+let falhas = 0; const ok = (n, c, e) => { if (c) console.log('  ✓ ' + n); else { falhas++; console.log('  ✗ ' + n + (e !== undefined ? '  → ' + e : '')); } };
+const visor = fs.readFileSync(path.join(RAIZ, 'js/modelo3d/visor.js'), 'utf8'), a0 = visor.indexOf('function desempacotar(ab) {');
+const desempacotar = new Function(visor.slice(a0, visor.indexOf('\n}\n', a0) + 2) + '\nreturn desempacotar;')();
+const bin = f => { const b = zlib.gunzipSync(fs.readFileSync(path.join(DIR, f))); return desempacotar(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const modulo = f => import('data:text/javascript;base64,' + fs.readFileSync(path.join(RAIZ, 'js/modelo3d', f)).toString('base64').replace(/^/, ''));
+
+(async () => {
+  const J = JSON.parse(fs.readFileSync(path.join(DIR, 'escola/index.json'), 'utf8')), { planoPrevisto } = await modulo('escola.js');
+  console.log('\nCRONOGRAMA PREVISTO');
+  const A = planoPrevisto(J.cronograma, 'sim'), B = planoPrevisto(J.cronograma, 'seq');
+  ok('muros simultâneos: 86 dias úteis', A.total === 86, A.total); ok('até 30/03/2027', A.dias[A.total - 1] === '2027-03-30', A.dias[A.total - 1]);
+  ok('uma equipe, um muro por vez: 129 dias úteis', B.total === 129, B.total); ok('até 01/06/2027', B.dias[B.total - 1] === '2027-06-01', B.dias[B.total - 1]);
+  ok('nenhum dia útil cai em fim de semana ou feriado', [...A.dias, ...B.dias].every(d => { const w = new Date(d + 'T12:00:00').getDay(); return w && w !== 6 && !J.cronograma.feriados.includes(d); }));
+  ok('nenhuma atividade começa antes da que vem antes dela', [A, B].every(p => p.acts.every(a => a.pred.every(q => p.B[q].ef <= a.es))));
+  ok('recado interno do cronograma não foi para o repositório público', !/"(obs|desc|decisao|prazos_usuario)"/.test(JSON.stringify(J)));
+
+  ok('nem comentário de contrato ou de preço nas fichas', !J.elems.some(e => /preço|contrato|TA \d|a confirmar/i.test(e.info || '')));
+
+  console.log('\nPEÇAS');
+  const ids = new Set(J.elems.map(e => e.id)), at = new Set(J.cronograma.atividades.map(a => a.id));
+  ok('a avenida do 4D não veio (guias e pista são as do modelo)', !J.elems.some(e => /GUIA/.test(e.id)));
+  ok('toda peça aponta para atividade que existe', J.elems.every(e => [e.on, e.off].every(w => !w || at.has(w[0]))));
+  ok('muros, escada e rampa estão lá', ['ESCADA', 'RAMPA', 'VEIC'].every(i => ids.has(i)) && [/B2/, /C2|A2_C_/, /D1$/].every(r => J.elems.some(e => e.p === 'pronto' && r.test(e.id))));
+  for (const f of ['pronto', 'obra']) { const M = bin(`escola/${f}.bin`).malha; let mx = 0; for (const v of M.i) if (v > mx) mx = v; let el = 0; for (const v of M.el) if (v > el) el = v;
+    ok(f + '.bin: índice dentro dos vértices e peça dentro da lista', M.p.length === M.nv * 3 && M.i.length === M.nt * 3 && mx < M.nv && el < J.elems.length, [mx, M.nv, el]); }
+  const F = bin('escola/ferro.bin'); ok('ferro.bin: toda barra pertence a uma armação', J.elems.filter(e => e.p === 'ferro').reduce((s, e) => s + e.sn, 0) === F.n && F.b.length === F.n * 6);
+
+  console.log('\nLUGAR');
+  const D = JSON.parse('[' + fs.readFileSync(path.join(RAIZ, 'js/modelo3d/modulos.js'), 'utf8').match(/DESLOC = \[([^\]]+)\]/)[1] + ']');
+  // o muro D e os muros B e C do modelo do app (dos trechos t01 e t02), na caixa das peças da escola
+  const caixa = (arq, re) => { const b = [9e9, 9e9, -9e9, -9e9]; for (const m of bin(arq).mesh) if (m.info && re.test(m.info.t)) for (let i = 0; i < m.p.length; i += 3) { const x = m.p[i], z = -m.p[i + 1]; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } return b; };
+  const pec = re => { const b = [9e9, 9e9, -9e9, -9e9]; for (const e of J.elems) if (e.p === 'pronto' && e.m === 'concreto' && re.test(e.id)) { b[0] = Math.min(b[0], e.bb[0] + D[0]); b[1] = Math.min(b[1], e.bb[2] + D[2]); b[2] = Math.max(b[2], e.bb[3] + D[0]); b[3] = Math.max(b[3], e.bb[5] + D[2]); } return b; };
+  const m1 = caixa('tiles/t02.bin', /^Muro D/), e1 = pec(/^D\d$/); ok('muro D no mesmo lugar nos dois (norte e face da rua, até 40 cm)', Math.abs(m1[1] - e1[1]) < .4 && Math.abs(m1[2] - e1[2]) < .4, JSON.stringify([m1, e1].map(b => b.map(v => +v.toFixed(2)))));
+  const T = bin('escola/pronto.bin').chao; ok('o chão da escola é uma grade completa', [T.h0, T.h1, T.h2, T.ca, T.fa, T.ph, T.zona, T.cobre].every(a => a.length === T.w * T.h));
+
+  console.log('\nENTORNO MEDIDO');
+  const R = JSON.parse(fs.readFileSync(path.join(DIR, 'entorno-real/real.json'), 'utf8'));
+  ok('a avenida do entorno não veio', !R.blocos.some(b => b.ca === 'avenida'));
+  ok('todo bloco de foto tem cor para quando a imagem falta', R.blocos.filter(b => R.materiais[b.m].tipo === 'foto' && !R.materiais[b.m].recorte).every(b => b.cf), R.blocos.filter(b => R.materiais[b.m].tipo === 'foto' && !R.materiais[b.m].recorte && !b.cf).length);
+  console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTUDO CERTO'); process.exit(falhas ? 1 : 0);
+})();
