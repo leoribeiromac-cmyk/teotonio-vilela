@@ -1106,7 +1106,7 @@ function labelSprite(txt, sub) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
   g.fillStyle = 'rgba(255,255,255,.92)'; g.strokeStyle = '#c85e14'; g.lineWidth = 5; const r = 14; g.beginPath(); g.roundRect(4, 4, 248, 88, r); g.fill(); g.stroke();
   g.fillStyle = '#1b2125'; g.font = '700 40px "Space Grotesk", Arial, sans-serif'; g.textAlign = 'center'; g.fillText(txt, 128, 46); g.font = '500 26px "JetBrains Mono", monospace'; g.fillStyle = '#5b666d'; g.fillText(sub, 128, 78);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true })); s.scale.set(2.0, .75, 1); return s;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, color: new THREE.Color().setScalar(Q_ALTA ? 3.2 : 1.4) })); s.scale.set(2.0, .75, 1); return s;
 }
 { const gLine = cyl(.02, .02, 1.7, 6), mLine = new THREE.MeshBasicMaterial({ color: 0xc85e14 });
   for (const e of (M.est || [])) {
