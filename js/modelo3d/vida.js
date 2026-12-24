@@ -223,9 +223,9 @@ function pintar(t, { PINT, VID, FOSCO, LUZ, CROMO }) {
 
   function onibus(nome, c, l, f, r, z) {
     const { L, W, H } = c, w = W / 2, BR = '#e9ebea', tras = c.meio === 't';
-    for (const q of [l, f, r]) q.fundo(BR, { r: .36, v: .8 }); z.fundo('#dfe2e1', { r: .5, v: .3 });
+    for (const q of [l, f, r]) q.fundo(BR, { r: .40, v: .5 }); z.fundo('#dfe2e1', { r: .5, v: .3 });
     // faixas da cor da região: saia da frente, onda atrás, testeira
-    const COR = { p: 1, r: .36, v: .9 };
+    const COR = { p: 1, r: .40, v: .6 };
     l.ret(0, 2.72, L, 2.95, '#ffffff', COR); l.ret(0, .33, L, .52, '#33373b', { r: .6, v: .1 });
     if (!tras) l.pol([[0, .5], [2.0, .5], [3.6, 1.32], [0, 1.32]], '#ffffff', COR); l.pol([[L, .5], [L - (tras ? 6 : 4.6), .5], [L - 2.2, 1.0], [L - .9, 1.9], [L - .5, 2.8], [L, 2.8]], '#ffffff', COR); l.pol([[L - 6.6, .5], [L - 6.1, .5], [L - 3.0, 1.2], [L - 3.3, 1.2]], '#8c9296', { r: .36, v: .8 });
     l.grad(.33, 1.1, 'rgba(50,44,36,.34)', 'rgba(50,44,36,0)');
