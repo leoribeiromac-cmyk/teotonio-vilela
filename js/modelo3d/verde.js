@@ -166,7 +166,7 @@ function materiais(THREE, tex, alta) {
         #endif`)
       // de longe o mip afina a folha até sumir: a cobertura sobe com o nível do mip, e a borda sai do MSAA
       .replace('#include <alphatest_fragment>', `{ vec2 q = vMapUv * ${lado.toFixed(1)}; vec2 dx = dFdx(q), dy = dFdy(q); float lv = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-6));
-        vec3 ng = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); float perfil = mix(1., smoothstep(.10, .38, abs(dot(ng, normalize(vViewPosition)))), vFol);
+        vec3 ng = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); float perfil = mix(1., smoothstep(.20, .52, abs(dot(ng, normalize(vViewPosition)))), vFol);
         float a = diffuseColor.a * (1. + lv * .22) * perfil; gCob = clamp((a - .45) / max(fwidth(a), .02) + .5, 0., 1.); if (gCob < .06) discard; diffuseColor.a = 1.; }`)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap', 'folSombra( directionalShadowMap'))
@@ -215,13 +215,13 @@ export function criarMato(ctx) {
   const LC = {}; for (const k in ESPECIES) LC[k] = uvCel(ESPECIES[k].longe);
   const larga = uvCel('larga1');
   function distribuir(cam) {
-    const f = Math.tan(cam.fov * Math.PI / 360) / .4142;
+    const f = Math.tan(cam.fov * Math.PI / 360) / .4142; let mudou = false;   // mudou = árvore perto trocou de desenho: a sombra dela também
     for (const C of conj) {
       const todas = [...C.malhas.values(), C.longe]; if (C.muda) todas.push(C.muda); for (const m of todas) { m.count = 0; m.userData.infos = []; }
       for (const it of C.itens) {
         const E = ESPECIES[it.sp]; let im, sx, sy;
         if (!adulto && it.muda) { im = C.muda; sx = sy = .94 + it.tom[0] * .06; }
-        else { const d = it.pos.distanceTo(cam.position) * f, nv = d < D[0] ? 0 : d < D[1] ? 1 : 2; if (nv < 2) { im = C.malhas.get(it.sp + '|' + it.v + '|' + nv); sx = it.cr / 2.5; sy = it.H / E.h; } else { im = C.longe; sx = it.cr * 2 * Math.sqrt(E.w); sy = it.H; } }
+        else { const d = it.pos.distanceTo(cam.position) * f, nv = d < D[0] ? 0 : d < D[1] ? 1 : 2; if (it.nv !== nv) { if (it.nv == null || Math.min(nv, it.nv) < 1) mudou = true; it.nv = nv; } if (nv < 2) { im = C.malhas.get(it.sp + '|' + it.v + '|' + nv); sx = it.cr / 2.5; sy = it.H / E.h; } else { im = C.longe; sx = it.cr * 2 * Math.sqrt(E.w); sy = it.H; } }
         const k = im.count++; o3.position.copy(it.pos); o3.rotation.set(0, it.rot, 0); o3.scale.set(sx, sy, sx); o3.updateMatrix(); im.setMatrixAt(k, o3.matrix);
         cor.setRGB(it.tom[0], it.tom[1], it.tom[2]); im.setColorAt(k, cor); im.userData.infos.push(it.info);
         const ci = im.geometry.attributes.celI; if (ci) { const c = LC[it.sp]; ci.setXY(k, c[0] - larga[0], c[1] - larga[1]); }
@@ -229,6 +229,7 @@ export function criarMato(ctx) {
       }
       for (const m of todas) { m.visible = m.count > 0; if (!m.count) continue; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; if (m.geometry.attributes.celI) m.geometry.attributes.celI.needsUpdate = true; m.computeBoundingSphere(); }
     }
+    return mudou;
   }
   /* arbustos: um desenho só; a espécie do arbusto é a casa do atlas */
   const SEBE = ['sebe', 'larga2', 'sebeflor', 'miuda'];
@@ -258,20 +259,22 @@ export function criarMato(ctx) {
         const ladeira = s.tipo === 'terreno'; if (!beira && c > (ladeira ? .8 : .95) * (1 - .55 * d / RT)) continue;
         const alto = ladeira && c < .045 && (h >> 3 & 7) < 5, k = (alto ? .46 : (beira ? .22 : .16) * (ladeira ? 1 : .72)) * (.7 + .7 * ((h >> 5 & 255) / 255)) * lim((RT - d) / 5, .25, 1);
         o3.position.copy(V(x, y, s.z)); o3.rotation.set(0, c * 40, 0); o3.scale.set(k * 1.5, k * (alto ? 1.05 : .95), k * 1.5); o3.updateMatrix(); tf.setMatrixAt(n, o3.matrix);
-        cor.setRGB(1.28 + (h & 63) / 63 * .34, 1.16 + (h >> 6 & 63) / 63 * .18, 1.12); tf.setColorAt(n, cor); const q = alto ? cp : gr; ci.setXY(n, q[0] - larga[0], q[1] - larga[1]); n++; }
+        cor.setRGB(1.28 + (h & 63) / 63 * .34, 1.16 + (h >> 6 & 63) / 63 * .18, 1.12); tf.setColorAt(n, cor); const q = alto ? cp : gr; ci.setXY(n, q[0] - larga[0], q[1] - larga[1]); n++;
+        // beira: mais um tufo do lado, para a linha não ficar de dente em dente
+        if (beira && n < NT) { const x2 = x + ((h >> 7 & 63) / 63 - .5) * .42, y2 = y + ((h >> 13 & 63) / 63 - .5) * .42, w = S(x2, y2); if (w && w.tipo === s.tipo) { o3.position.copy(V(x2, y2, w.z)); o3.rotation.y += 1.3; o3.scale.multiplyScalar(.8); o3.updateMatrix(); tf.setMatrixAt(n, o3.matrix); tf.setColorAt(n, cor); ci.setXY(n, gr[0] - larga[0], gr[1] - larga[1]); n++; } } }
     }
     tf.count = n; tf.visible = n > 0; if (n) { tf.instanceMatrix.needsUpdate = tf.instanceColor.needsUpdate = ci.needsUpdate = true; tf.computeBoundingSphere(); } tfMs = performance.now() - t0; return true;
   }
   return {
     mat, plantar, arbustos,
     get adulto() { return adulto; },
-    modo(a) { adulto = !!a; conj.forEach(caixas); ultima = null; invalidarSombra(); },
+    modo(a) { adulto = !!a; conj.forEach(caixas); for (const C of conj) for (const it of C.itens) it.nv = null; ultima = null; invalidarSombra(); },
     /* antes de cada quadro: só trabalha quando a câmera andou. ver = versão dos trechos carregados */
     quadro(cam, ver) {
       const p = cam.position;
-      if (!ultima || Math.hypot(p.x - ultima[0], p.y - ultima[1], p.z - ultima[2]) > Math.max(5, ultima[4] * .10) || Math.abs(cam.fov - ultima[3]) > 4) {
+      if (!ultima || Math.hypot(p.x - ultima[0], p.y - ultima[1], p.z - ultima[2]) > Math.max(6, ultima[4] * .12) || Math.abs(cam.fov - ultima[3]) > 4) {
         let perto = 1e9; for (const C of conj) for (const it of C.itens) perto = Math.min(perto, it.pos.distanceTo(p));
-        ultima = [p.x, p.y, p.z, cam.fov, perto]; distribuir(cam); invalidarSombra(); }
+        ultima = [p.x, p.y, p.z, cam.fov, perto]; if (distribuir(cam)) invalidarSombra(); }
       tufos(cam, ver, 'pai');
     },
     conta() { const r = {}; let t = 0, c = 0; for (const C of conj) for (const m of [...C.malhas.values(), C.longe, C.muda]) if (m && m.visible) { c++; t += m.count * m.geometry.index.count / 3; } r.chamadas = c + (tf && tf.visible ? 1 : 0); r.triangulos = t; r.tufos = tf ? tf.count : 0; r.tufosMs = tfMs; return r; },
