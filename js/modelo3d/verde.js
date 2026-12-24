@@ -310,7 +310,10 @@ export function vestirChao({ THREE, MAT, url, macro, aniso, normal, normalSolo, 
         ${terr ? `float en = clamp((.975 - vNy) / .25, 0., 1.), falha = mA * .30 + mB * .45 + mC * .35;
         float k = smoothstep(.60, .74, falha * .86 + en * .27 + clamp((.80 - vNy) / .16, 0., 1.) * .5);
         vec3 s = mix(texture2D(tSolo, q / 2.7 + vec2(0., vMacroP.y / 2.7)).rgb, texture2D(tSolo, q.yx / 7.3).rgb, .4) * (.80 + .4 * mB);
-        g = mix(g, g * vec3(1.12, 1.10, .82), en * .5); g = mix(g, s, k);` : ''}
+        g = mix(g, g * vec3(1.12, 1.10, .82), en * .5); g = mix(g, s, k);`
+        // canteiro da avenida: capim ralo, palha e falha de terra pisada, como em canteiro de rua
+        : `vec2 r = mat2(.8, .6, -.6, .8) * q; float f1 = texture2D(tMacro, r / 6.7 + .2).r, f2 = texture2D(tMacro, r / 1.9 + .6).r, f3 = texture2D(tMacro, q / .61).r, fl = f1 * .40 + f2 * .36 + f3 * .24; g = mix(g, dot(g, vec3(.3, .55, .15)) * vec3(1.72, 1.46, .74), .62 * smoothstep(.45, .53, f1 * .5 + f3 * .2 + mB * .3)); g *= .70 + .62 * f2;
+        vec3 s = mix(texture2D(tSolo, q / 1.7).rgb, texture2D(tSolo, r / 4.3).rgb, .4) * vec3(1.0, .96, .90); g = mix(g, s, .90 * smoothstep(.515, .555, fl));`}
         diffuseColor.rgb *= g; }`);
     };
     m.customProgramCacheKey = () => 'verde|' + k; m.needsUpdate = true;

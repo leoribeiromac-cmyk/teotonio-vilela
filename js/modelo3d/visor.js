@@ -488,6 +488,9 @@ const ENV_K = 1;
 function envK() { if (!Q_ALTA) return; const seen = new Set(); scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) { if (seen.has(m)) continue; seen.add(m); if ('envMapIntensity' in m && !m.userData.envFixed) m.envMapIntensity = ENV_K; } }); }
 // ---------- one tile -> separate meshes in the discipline groups
 const tick = () => new Promise(r => setTimeout(r, 0));
+// o piso em que o tátil se assenta; o vizinho pode chegar depois, então no fim da carga ele é conferido de novo (assentarTateis)
+function pisoDoTatil() { const P = TOP.filter(e => ['passeio', 'rampa', 'plataforma', 'ciclovia'].includes(e.mesh.userData.stype) && !e.mesh.userData.tatil); return (x, y, z) => { const h = sampleTop(x, y, P); return h && Math.abs(h.z - z) < .45 ? h.z : NaN; }; }
+function assentarTateis() { const piso = pisoDoTatil(); for (const e of TOP) if (e.mesh.userData.tatil) { CH.reassenta(e.mesh.geometry, piso); e.G = triGrid(e.mesh.geometry.attributes.position.array, null, true, 1.5); } }
 async function buildTile(T, meta) {
   const dGuia = CH.gradeDaGuia((T.mesh || []).filter(S => S && S.p && S.m === 'guia').map(S => dec(S.p)));
   for (const [k, S] of Object.entries(T.surf || {})) {
@@ -521,8 +524,9 @@ async function buildTile(T, meta) {
     addTo(GRP[S.g] ? S.g : 'geo', mesh, S.info || null);
   }
   await tick();
+  const piso = pisoDoTatil();
   for (const [k, S] of Object.entries(T.tat || {})) {
-    const m = MAT[k]; if (!m || !S || !S.p) continue; const mesh = new THREE.Mesh(CH.geoTatil(dec(S.p), dec(S.i)), m); mesh.receiveShadow = true; mesh.userData.stype = 'passeio';
+    const m = MAT[k]; if (!m || !S || !S.p) continue; const mesh = new THREE.Mesh(CH.geoTatil(dec(S.p), dec(S.i), piso, k === 'tatil_alerta_amarela' ? .40 : .25), m); mesh.receiveShadow = true; mesh.userData.stype = 'passeio'; mesh.userData.tatil = true;
     const [t, d] = TATINFO[k] || [k, '']; addTo('urb', mesh, { disc: 'Acessibilidade', t, rows: [['Peça', d]], src: 'DE-VM-TV-01-5U-00-104-H (rev. H) · 5L-105-2 (URB-101)' }); regTop(mesh, 1.5);
   }
   for (const [c, S] of Object.entries(T.paint || {})) {
@@ -1769,6 +1773,7 @@ async function loadTiles() {
     }
     updProg(); firstTileDone(); if (dockMode === 'sec') drawSection(); await tick();
   }
+  try { assentarTateis(); } catch (e) { console.warn('Piso tátil não reassentado:', e && e.message); }
   firstTileDone(); cargaFim();
   { const sd = []; scene.traverse(o => { if (o.userData.sideSkirt) sd.push(o.geometry); }); await porLonge(sd); }
   window.__allTiles = true;
