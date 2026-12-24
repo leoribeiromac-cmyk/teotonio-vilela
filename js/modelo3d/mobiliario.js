@@ -69,7 +69,7 @@ function desenhos() {
   const led = (cor, claro, aceso, masc) => g => { g.fillStyle = '#060707'; g.fillRect(0, 0, 100, 100); if (!aceso) { const q = g.createRadialGradient(38, 34, 4, 50, 50, 50); q.addColorStop(0, cor); q.addColorStop(1, '#070808'); g.fillStyle = q; g.beginPath(); g.arc(50, 50, 47, 0, 7); g.fill(); return; }
     if (!masc) { const q = g.createRadialGradient(50, 50, 5, 50, 50, 49); q.addColorStop(0, claro); q.addColorStop(.7, cor); q.addColorStop(1, cor); g.fillStyle = q; g.beginPath(); g.arc(50, 50, 48, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.20)'; for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) { g.beginPath(); g.arc(4 + i * 8.4, 4 + j * 8.4, 1.5, 0, 7); g.fill(); } } else masc(g, cor); };
   const boneco = (anda) => (g, cor) => { g.save(); g.translate(50, 54); g.scale(1.75, 1.75); disco(g, 0, -18, 4.4, cor); if (anda) { pol(g, [[-4, -12], [4, -12], [5, 3], [-3, 3]], cor); tr(g, [[-3, -10], [-9, -1]], 3, cor); tr(g, [[3, -10], [10, -4]], 3, cor); tr(g, [[-1, 2], [-8, 17]], 4, cor); tr(g, [[2, 2], [9, 17]], 4, cor); } else { rr(g, -6, -12, 12, 16, 2, cor); tr(g, [[-7, -10], [-7, 3]], 2.8, cor); tr(g, [[7, -10], [7, 3]], 2.8, cor); tr(g, [[-3, 3], [-3, 18]], 4.4, cor); tr(g, [[3, 3], [3, 18]], 4.4, cor); } g.restore(); };
-  D.f_verm = led('#ff2414', '#ffb09a', true); D.f_verm0 = led('#4a1210', '', false); D.f_amar0 = led('#4f3608', '', false); D.f_verd = led('#0fe08a', '#d4ffe9', true); D.f_verd0 = led('#0c3f2c', '', false);
+  D.f_verm = led('#f51408', '#ff7a55', true); D.f_verm0 = led('#4a1210', '', false); D.f_amar0 = led('#4f3608', '', false); D.f_verd = led('#00c46a', '#7dffc0', true); D.f_verd0 = led('#0c3f2c', '', false);
   D.p_verm = led('#ff3a22', '', true, boneco(false)); D.p_verd = led('#19ee92', '', true, boneco(true));
   // painéis sem mensagem: pictograma e linhas neutras
   D.totem = g => { const q = g.createLinearGradient(0, 0, 0, 100); q.addColorStop(0, '#27323a'); q.addColorStop(1, '#161d22'); g.fillStyle = q; g.fillRect(0, 0, 100, 100); g.fillStyle = '#1d5fae'; g.fillRect(0, 0, 100, 19); g.save(); g.translate(50, 9.5); g.scale(1.25, .255); onibus(g, 0, 1, 1.1, '#fff', '#1d5fae'); g.restore();
@@ -142,7 +142,7 @@ export function montar(ctx) {
         vMob = (modelMatrix * mobP).xyz; vDe = 1. - smoothstep(.55, .85, abs(normalize(vNormal * mat3(viewMatrix)).y));`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMob; varying float vDe; uniform sampler2D tR;').replace('#include <color_fragment>', `#include <color_fragment>
         { float h = vMob.x + vMob.z * .83; float a = texture2D(tR, vec2(h * 1.9, vMob.y * .9 + vMob.z * 1.3 * (1. - vDe))).r, b = texture2D(tR, vec2(h * .55, vMob.y * .028)).r, c = texture2D(tR, vec2(h, vMob.y + vMob.z * (1. - vDe)) * .09).r;
-          diffuseColor.rgb *= 1. + ${forca.toFixed(2)} * ((a - .5) * .5 + (b - .5) * .8 * vDe + (c - .5) * .7); }`); };
+          diffuseColor.rgb *= 1. + ${forca.toFixed(2)} * ((a - .5) * .5 + (b - .5) * .55 * vDe + (c - .5) * .7); }`); };
     m.customProgramCacheKey = () => 'mob' + forca; const cl = m.clone; m.clone = function () { const c = cl.call(this); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; };
     return m;
   };
@@ -150,7 +150,7 @@ export function montar(ctx) {
     peca: comRuido(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: 0 }), .42),
     metal: comRuido(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .55 }), .22),
     placa: new THREE.MeshStandardMaterial({ map: tAtlas, roughness: .42, metalness: 0, emissive: 0xffffff, emissiveMap: tAtlas, emissiveIntensity: .05 }),
-    foco: new THREE.MeshBasicMaterial({ map: tAtlas, color: new THREE.Color(1.9, 1.9, 1.9) }),
+    foco: new THREE.MeshBasicMaterial({ map: tAtlas, color: new THREE.Color(1.45, 1.45, 1.45) }),
     vidro: mGlass
   };
   for (const k in MT) if (MT[k] !== mGlass) MT[k].name = 'mob_' + k;
@@ -261,7 +261,7 @@ export function montar(ctx) {
 
   /* ---------- SEMÁFOROS (CET) ---------- */
   const semSrc = o => o.src || (/herm/i.test(o.cruz || '') ? 'CET 451-0058/25-0 (ID-0535)' : 'Projeto semafórico CET');
-  const pala = r => { const q = new THREE.CylinderGeometry(r, r * 1.04, .2, S(18, 12), 1, true, Math.PI * .42 + Math.PI / 2, Math.PI * 1.16); q.rotateX(Math.PI / 2); q.rotateZ(Math.PI); return q; };
+  const pala = r => { const q = new THREE.CylinderGeometry(r, r * 1.04, .2, S(18, 12), 1, true, -Math.PI * .58, Math.PI * 1.16); q.rotateX(Math.PI / 2); q.rotateZ(Math.PI); return q; };
   function focal(tipo, noBraco, abre) {
     const s = saco(), ped = tipo === 'pedestre', n = ped ? 2 : 3, p = .34, h = n * p + .06;
     if (!ped) { const e = noBraco ? .19 : .11, c = new THREE.Shape(), W = .18 + e, H = h / 2 + e, q = .1; c.moveTo(-W + q, -H); c.lineTo(W - q, -H); c.quadraticCurveTo(W, -H, W, -H + q); c.lineTo(W, H - q); c.quadraticCurveTo(W, H, W - q, H); c.lineTo(-W + q, H); c.quadraticCurveTo(-W, H, -W, H - q); c.lineTo(-W, -H + q); c.quadraticCurveTo(-W, -H, -W + q, -H);
@@ -293,14 +293,14 @@ export function montar(ctx) {
     const abre = Math.abs(Math.cos(((f.az || 0) - axisBearing(f.ps[0], f.ps[1])) * Math.PI / 180)) > .75;
     const { s, h } = focal(f.tipo, f.braco, abre); let p;
     if (f.braco) p = [f.ps[0], f.ps[1], cc.c.p[2] + cc.H - .9]; else { const cp = cc.c.p; p = [cp[0], cp[1], cp[2] + (f.tipo === 'pedestre' ? 2.6 : 3.0)]; }
-    if (f.braco) { s.p('metal', cx(.05, .5, .05, 0, h / 2 + .02, .06), GALV2); s.p('metal', cx(.05, h * .8, .04, 0, 0, .17), GALV2); }
+    if (f.braco) { s.p('metal', cil(.075, .075, .1, 12).rotateZ(Math.PI / 2).translate(0, .65, .15), GALV2); s.p('metal', cx(.055, h * .95, .04, 0, .06, .075), GALV2); s.p('metal', cx(.055, .16, .1, 0, .62, .08), GALV2); }
     else for (const y of [-h * .3, h * .3]) s.p('metal', cx(.06, .04, .16, 0, y, .14), GALV2);
-    const g = s.grupo(); g.rotation.y = bearingRot(f.az || 0); g.position.copy(V(...p)); if (!f.braco) g.position.add(v3(0, 0, -.25).applyAxisAngle(v3(0, 1, 0), g.rotation.y));
+    const g = s.grupo(); g.rotation.y = bearingRot(f.az || 0); g.position.copy(V(...p)); g.position.add(v3(0, 0, f.braco ? -.15 : -.25).applyAxisAngle(v3(0, 1, 0), g.rotation.y));
     addTo('siv', g, { disc: 'Semafórico (CET)', t: `Grupo focal ${f.tipo} – coluna ${f.col}`, rows: [...(cc.c.cruz ? [['Cruzamento', cc.c.cruz]] : []), ['Azimute da face', `${fmt(f.az || 0, 1)}°`], ['Montagem', f.braco ? 'no braço projetado' : 'na coluna'], ['Foco aceso', 'ilustrativo']], src: semSrc(cc.c) });
   }
   for (const c of feat('controladores')) {
-    if (!c || !c.p) continue; const s = saco(), K = 0x9aa39d; s.p('peca', cx(.9, .15, .7, 0, .075, 0), CONC); s.p('peca', cx(.7, 1.26, .45, 0, .78, 0), K); s.p('peca', cx(.76, .05, .52, 0, 1.43, 0), 0x848d87); s.p('peca', cx(.68, .03, .43, 0, 1.465, 0), 0x929b95);
-    s.p('peca', cx(.62, 1.14, .012, 0, .78, -.23), 0xa6afa9); s.p('peca', cx(.012, 1.14, .016, -.318, .78, -.231), 0x4b524e); s.p('peca', cx(.012, 1.14, .016, .318, .78, -.231), 0x4b524e); s.p('peca', cx(.64, .012, .016, 0, 1.356, -.231), 0x4b524e); s.p('peca', cx(.64, .012, .016, 0, .205, -.231), 0x4b524e);
+    if (!c || !c.p) continue; const s = saco(), K = 0x8a948e; s.p('peca', cx(.9, .15, .7, 0, .075, 0), CONC); s.p('metal', cx(.7, 1.26, .45, 0, .78, 0), K); s.p('metal', cx(.76, .05, .52, 0, 1.43, 0), 0x848d87); s.p('metal', cx(.68, .03, .43, 0, 1.465, 0), 0x929b95);
+    s.p('metal', cx(.62, 1.14, .012, 0, .78, -.23), 0x959f99); s.p('peca', cx(.012, 1.14, .016, -.318, .78, -.231), 0x4b524e); s.p('peca', cx(.012, 1.14, .016, .318, .78, -.231), 0x4b524e); s.p('peca', cx(.64, .012, .016, 0, 1.356, -.231), 0x4b524e); s.p('peca', cx(.64, .012, .016, 0, .205, -.231), 0x4b524e);
     for (let i = 0; i < 6; i++) { s.p('peca', cx(.3, .014, .02, 0, .3 + i * .035, -.238), 0x59615c); s.p('peca', cx(.02, .014, .26, -.352, 1.12 + i * .035, 0), 0x59615c); s.p('peca', cx(.02, .014, .26, .352, 1.12 + i * .035, 0), 0x59615c); }
     s.p('metal', cx(.035, .15, .035, .25, .8, -.25), 0x2b3033); for (const y of [.36, .78, 1.2]) s.p('metal', cil(.012, .012, .09, 6, -.325, y, -.24), 0x70777a);
     const grp = s.grupo(); grp.position.copy(V(...c.p)); grp.rotation.y = bearingRot(axisBearing(c.p[0], c.p[1]));
@@ -355,7 +355,7 @@ export function montar(ctx) {
   const TUBOS = ((M.dren || {}).tubos || []).filter(t => t && t.a && t.b);
   for (const t of TUBOS) {
     const A = V(...t.a), B = V(...t.b), d = B.clone().sub(A), L = d.length(), ri = t.d / 2, ro = ri + (t.wall || .08), n = S(28, 16), pos = [], nor = [], col = [];
-    const C1 = new THREE.Color(0xaaa79d), C2 = new THREE.Color(0xc0bdb2), C3 = new THREE.Color(0x07080a);
+    const C1 = new THREE.Color(0x8c887d), C2 = new THREE.Color(0xa19d91), C3 = new THREE.Color(0x07080a);
     const faixa = (y0, r0, y1, r1, ca, cb, dentro) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, dy = y1 - y0, dr = r1 - r0, q = Math.hypot(dy, dr) || 1, nr = dy / q, ny = -dr / q, sg = dentro ? -1 : 1;
       const pt = (an, y, r, c) => [Math.cos(an) * r, y, Math.sin(an) * r, sg * Math.cos(an) * nr, sg * ny, sg * Math.sin(an) * nr, c]; const p00 = pt(a, y0, r0, ca), p01 = pt(b, y0, r0, ca), p10 = pt(a, y1, r1, cb), p11 = pt(b, y1, r1, cb);
       for (const p of dentro ? [p00, p01, p10, p01, p11, p10] : [p00, p10, p01, p01, p10, p11]) { pos.push(p[0], p[1], p[2]); nor.push(p[3], p[4], p[5]); col.push(p[6].r, p[6].g, p[6].b); } } };
