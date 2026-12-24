@@ -488,21 +488,27 @@ export function criarVida({ carros = [], onibus = [], pessoas = [], obstaculos =
      fila, e a curva que passa por eles, no rumo e na rampa de cada um, é a faixa.
      Todos na mesma velocidade: ninguém encosta em ninguém. A sombra do sol é
      parada, então quem anda leva só a sombra de contato. */
-  const filas = [];
+  const filas = [], mede = f => { let s = 0; f.S = f.map((q, k) => k ? s += Math.hypot(q.x - f[k - 1].x, q.z - f[k - 1].z) : 0); f.tam = s; };
   { const vira = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180), rel = (a, b) => { const z = a.az * rad, dx = b.p[0] - a.p[0], dy = b.p[1] - a.p[1]; return [dx * Math.sin(z) + dy * Math.cos(z), dx * Math.cos(z) - dy * Math.sin(z)]; };
-    const nb = F.filter(c => c.t === 'onibus' || c.t === 'articulado').length; let fila = [];
-    for (let i = nb; i < veic.length; i++) { const u = fila[fila.length - 1], v = veic[i]; if (u) { const [a, l] = rel(u, v); if (!(a > 4 && a < 95 && Math.abs(l) < a * .42 + .6 && vira(u.az, v.az) < 50)) { filas.push(fila); fila = []; } } fila.push(v); } filas.push(fila);
+    const nb = F.filter(c => c.t === 'onibus' || c.t === 'articulado').length; const usado = new Set();
+    for (const L of [veic.slice(nb), veic.slice(nb).reverse()]) { let fila = []; const fecha = () => { if (fila.length > 3) { filas.push(fila); fila.forEach(q => usado.add(q)); } fila = []; };   // um sentido vem no index da entrada para a saída, o outro ao contrário
+      for (const v of L) { if (usado.has(v)) continue; const u = fila[fila.length - 1]; if (u) { const [a, l] = rel(u, v); if (!(a > 4 && a < 95 && Math.abs(l) < a * .42 + .6 && vira(u.az, v.az) < 50)) fecha(); } fila.push(v); } fecha(); }
     for (let i = 0; i < nb; i++) { const b = veic[i]; for (const f of filas) { let k = -1; for (let j = 0; j < f.length - 1; j++) { const [a, l] = rel(b, f[j]), [a2, l2] = rel(b, f[j + 1]); if (a < 0 && a2 > 0 && Math.abs(l + (l2 - l) * -a / (a2 - a)) < 2) { k = j; break; } } if (k >= 0) { f.splice(k + 1, 0, b); break; } } }
-    for (let i = filas.length - 1; i >= 0; i--) { const f = filas[i]; if (f.length < 4) { filas.splice(i, 1); continue; } let s = 0; f.S = f.map((q, k) => k ? s += Math.hypot(q.x - f[k - 1].x, q.z - f[k - 1].z) : 0); f.tam = s; } }
+    filas.forEach(mede); }
   const noCaminho = (f, s) => { let k = 1; while (k < f.length - 1 && f.S[k] < s) k++; const a = f[k - 1], b = f[k], h = f.S[k] - f.S[k - 1], t = lim((s - f.S[k - 1]) / h, 0, 1), t2 = t * t, t3 = t2 * t, d = q => [Math.sin(q.az * rad) * h, Math.cos(q.az * rad) * h, Math.tan(q.pitch * rad) * h], A0 = d(a), B0 = d(b), p = [], v = [];
     for (let j = 0; j < 3; j++) { p[j] = (2 * t3 - 3 * t2 + 1) * a.p[j] + (t3 - 2 * t2 + t) * A0[j] + (3 * t2 - 2 * t3) * b.p[j] + (t3 - t2) * B0[j]; v[j] = (6 * t2 - 6 * t) * (a.p[j] - b.p[j]) + (3 * t2 - 4 * t + 1) * A0[j] + (3 * t2 - 2 * t) * B0[j]; }
     return [p, Math.atan2(v[0], v[1]) / rad, Math.atan2(v[2], Math.hypot(v[0], v[1])) / rad]; };
+  // fila que cruza outra (a rotatória) perde a ponta até deixar de cruzar
+  { const pontos = f => { const P = []; for (let s = 0; s <= f.tam; s += 2) P.push([...noCaminho(f, s)[0], s]); return P; }, fica = [];
+    for (const f of [...filas].sort((a, b) => b.tam - a.tam)) { let P; while (f.length > 3) { P = pontos(f); const c = P.find(p => fica.some(g => g.P.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 2.5))); if (!c) break; if (c[3] < f.tam / 2) f.shift(); else f.pop(); mede(f); } if (f.length > 3) { f.P = P; fica.push(f); } } filas.splice(0, 9e9, ...fica); }
+  // carro parado no caminho dos que andam sai de cena durante o filme
+  const nafila = new Set(filas.flat()), some = []; for (const f of filas) for (let s = 0; s <= f.tam; s += 3) { const [p] = noCaminho(f, s); for (const q of veic) if (!nafila.has(q) && !some.includes(q) && Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) < 1.6 + LANC[q.t][0] / 2) some.push(q); }
   let andando = false;
   const poe = (q, m) => { q.m = m; const e = m.elements; q.x = e[12]; q.y = e[13]; q.z = e[14]; };
   const sombraSol = sim => grupos.forEach(g => { if (!g.gente) g.im.forEach(im => { im.castShadow = sim; }); });
-  function andar(t) { const comeca = !andando; if (comeca) { andando = true; for (const q of veic) q.m0 = q.m; sombraSol(false); } const vel = 9.5;
+  function andar(t) { const comeca = !andando; if (comeca) { andando = true; for (const q of veic) q.m0 = q.m; for (const q of some) poe(q, mat(q.p, 0, 0, .001)); sombraSol(false); } const vel = 9.5;
     for (const f of filas) { const T = f.tam + 16; f.forEach((q, k) => { const s = (f.S[k] + vel * t) % T, e = lim(Math.min(s, f.tam - s) / 5, 0, 1), [p, az, pt] = noCaminho(f, Math.min(s, f.tam)); poe(q, mat(p, az, pt, Math.max(e, .001))); }); }
     todos.forEach((o, k) => { if (k < veic.length) chao(o, k); }); so.instanceMatrix.needsUpdate = true; ult = null; return comeca; }
   function parar() { if (!andando) return; andando = false; for (const q of veic) poe(q, q.m0); sombraSol(true); todos.forEach(chao); so.instanceMatrix.needsUpdate = true; ult = null; for (const g of grupos) g.sig = null; }
-  return { malhas, dividir, andar, parar, filas, veic, pes, grupos, so, atlas: A, info: { veiculos: F.length, tirados: F.tirados, pessoas: pes.length } };
+  return { malhas, dividir, andar, parar, filas, some, veic, pes, grupos, so, atlas: A, info: { veiculos: F.length, tirados: F.tirados, pessoas: pes.length } };
 }
