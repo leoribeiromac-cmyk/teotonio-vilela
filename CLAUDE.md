@@ -678,6 +678,16 @@ placa/semáforo/poste/tubo/rótulo em `mobiliario.js`, céu, luz, névoa, terren
 de longe e a CÂMERA de cada vista (em pé e deitada, `VISTAS`; a do índice só
 vale para obra sem entrada ali) em `luz.js`. As travas:
 
+- **A cor é de filme e mora na curva** (`FILME`, no `luz.js`): ela puxa a
+  vegetação para o verde-oliva das fotos, então cor de folha se julga na tela,
+  não no hexadecimal. A luz de abertura é fixa (`OLHAR.mes` + 16h30).
+- **A oclusão de contato não é passe por quadro** (`criarOclusao`): é um mapa de
+  alturas da cena vista de cima, refeito só junto da sombra
+  (`invalidarSombra`), e desligado no raio X e no corte.
+- **A apresentação da Teotônio é um filme escrito** (`FILME_OBRA`, no `luz.js`,
+  69 s): a câmera voa sobre o eixo ou acima dos telhados. Mexeu num plano,
+  assista quadro a quadro com `?cine=1`. Obra sem filme segue com o roteiro
+  que sai do índice.
 - O **Leve e o Alta têm a mesma luz e as mesmas receitas**: cor corrigida só
   num dos modos deixa as peças incoerentes entre si.
 - A vista "Corte das camadas" corta a pista de verdade (`corteDaVista`);
