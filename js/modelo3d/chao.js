@@ -153,7 +153,7 @@ const RECEITA = {
   /* córrego urbano: água barrenta, rasa e turva. x, y do atributo = posição dentro do bueiro (−1 a 1 ao longo
      e através; fora disso, céu aberto) · z = distância à margem (m). Na beira aparece o lodo e a linha de espuma. */
   agua: `vec4 n = texture2D(cN, vW.xz / 5.3), m = texture2D(cN, GIR * vW.xz / vec2(1.1, 6.)), k = texture2D(cN, GIR * vW.xz / vec2(.42, 3.1) + .4); float bd = vC.z + (n.g - .5) * .5; c = mix(vec3(.230, .175, .092), vec3(.330, .262, .150), n.r * .55 + m.b * .45); c = mix(c, vec3(.150, .128, .070), smoothstep(.3, 2.2, bd) * .55);
-    c = mix(c, vec3(.300, .205, .110), smoothstep(.5, .0, bd) * .7); float es = smoothstep(.60, .86, m.g * .5 + k.b * .5); c = mix(c, vec3(.52, .47, .37), es * .22); c = mix(c, vec3(.55, .50, .40), smoothstep(.07, .0, abs(bd - .14)) * .55 * k.r);
+    c = mix(c, vec3(.300, .205, .110), smoothstep(.5, .0, bd) * .7); float es = smoothstep(.60, .86, m.g * .5 + k.b * .5); c = mix(c, vec3(.52, .47, .37), es * .13); c = mix(c, vec3(.55, .50, .40), smoothstep(.07, .0, abs(bd - .14)) * .55 * k.r);
     float tu = step(abs(vC.y), 1.05) * smoothstep(1.02, .86, abs(vC.x)); c *= mix(1., .03, tu); diffuseColor.a *= smoothstep(-.03, .16, vC.z); chN = (m.rg - .5) * .16 + (k.rg - .5) * .12; chR = .20 + .3 * es + .5 * tu;`,
 };
 /* piso tátil: L = lado do ladrilho, n = relevos por lado; bolinha (alerta) ou barra (direcional) */

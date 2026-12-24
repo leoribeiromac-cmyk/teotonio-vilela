@@ -1171,8 +1171,10 @@ function tampaDaFatia(A, m, t0, t1, prof, lado, degraus) {
 /* ---------- rótulos na cena e rede acesa (corte.js) ---------- */
 const ROT = CORTE.criarRotulos({ THREE, camera, renderer, alta: Q_ALTA }); scene.add(ROT.malha);
 const cm = v => fmt(v * 100, 0) + ' cm';
+// um dono só dos rótulos: o corte aberto manda; sem ele, a rede acesa; sem nenhum dos dois, some
+function rotular() { if (FATIA.mesh && FATIA.cfg && FATIA.cfg.rotulos) rotulosDoCorte(FATIA.cfg); else if (redeAcesa.on) rotulosDaRede(); else ROT.tirar(); }
 function rotulosDoCorte(cfg) {
-  const a = FATIA.mesh && FATIA.mesh.userData.ancoras; if (!a || !cfg.rotulos) { ROT.tirar(); return; } const L = [];
+  const a = FATIA.mesh.userData.ancoras, L = [];
   for (const [t, lado, nomes] of cfg.rotulos) for (const [nome, diz, nota, cor] of nomes) { const q = a.camada(t, nome); if (q) L.push({ p: q.p, lado, nome: diz, med: cm(q.esp), nota, cor }); }
   for (const u of a.tubos) if (u.tb.d >= .6) L.push({ p: u.p, lado: cfg.ladoTubo || 'd', nome: 'Tubo de concreto', med: 'Ø ' + fmt(u.tb.d, 2) + ' m', nota: `${u.tb.de} a ${u.tb.para} · ${fmt(u.tb.decl, 1)} %`, cor: '#0b6dff' });
   if (cfg.nota) L.push(...cfg.nota.map(([t, alt, lado, nome, med, nota, cor, rodape]) => ({ rodape, p: a.ponto(t, ALN[cfg.eixo || 'PD'].z(cfg.m) + alt, CORTE.FRENTE + .08), lado, nome, med, nota, cor })));
@@ -1182,8 +1184,9 @@ let REDE = null;
 function redeAcesa(on) {   // superfície translúcida = drenagem à vista: tubos por cima, poço e boca de lobo com nome
   if (on && !REDE && TUBOS.length) { REDE = CORTE.criarRede({ THREE, V, tubos: TUBOS }); GRP.dre.add(REDE); }
   if (REDE) REDE.visible = on;
-  if (on === redeAcesa.on) return; redeAcesa.on = on;
-  if (!on) { if (!corteLigado) ROT.tirar(); return; }
+  if (on === redeAcesa.on) return; redeAcesa.on = on; rotular();
+}
+function rotulosDaRede() {
   const L = []; for (const l of (M.dren || {}).lids || []) if (l && l.c && l.id) L.push({ p: V(l.c[0], l.c[1], l.c[2]), nome: l.id.replace(/\s*EXIST.*/i, ''), med: '', nota: /EXIST/i.test(l.id) ? 'poço existente' : null, cor: '#ffffff', peso: 3, ate: 190, menor: true });
   for (const t of TUBOS) { const c = Math.hypot(t.a[0] - t.b[0], t.a[1] - t.b[1]); if (t.d < .6 || c < 9) continue; const k = .45; L.push({ p: V(t.a[0] + (t.b[0] - t.a[0]) * k, t.a[1] + (t.b[1] - t.a[1]) * k, t.a[2] + (t.b[2] - t.a[2]) * k + t.d / 2), nome: 'Ø ' + fmt(t.d, 2) + ' m', med: t.decl != null ? fmt(t.decl, 1) + ' %' : '', cor: '#0b6dff', peso: 2, ate: 150, menor: true }); }
   for (const o of GRP.dre.children) { const I = o.userData.info; if (!I || !/^boca de (lobo|leao)/i.test(I.t) || !o.geometry) continue; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const c = o.geometry.boundingSphere.center; L.push({ p: c.clone(), nome: /leao/i.test(I.t) ? 'Boca de leão' : 'Boca de lobo', med: '', nota: null, cor: '#ff9a2e', peso: 1, ate: 60, menor: true }); }
@@ -1194,14 +1197,14 @@ let fundoFora = false;
 function fatiaConfig(cfg) {
   if (fundoFora !== !!cfg) { fundoFora = !!cfg; scene.traverse(o => { if (o.userData.fundo) o.visible = !cfg; }); }   // a chapa de baixo do modelo riscava a face do corte
   invalidarSombra();
-  if (!cfg) { largarTampa(FATIA.mesh); FATIA.mesh = null; ROT.tirar(); renderer.clippingPlanes = []; FATIA.chave = ''; invalidarSombra(); invalidar(2); return; }
+  if (!cfg) { largarTampa(FATIA.mesh); FATIA.mesh = null; FATIA.cfg = null; rotular(); renderer.clippingPlanes = []; FATIA.chave = ''; invalidarSombra(); invalidar(2); return; }
   const A = ALN[cfg.eixo || 'PD']; if (!A) return;
   const m = Math.max(A.m0 + 1, Math.min(A.m1 - 1, +cfg.m)), t0 = cfg.t0 ?? -40, t1 = cfg.t1 ?? 30, prof = cfg.prof ?? 14;
   const chave = [A.key, m.toFixed(3), t0, t1, prof].join('|'); if (chave === FATIA.chave) return; FATIA.chave = chave;
   const p = A.pos(m), d = A.dir(m);
   FATIA.plano.setFromNormalAndCoplanarPoint(new THREE.Vector3(-d[0], 0, d[1]), V(p[0], p[1], 0));   // fica o que vem ANTES da estaca
   renderer.clippingPlanes = [FATIA.plano];
-  largarTampa(FATIA.mesh); FATIA.mesh = tampaDaFatia(A, m, t0, t1, prof, -1, !!cfg.degraus); scene.add(FATIA.mesh); rotulosDoCorte(cfg); invalidarSombra(); invalidar(2);
+  largarTampa(FATIA.mesh); FATIA.mesh = tampaDaFatia(A, m, t0, t1, prof, -1, !!cfg.degraus); scene.add(FATIA.mesh); FATIA.cfg = cfg; rotular(); invalidarSombra(); invalidar(2);
 }
 // clipping: section plane, limited to ±90 m across the axis (clipIntersection) so far parts of the avenue are not cut
 const CLIP = [new THREE.Plane(), new THREE.Plane(), new THREE.Plane()], LAT = 90; let clipOn = false;

@@ -158,7 +158,7 @@ export function criarRotulos({ THREE, camera, renderer, alta }) {
   malha.onBeforeRender = () => {
     const el = renderer.domElement, W = el.clientWidth || 400, H = el.clientHeight || 800; U.uTela.value.set(W, H); const C = [];
     for (const r of L) { if (r.rodape) { C.push({ r, fixo: true }); continue; } q.copy(r.p).applyMatrix4(camera.matrixWorldInverse); if (q.z > -.3) continue; const dist = -q.z; if (r.ate && dist > r.ate) continue; q.applyMatrix4(camera.projectionMatrix); if (Math.abs(q.x) > 1.02 || Math.abs(q.y) > 1.02) continue; C.push({ r, x: (q.x + 1) / 2 * W, y: (1 - q.y) / 2 * H, dist }); }
-    const topo = Math.min(margem.topo, H * .16), pe = H - Math.min(margem.pe, H * .2), postos = []; { const i = C.findIndex(c => c.fixo); if (i >= 0) { const c = C.splice(i, 1)[0]; c.x = c.y = -9999; c.lx = 8; c.ly = pe - c.r.h; postos.push(c); } }
+    const topo = Math.min(margem.topo, H * .16), pe = H - Math.min(margem.pe, H * .2), postos = []; { const i = C.findIndex(c => c.fixo); if (i >= 0) { const c = C.splice(i, 1)[0]; c.x = c.y = -9999; c.lx = 8; c.ly = topo; postos.push(c); } }
     if (modo === 'coluna') {   // legenda técnica: uma coluna de cada lado, na ordem em que as camadas aparecem
       for (const lado of ['e', 'd']) { const K = C.filter(c => c.r.lado === lado).sort((a, b) => a.y - b.y); if (!K.length) continue; let soma = K.reduce((s, c) => s + c.r.h + 5, 0); while (soma > pe - topo && K.length) soma -= K.pop().r.h + 5; let y = topo;
         for (const c of K) { c.ly = Math.max(y, c.y - c.r.h / 2); y = c.ly + c.r.h + 5; } y = pe; for (let i = K.length - 1; i >= 0; i--) { K[i].ly = Math.min(K[i].ly, y - K[i].r.h); y = K[i].ly - 5; }
