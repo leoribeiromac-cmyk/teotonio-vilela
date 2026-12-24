@@ -564,7 +564,7 @@ const SURFINFO = {
   passeio: ['Urbanismo', 'Passeio de concreto', [['Revestimento', 'concreto fck ≥ 20 MPa, 7 cm'], ['Lastro', 'brita 5 cm'], ['Caimento', '2% para a guia']], '5P-151 · GEOMETRICO ATUAL (H-PASSEIO)'],
   plataforma: ['Urbanismo', 'Plataforma de embarque de ônibus', [['Revestimento', 'concreto']], 'GEOMETRICO ATUAL · 5P-105'],
   grama: ['Paisagismo', 'Forração – grama São Carlos', [], '5L-105'],
-  rampa: ['Acessibilidade', 'Rampa / rebaixo de calçada', [['Material', 'concreto moldado in loco fck 20 MPa'], ['Rebaixo', 'pedestres: nível da sarjeta · veículos: 5 cm (adotado)']], 'DE-VM-TV-01-5U-00-104-H · 5L-105-2'],
+  rampa: ['Acessibilidade', 'Rampa / rebaixo de calçada', [['Material', 'concreto e = 7 cm sobre brita 5 cm · pedestres fck 15 MPa · veículos fck 20 MPa com tela Q92'], ['Rebaixo', 'pedestres: nível da sarjeta · veículos: 5 cm (adotado)']], 'DE-VM-TV-01-5U-00-101-H a 106-H'],
 };
 const SURFGRP = { asfalto: 'pav', sarjeta: 'geo', rigido: 'pav', ciclovia: 'urb', passeio: 'urb', plataforma: 'urb', grama: 'pai', rampa: 'urb' };
 const SKINFO = { cmagro: 'Base de concreto magro da sarjeta (10 cm)', cbuq: 'CBUQ – concreto asfáltico (3 × 4 cm)', bgtc: 'BGTC – brita graduada tratada com cimento (20 cm)', bgs: 'BGS – brita graduada simples', ccr: 'CCR – concreto compactado com rolo (12 cm)', concreto: 'Concreto', brita: 'Lastro de brita (5 cm)', subleito: 'Subleito compactado (0,60 m)', solo: 'Solo natural', humus: 'Camada vegetal' };
@@ -988,7 +988,7 @@ function poleProto(nb) {
 {
   const byArms = new Map(); for (const p of feat('postes')) { if (!p || !p.p) continue; const nb = (+p.bracos || 1) >= 2 ? 2 : 1; if (!byArms.has(nb)) byArms.set(nb, []); byArms.get(nb).push(p); }
   for (const [nb, list] of byArms) {
-    const infos = list.map(p => ({ disc: 'Iluminação pública', t: 'Poste de iluminação – LED', rows: [...(p.tipo ? [['Tipo', p.tipo]] : []), ['Braço', `${p.bracos ?? 1} · azimute ${fmt(p.az || 0, 1)}°`], ['Altura', '9 m (adotada – não consta)'], ...ajRow(p)], src: 'ILUMINA COM SPTRANS.dwg (Enel)' }));
+    const infos = list.map(p => ({ disc: 'Iluminação pública', t: 'Poste de iluminação – LED', rows: [...(p.tipo ? [['Tipo', p.tipo]] : []), ...(p.lum ? [['Unidade', p.lum]] : []), ['Braço', `${p.bracos ?? 1} · azimute ${fmt(p.az || 0, 1)}°`], ['Altura', '9 m (adotada: a prancha não escreve a altura)'], ...ajRow(p)], src: 'ILUMINA COM SPTRANS.dwg (Enel)' }));
     poleProto(nb).forEach(([geo, m, shadow], j) => { const im = new THREE.InstancedMesh(geo, m, list.length); list.forEach((p, k) => im.setMatrixAt(k, instMatrix(p.p, bearingRot(p.az || 0)))); im.castShadow = shadow; im.computeBoundingSphere(); addInst('ilu', im, infos, j === 0); });
   }
 }
