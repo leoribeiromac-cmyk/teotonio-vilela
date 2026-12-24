@@ -21,23 +21,28 @@
 
 /* ---------- o que se mexe para mudar o olhar ---------- */
 export const OLHAR = {
-  expo: 1.36, sol: 4.6, ceu: .92,
+  mes: 2,                              // com a hora do controle (16:30), sol a 24° do lado oeste: a avenida acesa de lado
+  expo: 1.60, sol: 6.6, ceu: .92,
   nevoa: .00026,                       // na escala de sempre (é o que os roteiros do cinema mandam)
-  zenite: [.040, .125, .380], meio: [.125, .295, .640], horizonte: [.500, .655, .830],
+  zenite: [.045, .130, .350], meio: [.150, .305, .590], horizonte: [.400, .530, .740],
   poente: [.98, .60, .34],             // horizonte do lado do sol baixo
   chao: [.215, .205, .165],            // o que o chão ao sol devolve para cima
 };
 const f = v => v.toFixed(5), v3 = a => `vec3(${a.map(f).join(', ')})`;
 
-/* Curva de filme: pé curto, meio reto e ombro longo. Concreto claro ao sol fica
-   perto de 0,75 na tela e ainda sobra lugar para o branco; a sombra desce para
-   o azul e a luz sobe para o morno, como a câmera de um celular entrega. */
+/* Curva de filme: pé curto, meio reto e ombro longo. Antes dela, a VEGETAÇÃO é
+   puxada para o verde-oliva escuro das fotos da obra: a folha do modelo chegava
+   verde-limão, e era ela que dava cara de jogo a qualquer enquadramento. A regra
+   olha a cor (verde acima do azul e do vermelho), então vale igual para árvore,
+   grama e mata de longe, no Leve e na Alta; ipê, telha e ciclovia não entram. */
 const FILME = `
   vec3 filme1(vec3 x) { return x * (x * (8.97761 * x + 2.34011) + .54289) / (x * x * (8.84295 * x + 10.24407) + 1.); }
-  vec3 filme(vec3 c) { c = max(c, vec3(0.)); float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(c, vec3(l), smoothstep(.8, 6., l) * .5);
-    c = filme1(c); l = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), l + (c - l) * 1.20);
-    vec3 r = sqrt(min(c, vec3(1.))); r = mix(r, r * r * (3. - 2. * r), .38); c = r * r;
-    c *= mix(vec3(.96, .99, 1.07), vec3(1.015, 1.002, .975), smoothstep(.01, .35, l)); return min(c, vec3(1.)); }\n`;
+  vec3 filme(vec3 c) { c = max(c, vec3(0.)); float l = dot(c, vec3(.2126, .7152, .0722));
+    float vg = smoothstep(.04, .42, (c.g - max(c.b, c.r * .84)) / (c.g + 1e-4)); c = mix(c, l * vec3(1.02, 1.0, .60), vg * .52) * (1. - vg * .36);
+    l = dot(c, vec3(.2126, .7152, .0722)); c = mix(c, vec3(l), smoothstep(.8, 6., l) * .5);
+    c = filme1(c); l = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), l + (c - l) * 1.08);
+    vec3 r = sqrt(min(c, vec3(1.))); r = mix(r, r * r * (3. - 2. * r), .55); c = r * r;
+    c *= mix(vec3(.985, .995, 1.03), vec3(1.03, 1.0, .945), smoothstep(.01, .35, l)); return min(c, vec3(1.)); }\n`;
 
 /* O horizonte é UMA função: o céu termina nela e a névoa vai para ela, na mesma
    direção — é o que faz o terreno de longe sumir no céu sem linha. */
@@ -45,10 +50,12 @@ const HOR = `uniform vec3 uHz, uHzSol, uSolD;
   vec3 horizonte(vec3 d) { float c = dot(d.xz, uSolD.xz) / max(length(d.xz) * length(uSolD.xz), 1e-4); float p = max(c * .5 + .5, 0.); return mix(uHz, uHzSol, p * p * p * .8); }\n`;
 // valores que todos os materiais dividem: objeto simples (e não Vector3) porque o
 // three.js clona o que é Vector3 para cada material, e aí o sol andava só no primeiro
-const U = { uHz: { value: { x: .5, y: .64, z: .8 } }, uHzSol: { value: { x: .8, y: .78, z: .74 } }, uSolD: { value: { x: 0, y: 1, z: 0 } } };
+const U = { uHz: { value: { x: .5, y: .64, z: .8 } }, uHzSol: { value: { x: .8, y: .78, z: .74 } }, uSolD: { value: { x: 0, y: 1, z: 0 } }, uOcl: { value: { x: 0, y: 0, z: 1, w: 0 } } };
+const OCL = { rt: null };
 
 export function preparar(THREE) {
   const C = THREE.ShaderChunk;
+  { const rt = OCL.rt = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false }), tx = rt.texture; tx.isRenderTargetTexture = false; tx.clone = () => tx; U.tOcl = { value: tx }; }   // a MESMA textura em todos os materiais
   const troca = (k, a, b) => { const s = C[k].replace(a, b); if (s === C[k]) console.warn('luz: trecho não achado em ' + k); C[k] = s; };
   troca('tonemapping_pars_fragment', 'vec3 CustomToneMapping( vec3 color ) { return color; }', FILME + 'vec3 CustomToneMapping( vec3 color ) { return filme( color * toneMappingExposure ); }');
   for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u && u.fogColor) Object.assign(u, U); }
@@ -75,18 +82,55 @@ export function preparar(THREE) {
       #else
         float k = .00026;
       #endif
-      float t = pow(max(d - 25., 0.) * k * 1.8, 1.5) * dens; vec3 e = exp(-min(t, 9.) * vec3(.86, 1., 1.2));
+      float q_ = max(d - 40., 0.) * k; float t = (q_ * .12 + pow(q_ * 1.55, 3.)) * dens; vec3 e = exp(-min(t, 9.) * vec3(.80, 1., 1.28));
       return cor * e + horizonte(v) * fogColor * (1. - e);
     }
   #endif`;
   C.tonemapping_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = neblina( gl_FragColor.rgb );\n#endif\n' + C.tonemapping_fragment;
   C.fog_fragment = '';
+  /* OCLUSÃO DE CONTATO sem passe por quadro. O relevo da cena visto de cima
+     (criarOclusao) é uma textura de alturas borradas: quem está abaixo da média
+     do que há em volta vê menos céu e recebe menos luz ambiente. Dá peso ao pé
+     do muro, ao carro no chão, à copa por dentro — por UMA leitura de textura. */
+  C.fog_pars_fragment = C.fog_pars_fragment.replace('vec3 neblina(', `uniform sampler2D tOcl; uniform vec4 uOcl;
+    float oclusaoDoLugar() { vec3 w = cameraPosition + (vec4(vNeb, 0.) * viewMatrix).xyz; vec2 q = (w.xz - uOcl.xy) / uOcl.z; float m = max(abs(q.x), abs(q.y)); if (m > 1. || uOcl.w <= 0.) return 1.;
+      vec2 h = texture2D(tOcl, vec2(q.x, -q.y) * .5 + .5).rg; float a = 1. - exp(-max(h.x - w.y - .06, 0.) * .75), b = 1. - exp(-max(h.y - w.y - .3, 0.) * .13);
+      return 1. - uOcl.w * (1. - (1. - .52 * a) * (1. - .62 * b)) * (1. - smoothstep(.85, 1., m)); }
+    vec3 neblina(`);
+  troca('aomap_fragment', /^/, '#ifdef USE_FOG\n { float oc_ = oclusaoDoLugar(); reflectedLight.indirectDiffuse *= oc_; reflectedLight.indirectSpecular *= oc_ * oc_; }\n#endif\n');
   /* A sombra some suave na beira do mapa: cortada seca, a avenida trazia uma
      linha reta de "acabou a sombra" atravessando a pista. */
   troca('shadowmap_pars_fragment', /return shadow;\s*\}\s*vec2 cubeToUV/, `if ( frustumTest ) { vec2 b_ = abs( shadowCoord.xy - .5 ) * 2.; shadow = mix( shadow, 1., smoothstep( .84, .995, max( b_.x, b_.y ) ) ); }
 		return shadow;
 	}
 	vec2 cubeToUV`);
+}
+
+/* As alturas para a oclusão: a cena de cima, borrada em dois raios (contato e
+   entorno). Só é refeita quando a sombra é (assar), nunca a cada quadro. */
+export function criarOclusao(THREE, renderer, scene) {
+  if (!renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) return { assar() { }, forca() { } };
+  const N = 1024, alvo = d => new THREE.WebGLRenderTarget(N, N, { type: THREE.HalfFloatType, depthBuffer: d }), A = alvo(true), B = alvo(false), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 900); cam.up.set(0, 0, -1);
+  const mA = new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false, vertexShader: `varying float vY; void main() { vec4 w = vec4(position, 1.);
+      #ifdef USE_INSTANCING
+        w = instanceMatrix * w;
+      #endif
+      w = modelMatrix * w; vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }`, fragmentShader: 'varying float vY; void main() { gl_FragColor = vec4(vY, vY, 0., 1.); }' });
+  const mB = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null }, r: { value: new THREE.Vector4() } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: 'varying vec2 u; uniform sampler2D t; uniform vec4 r; void main() { vec2 s = vec2(0.); float p = 0.; for (int i = -8; i <= 8; i++) { float k = float(i) / 8., g = exp(-2.2 * k * k); s += g * vec2(texture2D(t, u + r.xy * k).r, texture2D(t, u + r.zw * k).g); p += g; } gl_FragColor = vec4(s / p, 0., 1.); }' });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mB), cq = new THREE.Scene(), c0 = new THREE.Camera(); q.frustumCulled = false; cq.add(q);
+  const u = U.uOcl.value; let forca = 1;
+  return { forca(v) { forca = v; if (u.w) u.w = Math.max(v, 1e-4); },
+    assar(x, z, meia) {
+      const some = []; scene.traverseVisible(o => { if (o.isPoints || o.isLine || o.isSprite || o.userData.noAO) some.push(o); }); some.forEach(o => { o.visible = false; });
+      const antes = renderer.getRenderTarget(), om = scene.overrideMaterial, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), cb = renderer.clippingPlanes; renderer.setClearColor(0, 1);
+      cam.left = -meia; cam.right = meia; cam.top = meia; cam.bottom = -meia; cam.position.set(x, 500, z); cam.lookAt(x, 0, z); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      scene.overrideMaterial = mA; renderer.setRenderTarget(A); renderer.clear(); renderer.render(scene, cam); scene.overrideMaterial = om; some.forEach(o => { o.visible = true; });
+      const p = .5 / meia, r1 = Math.max(1.5, meia / N * 5) * p, r2 = 9 * p; renderer.clippingPlanes = [];
+      mB.uniforms.t.value = A.texture; mB.uniforms.r.value.set(r1, 0, r2, 0); renderer.setRenderTarget(B); renderer.render(cq, c0);
+      mB.uniforms.t.value = B.texture; mB.uniforms.r.value.set(0, r1, 0, r2); renderer.setRenderTarget(OCL.rt); renderer.render(cq, c0);
+      renderer.clippingPlanes = cb; renderer.setRenderTarget(antes); renderer.setClearColor(cc, ca); u.x = x; u.y = z; u.z = meia; u.w = Math.max(forca, 1e-4);
+    } };
 }
 
 /* ---------- CÉU ----------
@@ -119,20 +163,20 @@ export function criarCeu(THREE, renderer, { alta, sunDir }) {
     vertexShader: `varying vec3 vDir; void main() { vec4 w = modelMatrix * vec4(position, 1.); vDir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; gl_Position.z = gl_Position.w * .999999; }`,
     fragmentShader: `varying vec3 vDir; uniform sampler2D tNuv; uniform vec3 uZen, uMeio, uSolC; uniform float uLuzN; ${HOR}
       void main() { vec3 d = normalize(vDir); float y = max(d.y, 0.); vec3 hz = horizonte(d);
-        vec3 c = mix(mix(hz, uMeio, smoothstep(0., .30, y)), uZen, smoothstep(.18, .95, y));
+        vec3 c = mix(mix(hz, uMeio, smoothstep(0., .24, y)), uZen, smoothstep(.18, .95, y));
         float s = max(dot(d, uSolD), 0.); c += uSolC * (pow(s, 6.) * .10 + pow(s, 48.) * .22);
         ${captura ? '' : 'c += uSolC * (pow(s, 900.) * 2.2 + smoothstep(.99975, .99985, s) * 30.);'}
         if (d.y > .004) {
           vec2 q = d.xz / (d.y + .11); vec4 a = texture2D(tNuv, q * .115 + vec2(.13, .41)), b = texture2D(tNuv, q * .34 + vec2(.57, .20));
-          float n = a.r + (b.r - .46) * .34, n2 = a.g + (b.g - .46) * .34, lim = .600;
-          float cob = smoothstep(lim, lim + .06, n), corpo = smoothstep(lim, lim + .22, n);
+          float n = a.r + (b.r - .46) * .34, n2 = a.g + (b.g - .46) * .34, lim = .585;
+          float cob = smoothstep(lim, lim + .19, n), corpo = smoothstep(lim, lim + .30, n);
           float lado = clamp(.60 + (n - n2) * 5.5 - corpo * .22, .18, 1.);           // face virada para o sol clara, miolo e base cinza-azulados
-          vec3 claro = vec3(2.3, 2.24, 2.12) * uLuzN * mix(vec3(1.), uSolC, .45), escuro = mix(uMeio, vec3(.74, .78, .85), .85) * uLuzN;
+          vec3 claro = vec3(1.85, 1.80, 1.72) * uLuzN * mix(vec3(1.), uSolC, .45), escuro = mix(uMeio, vec3(.74, .78, .85), .85) * uLuzN;
           vec3 nu = mix(escuro, claro, lado) + uSolC * pow(s, 10.) * (1. - corpo) * .5;
-          float ci = smoothstep(.44, .78, a.b) * .34 * smoothstep(.05, .35, d.y); c = mix(c, vec3(1.02, 1.03, 1.05) * uLuzN * .92, ci);
+          float ci = smoothstep(.40, .80, a.b) * .50 * smoothstep(.05, .35, d.y); c = mix(c, vec3(1.02, 1.03, 1.05) * uLuzN * .92, ci);
           float some = smoothstep(.012, .15, d.y); nu = mix(hz * 1.06, nu, smoothstep(.02, .30, d.y)); c = mix(c, nu, cob * some * .96);
         }
-        ${captura ? `if (d.y < 0.) c = mix(hz * .6, ${v3(OLHAR.chao)} * uLuzN * 1.3, smoothstep(0., -.16, d.y));` : ''}
+        ${captura ? `if (d.y < 0.) c = mix(hz * .6, ${v3(OLHAR.chao)} * uLuzN * 1.3, smoothstep(0., -.16, d.y)); c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))) * vec3(1.02, 1., .97), .62);  /* a luz do céu é quase neutra: com o azul cheio, toda sombra saía azul */` : ''}
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -142,9 +186,9 @@ export function criarCeu(THREE, renderer, { alta, sunDir }) {
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), poe = (o, a, m = 1) => { o.x = a[0] * m; o.y = a[1] * m; o.z = a[2] * m; };
   /* a cor do céu pela altura do sol: k = 0 com sol alto, 1 no poente; noite = sol abaixo do horizonte */
   function hora(el, tinta) {
-    const g = el * 180 / Math.PI, k = 1 - Math.max(0, Math.min(1, (g - 3) / 24)), dia = Math.max(.06, Math.min(1, (g + 7) / 14));
+    const g = el * 180 / Math.PI, k = 1 - Math.max(0, Math.min(1, (g - 3) / 34)), dia = Math.max(.06, Math.min(1, (g + 7) / 14));
     poe(UC.uZen.value, mix(OLHAR.zenite, [.050, .105, .270], k), dia); poe(UC.uMeio.value, mix(OLHAR.meio, [.250, .300, .450], k), dia);
-    let h = mix(OLHAR.horizonte, [.62, .52, .50], k); if (tinta) h = h.map((v, i) => v * .35 + tinta[i] * .65);
+    let h = mix(OLHAR.horizonte, [.58, .50, .53], k); if (tinta) h = h.map((v, i) => v * .35 + tinta[i] * .65);
     poe(U.uHz.value, h, dia); poe(U.uHzSol.value, mix([.66, .72, .78], OLHAR.poente, k), dia);
     poe(UC.uSolC.value, mix([1.0, .95, .86], [1.0, .56, .24], k), Math.max(.12, dia)); UC.uLuzN.value = dia * (1 - .22 * k);
     poe(U.uSolD.value, [sunDir.x, sunDir.y, sunDir.z]);
@@ -228,7 +272,7 @@ export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta 
   const H = (x, y) => { let s = 0, w = 0, dm = 1e18; for (const q of am) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < dm) dm = d; const k = 1 / ((d + 30) * Math.sqrt(d + 30)); s += k * q[2]; w += k; } const d = Math.sqrt(dm);
     const morro = (R1(x / 330, y / 330) - .5) * 52 * suave(30, 520, d) + (R2(x / 950, y / 950) - .32) * 170 * suave(500, 2600, d); return [s / w + morro, d]; };
   const pos = [], idx = [], per = [], mata = [];
-  const tipo = (x, y, d) => suave(.47, .55, R2(x / 260 + 3, y / 260)) * .92;
+  const tipo = (x, y, d) => suave(.47, .55, R2(x / 260 + 3, y / 260) + .16 * (1 - suave(180, 620, d))) * .92;   // perto da obra, mais mata que bairro: o telhado desenhado no chão só convence de longe
   const poe = (x, y, h, d, p) => { pos.push(x, h, -y); per.push(p); mata.push(tipo(x, y, d)); return pos.length / 3 - 1; };
   // 1) a fita: da beira do modelo para fora
   const nor = new Map(), K = q => Math.round(q[0] * 50) + '|' + Math.round(q[1] * 50);
@@ -272,7 +316,7 @@ export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta 
     const q = new THREE.Vector3(v.x * .75 + P[0] * .4, v.y * .8 + .25, v.z * .75 + P[2] * .4).normalize(); cn.push(q.x, q.y, q.z); const s = .30 + .70 * suave(-.6, .9, P[1]); cc0.push(s, s, s); }
   const co = new THREE.BufferGeometry(); co.setAttribute('position', new THREE.Float32BufferAttribute(cop, 3)); co.setAttribute('normal', new THREE.Float32BufferAttribute(cn, 3)); co.setAttribute('color', new THREE.Float32BufferAttribute(cc0, 3));
   const im = new THREE.InstancedMesh(co, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), tr.length), O = new THREE.Object3D(), cor = new THREE.Color();
-  tr.forEach((t, i) => { O.position.set(t[0], t[2] + t[3] * .55, -t[1]); O.rotation.set(0, t[4] * 6.28, 0); O.scale.set(t[3], t[3] * (.85 + t[4] * .4), t[3]); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.setHSL(.23 + t[4] * .06, .40, .075 + ((i * 7) % 10) * .006)); });
+  tr.forEach((t, i) => { O.position.set(t[0], t[2] + t[3] * .55, -t[1]); O.rotation.set(0, t[4] * 6.28, 0); O.scale.set(t[3], t[3] * (.85 + t[4] * .4), t[3]); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.setHSL(.23 + t[4] * .06, .34, .135 + ((i * 7) % 10) * .008)); });
   im.name = 'longe'; im.computeBoundingSphere(); im.raycast = () => { };
   return { chao, mata: im, arvores: arv, info: { disc: 'Ilustrativo', t: 'Entorno de longe (ilustrativo)', rows: [['Observação', 'continuação suavizada da borda do modelo, com bairro e mata desenhados só para dar horizonte — não é levantamento nem projeto']], src: 'modelo' } };
 }
@@ -283,7 +327,7 @@ export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta 
 export const VISTAS = {
   teotonio: {
     //            deitada                                              em pé
-    geral:     { d: [[-352, -596, 150], [-122, -205, 0]],      r: [[-372, -640, 215], [-128, -205, 0]] },
+    geral:     { d: [[-292, -486, 80], [-182, -252, 4]],       r: [[-296, -512, 100], [-184, -262, 2]] },
     pedestre:  { d: [[-13.5, -23, 5.6], [6, 14, 3.8]],       r: [[-13.5, -23, 5.9], [1, 14, 3.4]] },
     motorista: { d: [[-31, -46, 4.4], [6, 8, 4.0]],          r: [[-31, -46, 4.6], [6, 8, 3.4]] },
     drenagem:  { d: [[-28, -52, 24], [4, 4, 0]],             r: [[-30, -56, 27], [4, 6, -3]] },

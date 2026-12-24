@@ -244,7 +244,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
    eram ~760 objetos desenhados de novo só para repetir a mesma sombra: quase
    metade das chamadas de desenho de cada quadro ao girar a câmera. */
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
-function invalidarSombra() { renderer.shadowMap.needsUpdate = true; }
+let oclSuja = true, oclEm = 0;   // a oclusão de contato (luz.js) é refeita junto da sombra
+function invalidarSombra() { renderer.shadowMap.needsUpdate = true; oclSuja = true; }
 renderer.localClippingEnabled = true;
 stage.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -1359,8 +1360,8 @@ $('sQ').addEventListener('input', e => {
 
 // ---------- sun
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const sunM = $('sunM'); MONTHS.forEach((m, i) => { const o = document.createElement('option'); o.value = i; o.textContent = m; sunM.appendChild(o); }); sunM.value = new Date().getMonth();
-const SUN_COR = new THREE.Color().setRGB(1, .915, .79), SUN_OURO = new THREE.Color().setRGB(1, .50, .19), HEMI_COR = new THREE.Color(0xdfe9f2), HEMI_OURO = new THREE.Color(0xf2c9a4);
+const sunM = $('sunM'); MONTHS.forEach((m, i) => { const o = document.createElement('option'); o.value = i; o.textContent = m; sunM.appendChild(o); }); sunM.value = LUZ.OLHAR.mes;   // abre no fim de tarde de março, o ano todo com a mesma luz: a do mês corrente punha a avenida a contraluz em junho
+const SUN_COR = new THREE.Color().setRGB(1, .93, .82), SUN_OURO = new THREE.Color().setRGB(1, .52, .20), HEMI_COR = new THREE.Color(0xdfe9f2), HEMI_OURO = new THREE.Color(0xf2c9a4);
 function setSun(regenEnv, hora, mes) {   // hora/mes: o cinema anda o sol sem o passo de 15 min do controle
   const mo = mes != null ? +mes : +sunM.value, h = hora != null ? +hora : +$('sunH').value;
   CEU.h = hora; CEU.mes = mes;
@@ -1374,9 +1375,9 @@ function setSun(regenEnv, hora, mes) {   // hora/mes: o cinema anda o sol sem o 
   sun.intensity = el > 0 ? SUN_I * Math.min(1, Math.sin(el) * 3.2) : 0.1;
   /* SOL BAIXO É DOURADO. A luz do fim da tarde atravessa mais atmosfera e chega
      alaranjada; com a mesma cor do meio-dia, as 17h30 pareciam meio-dia com
-     sombra comprida. A cor vai do branco quente (acima de 30°) ao âmbar (4°). */
-  const kOuro = 1 - Math.max(0, Math.min(1, (el * 180 / Math.PI - 4) / 26));
-  sun.color.copy(SUN_COR).lerp(SUN_OURO, kOuro * kOuro); hemi.color.copy(HEMI_COR).lerp(HEMI_OURO, kOuro * kOuro * .6);
+     sombra comprida. A cor vai do branco quente (acima de 38°) ao âmbar (4°). */
+  const kOuro = 1 - Math.max(0, Math.min(1, (el * 180 / Math.PI - 4) / 34)), ko = Math.pow(kOuro, 1.35);
+  sun.color.copy(SUN_COR).lerp(SUN_OURO, ko); hemi.color.copy(HEMI_COR).lerp(HEMI_OURO, ko * .6);
   invalidar(2);
   if (regenEnv) { const velho = envRT; envRT = pmrem.fromScene(envScene); scene.environment = envRT.texture; velho.dispose(); }   // o reflexo velho saía da GPU só com a página
 }
@@ -1798,7 +1799,12 @@ if (Q_ALTA) {
   } catch (e) { console.warn('Oclusão de ambiente indisponível:', e && e.message); gtao = null; }
   acab = new ShaderPass(LUZ.ACABAMENTO); acab.material.toneMapped = false; composer.addPass(acab);   // curva de filme, nitidez e vinheta num passe só
 }
-const renderNow = () => { if (composer) { const u = acab.uniforms; u.uEx.value = renderer.toneMappingExposure; u.uT.value.x = 1 / renderer.domElement.width; u.uT.value.y = 1 / renderer.domElement.height; composer.render(); } else renderer.render(scene, camera); };
+const OCLU = LUZ.criarOclusao(THREE, renderer, scene);
+function oclusao() {   // a varredura do cinema suja a sombra a cada quadro: aqui basta de vez em quando
+  OCLU.forca(+$('opac').value < 100 || renderer.clippingPlanes.length ? 0 : 1);   // raio X e corte olham por baixo do chão
+  if (!oclSuja) return; const now = performance.now(); if (now - oclEm < 500) { invalidar(1); return; }
+  oclSuja = false; const c = SOMBRA.centro || controls.target; OCLU.assar(c.x, c.z, Math.max(60, Math.min(SH * 1.15, 480))); oclEm = performance.now(); }
+const renderNow = () => { oclusao(); if (composer) { const u = acab.uniforms; u.uEx.value = renderer.toneMappingExposure; u.uT.value.x = 1 / renderer.domElement.width; u.uT.value.y = 1 / renderer.domElement.height; composer.render(); } else renderer.render(scene, camera); };
 // resize / loop
 for (const ev of ['pointerdown', 'wheel']) renderer.domElement.addEventListener(ev, () => { vistaCam = null; }, { passive: true });   // mexeu na câmera: girar o aparelho não a tira do lugar
 let _emPe = emPe();
