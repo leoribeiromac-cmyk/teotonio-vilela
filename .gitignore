@@ -14,3 +14,4 @@ tests/tela-*.png
 modelo3d/*/entorno-real/**/*.webp
 modelo3d/*/escola/**/*.webp
 !modelo3d/*/entorno-real/contato.webp
+modelo3d/*/entorno-real/.privacidade.json
