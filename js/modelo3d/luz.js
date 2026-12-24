@@ -331,10 +331,10 @@ export const VISTAS = {
     pedestre:  { d: [[-13.5, -23, 5.6], [6, 14, 3.8]],       r: [[-13.5, -23, 5.9], [1, 14, 3.4]] },
     motorista: { d: [[-31, -46, 4.4], [6, 8, 4.0]],          r: [[-31, -46, 4.6], [6, 8, 3.4]] },
     drenagem:  { d: [[-58, -88, 25], [-58, -50, 0]],         r: [[-68, -98, 32], [-60, -54, 0]] },
-    corte:     { fatia: { eixo: 'PD', m: 4738, t0: -40, t1: 40, prof: 9 }, d: [[6.4, 6.4, 2.6], [0, 1.2, .1]], r: [[7.2, 6.8, 2.6], [0, 1.4, .55]] },
+    corte:     { fatia: { eixo: 'PD', m: 4738, t0: -40, t1: 40, prof: 18 }, d: [[6.4, 6.4, 2.6], [0, 1.2, .1]], r: [[7.2, 6.8, 2.6], [0, 1.4, .55]] },
     muro:      { d: [[29, 46, 9.8], [47, 76, 7.2]],           r: [[28, 48, 9.5], [48, 78, 6.5]] },
     planta:    { d: [[-52.6, -136.5, 690], [-53.5, -136, 0]], r: [[-54, -136.9, 1030], [-53.5, -136, 0]] },
-    corrego:   { d: [[-94, -40, 7.5], [-75, -58, 1]],          r: [[-95, -37.5, 8.5], [-75, -59, .5]] },
+    corrego:   { d: [[-98, -46, 8], [-74, -57, 2]],            r: [[-98, -46, 8], [-74, -57, 3.4]] },
     aerea:     { d: [[-54.5, -145.4, 50], [34.8, 48.9, 4]],  r: [[-68, -140, 62], [30, 48, 2]] },
     // só a apresentação usa: o fim da tarde, da ponta norte olhando para o sol que se põe
     fecho:     { d: [[196, 262, 74], [40, 60, 0]],           r: [[186, 262, 84], [70, 90, 0]] },
@@ -350,17 +350,17 @@ export const VISTAS = {
 export const FILME_OBRA = {
   teotonio: c => { const pe = c.pe, P = [
     { id: 'abertura', dur: 10, ease: [.05, .5], hora: 16.25, cam: pe
-      ? { pos: [[-338, -590, 62], [-318, -550, 88], [-294, -508, 98]], alvo: [[-232, -400, 34], [-200, -305, 10], [-184, -262, 2]] }
-      : { pos: [[-326, -560, 50], [-296, -508, 70], [-262, -456, 66]], alvo: [[-226, -390, 30], [-196, -300, 10], [-184, -262, 4]] }, legenda: { t: c.titulo, s: c.sub, k: 'Modelo 3D da obra' } },
+      ? { pos: [[-284, -486, 48], [-291, -500, 76], [-296, -512, 100]], alvo: [[-204, -320, 34], [-192, -285, 14], [-184, -262, 2]] }
+      : { pos: [[-276, -478, 42], [-271, -470, 56], [-264, -458, 66]], alvo: [[-206, -330, 34], [-192, -290, 14], [-184, -262, 4]] }, legenda: { t: c.titulo, s: c.sub, k: 'Modelo 3D da obra' } },
     { id: 'chegada', dur: 7, corte: true, ease: [.05, .1], cam: { eixo: 'PD', m: [4095, 4215], lado: -2, alt: 24, olhar: 62, ladoAlvo: 4, altAlvo: 2 }, legenda: { t: 'Do sítio aos retornos', s: 'PD 203 a 210', k: 'O começo da obra' } },
-    { id: 'escola', dur: 7, corte: true, ease: [.1, .4], cam: pe ? { pos: [[-229, -396, 60], [-215, -356, 48], [-206, -322, 40]], alvo: [[-186, -288, 8], [-184, -280, 8]] } : { pos: [[-240, -372, 40], [-228, -338, 33], [-216, -306, 29]], alvo: [[-184, -292, 9], [-180, -278, 9]] }, legenda: { t: 'A escola', s: 'muros B, C e D · PD 211 a 214', k: 'O vizinho mais perto' } },
+    { id: 'escola', dur: 7, corte: true, ease: [.1, .4], cam: pe ? { pos: [[-229, -396, 60], [-218, -366, 52], [-210, -340, 47]], alvo: [[-186, -288, 8], [-184, -280, 8]] } : { pos: [[-240, -372, 40], [-228, -338, 33], [-216, -306, 29]], alvo: [[-184, -292, 9], [-180, -278, 9]] }, legenda: { t: 'A escola', s: 'muros B, C e D · PD 211 a 214', k: 'O vizinho mais perto' } },
     { id: 'motorista', dur: 8, corte: true, ease: [.08, .25], camadas: { est: false }, cam: { eixo: 'PD', m: [4470, 4606], lado: 1.8, alt: 1.5, olhar: 30, altAlvo: 1.8 }, legenda: { t: 'Na pista', s: 'PD chegando ao cruzamento Hermógenes', k: 'Como quem dirige' } },
     { id: 'cruzamento', dur: 7, corte: true, ease: [.1, .4], cam: { orbita: { centro: [2, 14, 5], raio: pe ? [104, 92] : [80, 70], alt: pe ? [44, 38] : [34, 28], ang: [206, 232] } }, legenda: { t: 'Cruzamento Hermógenes', s: 'PD 231+03 · PE 128+14', k: 'O nó da avenida' } },
   ];
-    if (c.tubos) P.push({ id: 'drenagem', dur: 8, corte: true, ease: [.1, .4], opac: { v: [1, .16], t: [.12, .42] }, camadas: { est: false, ilus: false, pai: false }, cam: { pos: [[-70, -104, 34], [-58, -88, 25]], alvo: [[-62, -56, 0], [-58, -50, 0]] }, legenda: { t: 'A rede de drenagem', s: c.tubos, k: 'Por baixo da pista' } });
-    if (c.corte) { const k = c.corte, d = k.pos.map((v, i) => v - k.tgt[i]); P.push({ id: 'camadas', dur: 6, corte: true, ease: [.1, .5], camadas: { est: false, ilus: false }, fatia: k.fatia, cam: { pos: [k.pos.map((v, i) => v + d[i] * .35), k.pos], alvo: [k.tgt, k.tgt] }, legenda: { t: 'As camadas do pavimento', s: 'corte na PD ' + k.est, k: 'Por baixo da pista' } }); }
-    P.push({ id: 'muro', dur: 6, corte: true, ease: [.1, .3], camadas: { est: false }, cam: { pos: [[22, 38, 11], [37, 61.5, 10]], alvo: [[42, 68, 7], [57, 92, 7]] }, legenda: { t: 'Muro E e ciclovia', s: 'PE 129+15 a 136+10', k: 'Entre as duas pistas' } });
-    P.push({ id: 'fecho', dur: 10, corte: true, ease: [.06, .6], hora: 18.25, mes: 11, exposicao: c.expo * 1.25, camadas: c.camadasFim || {}, cam: pe
+    if (c.tubos) P.push({ id: 'drenagem', dur: 8, corte: true, ease: [.1, .4], opac: { v: [1, .16], t: [.12, .42] }, camadas: { est: false, ilus: false, pai: false }, cam: { pos: [[-60, -100, 36], [-55, -87, 27]], alvo: [[-62, -56, 0], [-58, -50, 0]] }, legenda: { t: 'A rede de drenagem', s: c.tubos, k: 'Por baixo da pista' } });
+    if (c.corte) { const k = c.corte, d = k.pos.map((v, i) => v - k.tgt[i]); P.push({ id: 'camadas', dur: 6, corte: true, ease: [.1, .5], camadas: { est: false, ilus: false }, fatia: k.fatia, cam: { pos: [k.pos.map((v, i) => v + d[i] * .45 + (i === 2 ? .8 : 0)), k.pos], alvo: [k.tgt, k.tgt] }, legenda: { t: 'As camadas do pavimento', s: 'corte na PD ' + k.est, k: 'Por baixo da pista' } }); }
+    P.push({ id: 'muro', dur: 6, corte: true, ease: [.1, .3], camadas: { est: false }, cam: { pos: [[19, 33.5, 12.5], [32.5, 54.5, 10]], alvo: [[42, 68, 7], [54, 88, 7]] }, legenda: { t: 'Muro E e ciclovia', s: 'PE 129+15 a 136+10', k: 'Entre as duas pistas' } });
+    P.push({ id: 'fecho', dur: 10, corte: true, ease: [.06, .6], hora: 18, mes: 11, exposicao: c.expo * 1.22, camadas: c.camadasFim || {}, cam: pe
       ? { pos: [[112, 158, 24], [140, 196, 42], [176, 246, 66]], alvo: [[60, 84, 12], [46, 66, 10], [40, 60, 12]] }
       : { pos: [[112, 158, 22], [140, 196, 36], [172, 240, 54]], alvo: [[50, 72, 14], [36, 62, 14], [28, 62, 14]] }, legenda: { ...c.fecho, fim: true } });
     return P; },

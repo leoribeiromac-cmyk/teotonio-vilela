@@ -1376,7 +1376,7 @@ function setSun(regenEnv, hora, mes) {   // hora/mes: o cinema anda o sol sem o 
   /* SOL BAIXO É DOURADO. A luz do fim da tarde atravessa mais atmosfera e chega
      alaranjada; com a mesma cor do meio-dia, as 17h30 pareciam meio-dia com
      sombra comprida. A cor vai do branco quente (acima de 38°) ao âmbar (4°). */
-  const kOuro = 1 - Math.max(0, Math.min(1, (el * 180 / Math.PI - 4) / 34)), ko = Math.pow(kOuro, 1.35);
+  const kOuro = 1 - Math.max(0, Math.min(1, (el * 180 / Math.PI - 4) / 34)), ko = Math.pow(kOuro, 1.8);
   sun.color.copy(SUN_COR).lerp(SUN_OURO, ko); hemi.color.copy(HEMI_COR).lerp(HEMI_OURO, ko * .6);
   invalidar(2);
   if (regenEnv) { const velho = envRT; envRT = pmrem.fromScene(envScene); scene.environment = envRT.texture; velho.dispose(); }   // o reflexo velho saía da GPU só com a página
