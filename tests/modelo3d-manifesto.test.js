@@ -64,7 +64,7 @@ for (const pasta of pastas) {
     const sem = Object.entries(ret).filter(([n, r]) => R.imagens[n] && require('crypto').createHash('sha256').update(fs.readFileSync(path.join(dir, 'entorno-real', R.imagens[n].f))).digest('hex') !== r[1]).map(e => e[0]);
     ok('a imagem de chão publicada é a retocada (modelo3d-retoque.py)', sem.length === 0, JSON.stringify(sem));
   }
-  const sobra = naPasta.filter(f => !listados.has(f));
+  const sobra = naPasta.filter(f => !listados.has(f) && f !== 'CREDITOS.md');
   ok('nenhum arquivo solto na pasta (o "Offline" não o guardaria)', sobra.length === 0, JSON.stringify(sobra.slice(0, 5)));
   ok('as texturas do modo Alta apontam para arquivos que existem',
      Object.values((M.pacote && M.pacote.tex) || {}).every(t => fs.existsSync(path.join(dir, t))));

@@ -51,6 +51,7 @@ const $ = id => document.getElementById(id);
 const PARAMS = new URLSearchParams(location.search);
 const OBRA_ID = (PARAMS.get('obra') || 'teotonio').replace(/[^a-z0-9-]/gi, '') || 'teotonio';
 const BASE = 'modelo3d/' + OBRA_ID + '/';
+const VIDA_PACOTE = VIDA.buscarVida(BASE + 'cel/', gunzip);   // malhas dos carros e das pessoas: começam a baixar junto com o índice
 const PAI = window.parent !== window ? window.parent : null;   // o app, quando o visor está dentro dele
 const EMBED = !!PAI || PARAMS.get('embed') === '1';
 function falhou(txt) {
@@ -431,6 +432,13 @@ const TERRS = [];  // terrain meshes (extrapolated flag)
 function regTop(mesh, cs = 2) { const g = mesh.geometry; const G = triGrid(g.attributes.position.array, g.index ? g.index.array : null, true, cs); if (G) TOP.push({ mesh, G }); }
 const visTops = () => TOP.filter(e => isVis(e.mesh));
 function sampleTop(x, y, tops) { let bz = -Infinity, bo = null; for (const e of tops) { const G = e.G; if (x < G.x0 || x > G.x1 || y < G.y0 || y > G.y1) continue; const z = gridZ(G, x, y); if (z > bz) { bz = z; bo = e.mesh; } } return bo ? { z: bz, o: bo } : null; }
+// a superfície de projeto num ponto, com o tipo dela; as candidatas ficam separadas por quadra de 40 m (o passeio das pessoas pergunta milhares de vezes)
+const _quadra = new Map();
+function pisoEm(x, y) {
+  const i = Math.floor(x / 40), j = Math.floor(y / 40), k = i + ',' + j; let L = _quadra.get(k);
+  if (!L) { L = visTops().filter(({ G }) => G.x0 < i * 40 + 40 && G.x1 > i * 40 && G.y0 < j * 40 + 40 && G.y1 > j * 40); _quadra.set(k, L); }
+  const h = sampleTop(x, y, L); return h && { z: h.z, t: h.o.userData.stype };
+}
 function groundZs(x, y) { // -> [z, source]
   const h = sampleTop(x, y, visTops()); if (h) return [h.z, 'sup']; const z = ngZ(x, y); if (fin(z)) return [z, 'tin'];
   let best = null; for (const P of ['PD', 'PE']) { const A = ALN[P]; if (!A || !A.g) continue; const q = A.proj([x, y]); if (!best || q[2] < best[1]) best = [A.z(q[0]), q[2]]; }
@@ -665,9 +673,9 @@ let GENTE = null;   // carros, ônibus e pessoas (vida.js)
   // veículos e pessoas: js/modelo3d/vida.js
   {
     const obst = []; for (const [k, r] of [['postes', .5], ['postes_exist', .5], ['placas', .42], ['colunas', .5], ['totens', .6], ['controladores', .7], ['arvores', .55], ['arvores_exist', .7]]) for (const o of feat(k)) if (o && Array.isArray(o.p) && fin(o.p[0])) obst.push([o.p[0], o.p[1], r]);
-    GENTE = VIDA.criarVida({ carros: feat('carros'), onibus: feat('onibus'), pessoas: feat('pessoas'), abrigos: feat('abrigos'), obstaculos: obst, V, alta: Q_ALTA, renderer, altura: ngZ });
+    GENTE = VIDA.criarVida(await VIDA_PACOTE, { carros: feat('carros'), onibus: feat('onibus'), pessoas: feat('pessoas'), abrigos: feat('abrigos'), obstaculos: obst, V, alta: Q_ALTA, renderer, altura: ngZ, piso: pisoEm });
     const iV = ILUS('Veículo (ilustrativo)'), iP = ILUS('Pessoa (ilustrativa)');
-    for (const im of GENTE.malhas) addInst('ilus', im, Array(im.instanceMatrix.count).fill(im.material.name === 'roupa' ? iP : iV), false);
+    if (GENTE) for (const im of GENTE.malhas) addInst('ilus', im, Array(im.instanceMatrix.count).fill(im.material.name === 'roupa' ? iP : iV), false);
   }
   // shrubs (canteiros and surrounding terrain)
   const shr = feat('arbustos');
@@ -2012,7 +2020,7 @@ async function apresentar({ gravar = false } = {}) {
 }
 function pararApresentacao(fim) {
   if (!APRES.on) return;
-  APRES.on = false; if (GENTE) GENTE.parar(); MODS.soltar(); if (RDO.data) MODS.data(RDO.data); cineMod.soltar(); controls.enabled = true; controls.update();
+  APRES.on = false; MODS.soltar(); if (RDO.data) MODS.data(RDO.data); cineMod.soltar(); controls.enabled = true; controls.update();
   const a = APRES.antes;
   if (a) {
     setOpacity(a.opac); planeMesh.visible = a.plano; marker.visible = a.anel; mGroup.visible = a.med;
@@ -2030,7 +2038,6 @@ function apresPasso(now) {
   if (APRES.ult > APRES.t0 && now - APRES.ult > 1500) APRES.t0 += now - APRES.ult - 100; APRES.ult = now;
   const t = (now - APRES.t0) / 1000 * (window.__apresVel || 1);   // __apresVel: os testes andam devagar, o relógio do WebGL por software não acompanha
   if (t >= APRES.dur) { cineMod.quadro(APRES.dur - 1e-3); pararApresentacao(true); return; }
-  if (GENTE && GRP.ilus.visible && GENTE.andar(t)) invalidarSombra();   // true no primeiro quadro: a sombra de quem saiu do lugar sai do chão
   const e = cineMod.quadro(t);
   if (e && e.i !== APRES.leg) { APRES.leg = e.i; legendaAparece(APRES.planos[e.i].legenda); }
   $('cineBarra').style.width = (100 * t / APRES.dur).toFixed(2) + '%';
@@ -2121,6 +2128,7 @@ function prepararQuadro(now) {
   camera.getWorldDirection(_d); const bearing = Math.atan2(_d.x, -_d.z); needle.setAttribute('transform', `rotate(${-bearing * 180 / Math.PI})`);
   mmMaybe(now); MATO.quadro(camera, tileVer);
 }
+const MOVIM = VIDA.criarMovimento({ gente: GENTE, botao: $('movBtn'), camera, sol: sunDir, ligada: () => GRP.ilus.visible && !carregando, invalidar, sombra: invalidarSombra });
 renderer.setAnimationLoop(() => {
   if (window.__pause || document.hidden) return;   // test harness: no frames while loading · aba escondida: nada
   const now = performance.now();
@@ -2133,7 +2141,8 @@ renderer.setAnimationLoop(() => {
   }
   if (aguaNoQuadro(now) && now - ultimoQuadro > 33) { SOLID.agua.normalMap.offset.set((now * 1.2e-5) % 1, (now * 0.8e-5) % 1); invalidar(1); }
   if (carregando && now - ultimoQuadro > 250) invalidar(1);
-  MODS.vigia(now); if (now - furouEm > 600) { furouEm = now; furaEntorno(); };
+  MODS.vigia(now); if (now - furouEm > 600) { furouEm = now; furaEntorno(); }
+  MOVIM.vigia(now, APRES.on);
   if (sujo <= 0) { quadroAnterior = false; return; }
   sujo--; ultimoQuadro = now;
   prepararQuadro(now);
@@ -2153,12 +2162,12 @@ window.__goto = (pos, tgt) => { tween = null; camera.position.copy(V(...pos)); c
 window.__tiles = () => TILES.map(t => ({ id: t.id, st: t.st }));
 window.__cam = () => { const x = camera.position.x, y = -camera.position.z; const n = nearestAxis(x, y); return { pos: [x, y, camera.position.y].map(v => +v.toFixed(2)), axis: n && `${n.P} ${estStr(n.m)} D=${n.D.toFixed(2)}` }; };
 $('loadingSub').textContent = TILES.length ? 'Chegando trecho a trecho' : '';
-const tilesDone = loadTiles();
+const tilesDone = loadTiles().then(r => { if (GENTE) { GENTE.povoar(); _quadra.clear(); invalidar(3); invalidarSombra(); } return r; });
 $('qBtn').textContent = 'Qualidade: ' + (Q_ALTA ? 'Alta' : 'Leve') + ' → mudar para ' + (Q_ALTA ? 'Leve' : 'Alta');
 $('qBtn').onclick = () => { try { localStorage.setItem(Q_KEY, Q_ALTA ? 'leve' : 'alta'); } catch { } const u = new URL(location.href); u.searchParams.delete('q'); try { location.replace(u.toString()); } catch { location.reload(); } };
 if (Q_ALTA) { window.__hqDone = false; tilesDone.then(() => loadEntorno()).then(() => loadEdif()).then(() => { window.__hqDone = true; carregando = false; invalidar(3); invalidarSombra(); }); }
 else { window.__edifDone = false; tilesDone.then(() => loadEdif()).then(() => { window.__edifDone = true; carregando = false; invalidar(3); invalidarSombra(); }); }
-window.__vida = GENTE;
+window.__vida = GENTE; window.__movimento = MOVIM;
 window.__gz = (x, y) => groundZ(x, y);
 // pronto para receber o RDO: o app só manda depois disto (antes, ninguém escutava)
 avisarApp({ tipo: 'pronto', eixos: Object.fromEntries(AXES.map(k => [k, [ALN[k].m0, ALN[k].m1]])) });

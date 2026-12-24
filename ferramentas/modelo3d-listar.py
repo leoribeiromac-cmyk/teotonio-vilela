@@ -18,7 +18,7 @@ arqs = []
 for d, _, fs in os.walk(pasta):
     for n in fs:
         r = os.path.relpath(os.path.join(d, n), pasta).replace(os.sep, '/')
-        if r not in ('index.json', 'modulos.json'):
+        if r not in ('index.json', 'modulos.json', 'CREDITOS.md'):
             arqs.append({'f': r, 'b': os.path.getsize(os.path.join(d, n))})
 velha = {a['f']: k for k, a in enumerate(P.get('arquivos', []))}
 arqs.sort(key=lambda a: (velha.get(a['f'], 1e9), a['f']))

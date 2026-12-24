@@ -321,6 +321,9 @@ body.dock-open #readout,body.dock-open #compass,body.dock-open #mini{display:non
 /* ---------- CINEMA: "Apresentar a obra" (ao vivo) e o gravador do vídeo (?cine=1) */
 .chip.apres{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);display:inline-flex;align-items:center;gap:6px}
 .chip.apres svg{width:13px;height:13px}
+/* Movimento: ligado mostra o "pausar", parado mostra o "andar"; na fila que rola do celular, fica sempre à vista */
+#views .chip.mov{position:sticky;left:0;z-index:1;box-shadow:0 0 0 5px var(--panel-solid)}
+.chip.mov:not([hidden]){display:inline-flex;align-items:center;gap:6px}.chip.mov svg{width:12px;height:12px}.chip.mov[aria-pressed=true] .pl,.chip.mov[aria-pressed=false] .pa{display:none}
 html.cine-on #hud,html.cine-on #views,html.cine-on #info,html.cine-on #compass,html.cine-on #mini,html.cine-on #readout,html.cine-on #prog,html.cine-on #dock,html.cine-on #toast{display:none!important}
 html.cine-rec body > *:not(#stage){display:none!important}
 #cineUI{position:fixed;inset:0;z-index:6;pointer-events:none}
@@ -475,7 +478,7 @@ html.cine-rec body > *:not(#stage){display:none!important}
 </div>
 <div id="gravPronto" class="panel" role="status" hidden><span>Vídeo pronto <small id="gravMB"></small></span><a class="btn" id="gravLink" href="#" download>Baixar o vídeo</a><button class="x" id="gravX" aria-label="Fechar" style="border:0;background:transparent;font-size:20px;cursor:pointer;color:var(--muted)">×</button></div>
 
-<div id="views" class="panel" role="group" aria-label="Vistas"><button class="chip apres" id="apresBtn" title="Um voo guiado pela obra, trecho a trecho, com legendas. Qualquer toque devolve a câmera."><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5 10 6l-7.5 4.5z" fill="currentColor"/></svg>Apresentar</button></div>
+<div id="views" class="panel" role="group" aria-label="Vistas"><button class="chip apres" id="apresBtn" title="Um voo guiado pela obra, trecho a trecho, com legendas. Qualquer toque devolve a câmera."><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5 10 6l-7.5 4.5z" fill="currentColor"/></svg>Apresentar</button><button class="chip mov" id="movBtn" type="button" aria-pressed="true" hidden><svg class="pa" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.4v9H2.5zM7.1 1.5h2.4v9H7.1z" fill="currentColor"/></svg><svg class="pl" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5 10 6l-7.5 4.5z" fill="currentColor"/></svg>Movimento</button></div>
 
 <div id="info" class="panel" hidden>
   <button class="x" id="infoX" aria-label="Fechar">×</button>
