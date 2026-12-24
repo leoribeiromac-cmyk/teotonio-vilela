@@ -16,7 +16,7 @@
    · preparar()    troca trechos da biblioteca ANTES do primeiro material
    · criarCeu()    céu com nuvens (assadas uma vez na GPU) e a luz que ele dá
    · acabamento()  o passe final do modo Alta
-   · criarLonge()  o terreno de longe, emendado na borda do modelo
+   · criarLonge()  o terreno de longe, emendado na borda do modelo (ruas, casas e mata: cidade.js)
    · VISTAS        câmera de cada vista, em pé (retrato) e deitada */
 
 /* ---------- o que se mexe para mudar o olhar ---------- */
@@ -198,83 +198,61 @@ function bordaDasSaias(geos) {
   for (const v of tri) for (let i = 0; i < 3; i++) { const a = v[i], b = v[(i + 1) % 3]; if (!alto(a) || !alto(b)) continue; const ka = K(a[0], a[1]), kb = K(b[0], b[1]); if (ka === kb) continue; ar.set(ka < kb ? ka + '/' + kb : kb + '/' + ka, [a, b]); }
   return [...ar.values()];
 }
-function pintarBairro(THREE, r) {   // o bairro visto de cima: quadras, telhados, quintais e copas (240 m de lado)
-  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), m = S / 240;
-  g.fillStyle = '#77796f'; g.fillRect(0, 0, S, S);
-  const telha = ['#9a978f', '#8b8982', '#a9a69d', '#7f7d78', '#a05f43', '#8d5239', '#b0704f', '#b9b5aa', '#6f7a80'], qy = 48, qx = 80;
-  for (let y = 0; y < 240; y += qy) for (let x = 0; x < 240; x += qx) {
-    const x0 = x + 4, y0 = y + 4, w = qx - 8, h = qy - 8; g.fillStyle = '#a5a299'; g.fillRect((x0 - 1.6) * m, (y0 - 1.6) * m, (w + 3.2) * m, (h + 3.2) * m); g.fillStyle = '#5d6b41'; g.fillRect(x0 * m, y0 * m, w * m, h * m);
-    for (const lado of [0, 1]) for (let u = x0; u < x0 + w - 3;) { const l = 5 + r() * 5, pf = 9 + r() * 8, rec = r() * 2.5; if (r() < .9) {
-      const X = u * m, Y = (lado ? y0 + h - pf - rec : y0 + rec) * m, W = Math.min(l, x0 + w - u) * m, H = pf * m;
-      g.fillStyle = 'rgba(24,28,36,.55)'; g.fillRect(X + 1.4 * m, Y + 1.2 * m, W, H); g.fillStyle = telha[(r() * telha.length) | 0]; g.fillRect(X, Y, W - .5 * m, H); g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(X, Y + H / 2, W - .5 * m, H / 2);
-      if (r() < .35) { g.fillStyle = '#3f6ea8'; g.beginPath(); g.arc(X + W * .5, Y + H * .3, .8 * m, 0, 7); g.fill(); } } u += l; }
-    for (let i = 0; i < 16; i++) { const X = (x0 + r() * w) * m, Y = (y0 + h * (.36 + r() * .28)) * m, R = (1.6 + r() * 2.6) * m; g.fillStyle = 'rgba(16,24,18,.45)'; g.beginPath(); g.arc(X + R * .5, Y + R * .4, R, 0, 7); g.fill(); g.fillStyle = ['#3e5a2a', '#4d6b32', '#35502a'][i % 3]; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill(); } }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
 function pintarMata(THREE, r) {   // copas vistas de cima (64 m de lado)
   const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.fillStyle = '#2c3f1f'; g.fillRect(0, 0, S, S);
   for (let i = 0; i < 900; i++) { const x = r() * S, y = r() * S, R = 12 + r() * 26, k = r(); for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { if (x + dx < -40 || y + dy < -40 || x + dx > S + 40 || y + dy > S + 40) continue;
     const gr = g.createRadialGradient(x + dx - R * .3, y + dy - R * .35, 0, x + dx, y + dy, R); const h = 78 + k * 30, l = 20 + r() * 9; gr.addColorStop(0, `hsla(${h},31%,${l + 11}%,.95)`); gr.addColorStop(.7, `hsla(${h},32%,${l - 1}%,.9)`); gr.addColorStop(1, `hsla(${h},40%,9%,0)`); g.fillStyle = gr; g.beginPath(); g.arc(x + dx, y + dy, R, 0, 7); g.fill(); } }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-/* { saias: geometrias das saias da borda, z: (x, y) → cota do que já existe ali (NaN fora), perto: textura do terreno do modelo, az: rumo da avenida } */
-export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta = false }) {
-  const ar = bordaDasSaias(saias); if (ar.length < 8) return null;
+/* { saias: geometrias das saias da borda, z: (x, y) → cota do que já existe ali (NaN fora), az: rumo da avenida, CID: a peça cidade.js, ar: a base dela (null: tudo sorteado), medido: caixa do chão medido [x0, y0, x1, y1], eixo: pontos da avenida } */
+export function criarLonge(THREE, { saias, z, az = 0, alta = false, CID, ar, medido, eixo }) {
+  const beira = bordaDasSaias(saias); if (beira.length < 8) return null;
   const rnd = lgn(77), R1 = ruido2(5), R2 = ruido2(19);
   // amostras da borda, uma a cada ~7 m
-  const am = []; for (const [a] of ar) if (!am.some(q => Math.abs(q[0] - a[0]) + Math.abs(q[1] - a[1]) < 7)) am.push(a);
+  const am = []; for (const [a] of beira) if (!am.some(q => Math.abs(q[0] - a[0]) + Math.abs(q[1] - a[1]) < 7)) am.push(a);
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of am) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const mundo = CID.arredorDe(ar, R2, (x, y) => Number.isFinite(z(x, y))), md = medido || [0, 0, 0, 0], noMedido = (x, y, f = .3) => x > md[0] + f && x < md[2] - f && y > md[1] + f && y < md[3] - f;
   const H = (x, y) => { let s = 0, w = 0, dm = 1e18; for (const q of am) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < dm) dm = d; const k = 1 / ((d + 30) * Math.sqrt(d + 30)); s += k * q[2]; w += k; } const d = Math.sqrt(dm);
-    const morro = (R1(x / 330, y / 330) - .5) * 52 * suave(30, 520, d) + (R2(x / 950, y / 950) - .32) * 170 * suave(500, 2600, d); return [s / w + morro, d]; };
-  const pos = [], idx = [], per = [], mata = [];
-  const tipo = (x, y, d) => suave(.47, .55, R2(x / 260 + 3, y / 260)) * .92;
-  const poe = (x, y, h, d, p) => { pos.push(x, h, -y); per.push(p); mata.push(tipo(x, y, d)); return pos.length / 3 - 1; };
+    // com a base: o relevo suposto manda a poucos metros da borda; os morros sorteados só entram depois dela
+    if (ar) { const g = ar.z(x, y), fora = Math.max(Math.abs(x), Math.abs(y)); return [s / w + (g - s / w) * suave(3, 38, d) + (R2(x / 950, y / 950) - .32) * 170 * suave(1150, 3000, fora), d]; }
+    return [s / w + (R1(x / 330, y / 330) - .5) * 52 * suave(30, 520, d) + (R2(x / 950, y / 950) - .32) * 170 * suave(500, 2600, d), d]; };
+  const pos = [], idx = [], per = [];
+  const poe = (x, y, h, d, p) => { if (noMedido(x, y)) h = Math.min(h, ar ? ar.z(x, y) - 1.6 : h - 1.6); pos.push(x, h, -y); per.push(p); return pos.length / 3 - 1; };
   // 1) a fita: da beira do modelo para fora
   const nor = new Map(), K = q => Math.round(q[0] * 50) + '|' + Math.round(q[1] * 50);
-  for (const [a, b] of ar) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; let nx = dy / L, ny = -dx / L; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  for (const [a, b] of beira) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; let nx = dy / L, ny = -dx / L; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
     const f1 = Number.isFinite(z(mx + nx * .6, my + ny * .6)), f2 = Number.isFinite(z(mx - nx * .6, my - ny * .6)); if (f1 && f2) continue; if (f1) { nx = -nx; ny = -ny; }
     for (const q of [a, b]) { const k = K(q), v = nor.get(k) || { q, x: 0, y: 0, i: null }; v.x += nx * L; v.y += ny * L; nor.set(k, v); } }
   const FILAS = [0, 4, 14, 34];
   for (const v of nor.values()) { const L = Math.hypot(v.x, v.y) || 1, nx = v.x / L, ny = v.y / L;
     v.i = FILAS.map((d, j) => { const x = v.q[0] + nx * d, y = v.q[1] + ny * d; if (!j) return poe(x, y, v.q[2], 0, 1); const [h, dd] = H(x, y), dentro = z(x, y); let hz = v.q[2] + (h - v.q[2]) * suave(0, 26, d) - .02 * j; if (Number.isFinite(dentro)) hz = Math.min(hz, dentro - 1.2); else if (dd < d * .55) hz -= .4; return poe(x, y, hz, d, 1 - suave(16, 60, dd)); }); }
-  for (const [a, b] of ar) { const A = nor.get(K(a)), B = nor.get(K(b)); if (!A || !B) continue; for (let j = 0; j < FILAS.length - 1; j++) idx.push(A.i[j], B.i[j], A.i[j + 1], B.i[j], B.i[j + 1], A.i[j + 1]); }
+  for (const [a, b] of beira) { const A = nor.get(K(a)), B = nor.get(K(b)); if (!A || !B) continue; for (let j = 0; j < FILAS.length - 1; j++) idx.push(A.i[j], B.i[j], A.i[j + 1], B.i[j], B.i[j + 1], A.i[j + 1]); }
   // 2) a malha: 12 m perto da obra, abrindo até 3,4 km
-  const eixo = (a0, a1) => { const v = []; for (let u = a0 - 130; u <= a1 + 130; u += 15) v.push(u); let p = 17; let l = v[0], h = v[v.length - 1]; const M = (a0 + a1) / 2; while (h - M < 3400) { p *= 1.2; h += p; l -= p; v.push(h); v.unshift(l); } return v; };
-  const X = eixo(x0, x1), Y = eixo(y0, y1), b0 = pos.length / 3;
+  const linhas = (a0, a1) => { const v = []; for (let u = a0 - 130; u <= a1 + 130; u += 15) v.push(u); let p = 17; let l = v[0], h = v[v.length - 1]; const M = (a0 + a1) / 2; while (h - M < 3400) { p *= 1.2; h += p; l -= p; v.push(h); v.unshift(l); } return v; };
+  const X = linhas(x0, x1), Y = linhas(y0, y1); if (medido) { X.push(md[0], md[0] + .31, md[2] - .31, md[2]); Y.push(md[1], md[1] + .31, md[3] - .31, md[3]); X.sort((a, b) => a - b); Y.sort((a, b) => a - b); }
+  const b0 = pos.length / 3;
   for (const y of Y) for (const x of X) { const [h, d] = H(x, y), dentro = z(x, y); let hz = h; if (Number.isFinite(dentro)) hz = Math.min(h, dentro) - 7; else hz -= 1.6 * (1 - suave(16, 36, d)); poe(x, y, hz, d, Number.isFinite(dentro) && d > 13 ? -1 : 1 - suave(16, 60, d)); }
   for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < X.length - 1; i++) { const a = b0 + j * X.length + i, b = a + 1, c = a + X.length, d = c + 1; if ((i + j) & 1) idx.push(a, b, c, b, d, c); else idx.push(a, b, d, a, d, c); }
   for (let t = 0; t < idx.length; t += 3) {   // toda face para cima (a fita dobra nas quinas da borda)
     const [a, b, c] = [3 * idx[t], 3 * idx[t + 1], 3 * idx[t + 2]]; const cr = (pos[b + 2] - pos[a + 2]) * (pos[c] - pos[a]) - (pos[b] - pos[a]) * (pos[c + 2] - pos[a + 2]); if (cr < 0) { const q = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = q; } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aPerto', new THREE.Float32BufferAttribute(per, 1)); g.setAttribute('aMata', new THREE.Float32BufferAttribute(mata, 1)); g.setIndex(idx);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aPerto', new THREE.Float32BufferAttribute(per, 1)); g.setIndex(idx);
   // a normal sai da própria função das cotas: pelos triângulos, a fita dobrada numa quina da borda dava riscos pretos
   const nm = new Float32Array(pos.length); for (let i = 0; i < pos.length; i += 3) { const x = pos[i], y = -pos[i + 2], h = H(x, y)[0], gx = (H(x + 5, y)[0] - h) / 5, gy = (H(x, y + 5)[0] - h) / 5, L = Math.hypot(gx, gy, 1); nm[i] = -gx / L; nm[i + 1] = 1 / L; nm[i + 2] = gy / L; }
   g.setAttribute('normal', new THREE.BufferAttribute(nm, 3));
-  const ca = Math.cos(az), sa = Math.sin(az);
-  const mat = new THREE.MeshStandardMaterial({ map: perto, roughness: 1, side: THREE.FrontSide }); mat.name = 'longe';
-  const tB = pintarBairro(THREE, rnd), tM = pintarMata(THREE, rnd);
-  mat.onBeforeCompile = s => { s.uniforms.tB = { value: tB }; s.uniforms.tM = { value: tM };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPerto, aMata; varying float vPe, vMa; varying vec2 vPl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPe = aPerto; vMa = aMata; vPl = vec2(position.x, -position.z);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPe, vMa; varying vec2 vPl; uniform sampler2D tB, tM;').replace('#include <map_fragment>', `
-      { vec2 q = mat2(${f(ca)}, ${f(sa)}, ${f(-sa)}, ${f(ca)}) * vPl; vec3 b = texture2D(tB, q / 240.).rgb, m = texture2D(tM, vPl / 64.).rgb, m2 = texture2D(tM, vPl / 211. + .3).rgb; m = mix(m, m2, .35) * 1.15;
-        float r = texture2D(tM, vPl / 47.).g; float k = smoothstep(.30, .70, vMa + (r - .30) * .9);
-        vec3 gr = texture2D(map, vPl / ${f(ladrilho)}).rgb * (.80 + texture2D(tM, vPl / 90.).g * .75);
-        diffuseColor.rgb *= mix(mix(mix(b, m, k), gr, smoothstep(.15, .75, vPe + (r - .3) * .8)), vec3(.075, .070, .068), smoothstep(-.05, -.4, vPe)); }  /* por baixo da avenida: terra escura, para a drenagem aparecer */`); };
-  mat.customProgramCacheKey = () => 'longe';
+  const tM = pintarMata(THREE, rnd), plano = CID.planejar(az), unis = CID.uniformes(THREE, CID.pintarPlanta(THREE, plano, alta), CID.mapaDeUso(THREE, mundo), tM);
+  const mat = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.FrontSide }); mat.name = 'longe';
+  mat.onBeforeCompile = s => { Object.assign(s.uniforms, unis);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPerto; varying float vPe; varying vec3 vPl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPe = aPerto; vPl = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPe; varying vec3 vPl;' + CID.GLSL).replace('#include <color_fragment>', `#include <color_fragment>
+      diffuseColor.rgb = mix(ciChao(vec2(vPl.x, -vPl.z), distance(vPl, cameraPosition)).rgb, vec3(.075, .070, .068), smoothstep(-.05, -.4, vPe));   /* por baixo da avenida: terra escura, para a drenagem aparecer */`); };
+  mat.customProgramCacheKey = () => 'longe2';
   const chao = new THREE.Mesh(g, mat); chao.name = 'longe'; chao.receiveShadow = true;
-  // 3) mata de longe: copas em volume, uma malha só
-  // perto da borda a copa facetada se via: ali vão as árvores da peça do verde (arvores), que o visor planta
-  const tr = [], arv = []; let guarda = 0, feitas = 0; const N = alta ? 2600 : 1000; while (feitas < N && guarda++ < 40000) { const a = rnd() * 6.283, d = 20 + rnd() ** 1.5 * 760, q = am[(rnd() * am.length) | 0], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (tipo(x, y) < .5 && rnd() < .93) continue; const [h, dd] = H(x, y); if (dd < 22 || Number.isFinite(z(x, y))) continue; if (dd < 150) { arv.push({ sp: rnd() < .6 ? '_exist' : '_gen', p: [x, y, h - .1], H: 6 + rnd() * 5, cr: 2.6 + rnd() * 2, rot: rnd() * 6.28 }); feitas++; continue; } feitas++; tr.push([x, y, h, 3.4 + rnd() * 3.4, rnd()]); }
-  // cada "copa" é um punhado de três, para a mata não virar bolas soltas
-  const cop = [], cc0 = [], cn = [], ico = new THREE.IcosahedronGeometry(1, 0).attributes.position;
-  for (const [ox, oy, oz, R] of [[0, .25, 0, .78], [.72, -.05, .2, .60], [-.45, -.02, .45, .66]]) for (let i = 0; i < ico.count; i++) {
-    const v = new THREE.Vector3().fromBufferAttribute(ico, i), k = R * (.78 + .5 * R1(v.x * 3 + ox * 9 + 9, v.y * 3 + v.z * 5 + 9)); const P = [v.x * k + ox, v.y * k * .9 + oy, v.z * k + oz]; cop.push(...P);
-    const q = new THREE.Vector3(v.x * .75 + P[0] * .4, v.y * .8 + .25, v.z * .75 + P[2] * .4).normalize(); cn.push(q.x, q.y, q.z); const s = .30 + .70 * suave(-.6, .9, P[1]); cc0.push(s, s, s); }
-  const co = new THREE.BufferGeometry(); co.setAttribute('position', new THREE.Float32BufferAttribute(cop, 3)); co.setAttribute('normal', new THREE.Float32BufferAttribute(cn, 3)); co.setAttribute('color', new THREE.Float32BufferAttribute(cc0, 3));
-  const im = new THREE.InstancedMesh(co, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), tr.length), O = new THREE.Object3D(), cor = new THREE.Color();
-  tr.forEach((t, i) => { O.position.set(t[0], t[2] + t[3] * .55, -t[1]); O.rotation.set(0, t[4] * 6.28, 0); O.scale.set(t[3], t[3] * (.85 + t[4] * .4), t[3]); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.setHSL(.23 + t[4] * .06, .40, .075 + ((i * 7) % 10) * .006)); });
-  im.name = 'longe'; im.computeBoundingSphere(); im.raycast = () => { };
-  return { chao, mata: im, arvores: arv, info: { disc: 'Ilustrativo', t: 'Entorno de longe (ilustrativo)', rows: [['Observação', 'continuação suavizada da borda do modelo, com bairro e mata desenhados só para dar horizonte — não é levantamento nem projeto']], src: 'modelo' } };
+  // 3) o que tem altura: casas e copas (cidade.js); junto da avenida, algumas árvores da peça do verde (arvores), que o visor planta
+  const livre = (x, y) => !mundo.ocupado(x, y) && !noMedido(x, y, -6);
+  const volumes = CID.levantar(THREE, { plano, ar: mundo, H: (x, y) => { const m = z(x, y); return Number.isFinite(m) ? m : H(x, y)[0]; }, livre, eixo, copaTex: tM, alta });
+  const arv = []; for (let i = 0; i < 9000 && arv.length < (alta ? 420 : 150); i++) { const a = rnd() * 6.283, d = 12 + rnd() * 60, q = am[(rnd() * am.length) | 0], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (mundo.classe(x, y) === 1 || !livre(x, y) || Number.isFinite(z(x, y))) continue; arv.push({ sp: rnd() < .6 ? '_exist' : '_gen', p: [x, y, H(x, y)[0] - .1], H: 6 + rnd() * 5, cr: 2.6 + rnd() * 2, rot: rnd() * 6.28 }); }
+  return { chao, volumes, unis, arvores: arv, info: { disc: 'Ilustrativo', t: 'Arredores (ilustrativo)', rows: [['Observação', 'ruas, lotes, casas e copas desenhados só para dar contexto — não é levantamento nem projeto'], ['Relevo e ocupação', ar ? 'supostos: onde é bairro, mata ou campo segue o entorno do modelo' : 'supostos, a partir da borda do modelo']], src: 'modelo' } };
 }
 
 /* ---------- VISTAS: a câmera de cada vista no computador (deitada) e no celular em

@@ -319,6 +319,9 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   if (man.imagens?.folhas4) man.imagens.folhas4.b = 0;                                  // a folhagem é desenhada aqui, não desce
   // tronco e galho saem do material liso, que é também poste e caçamba: casca tem luz e desenho próprios
   if (man.materiais?.verde_liso) { man.materiais.casca = { ...man.materiais.verde_liso, piso: undefined, assada: .12, macro: 0, casca: true, ganho: 1.25 }; man.materiais.mato = { ...man.materiais.verde_liso, piso: undefined, assada: .3, macro: 0, mato: true, ganho: 1.01 }; man.materiais.miolo = { ...man.materiais.verde_liso, piso: undefined, cor: '#4d5e2c', assada: 0, macro: 0, projeta: false, miolo: true }; for (const b of man.blocos) if (b.m === 'verde_liso') b.m = /^(arvores|fundo_arvores)/.test(b.ca) ? 'casca' : /mata/.test(b.ca) ? 'mato' : b.m; }
+  /* As imagens feitas de foto não estão no site público. Quem as tem (a prévia privada) diz: `fotos: true` no real.json,
+     ou ?fotos=1 no endereço. Sem a marca nada é pedido: arquivo que não existe é erro 404 no console de quem abre. */
+  const semFoto = opcoes.semFoto ?? !(man.fotos === true || /[?&]fotos=1(&|$)/.test(location.search));
   if (man.formato !== 'entorno-real' || man.versao !== 1) throw new Error('Formato de dados desconhecido');
   const quer = c => !opcoes.camadas || opcoes.camadas.includes(c), porEtapas = !!opcoes.etapas, et = x => porEtapas && x.e > 1 ? x.e : 1;
   const arqs = man.arquivos.map(a => quer(a.ca) ? a : null), tex = {}, prev = {}, bufs = [], lixo = [];
@@ -334,7 +337,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   const imagem = (f, tipo, k) => { if (f === man.imagens.folhas4?.f) return com.folhas ??= Promise.resolve(atlasFolhas(THREE)); const u = new URL(base + f, location.href).href; if (!com.im.has(u)) { const p = trazImagem(f, tipo, k); com.im.set(u, p); p.catch(() => com.im.delete(u)); } return com.im.get(u); };
   const semImagem = f => { com.falta = true; const d = Object.values(man.imagens).find(x => x.f === f || x.p?.f === f); return null; };
   // sem a imagem (o repositório público não a tem) o leitor segue com a cor lisa; a primeira que falta poupa os outros pedidos
-  const trazImagem = async (f, tipo, k) => { if ((com.falta || opcoes.semFoto) && !/contato/.test(f)) return semImagem(f); let b; try { b = await insiste(base + f, k); } catch (e) { if (/\((404|403)\)$/.test(e.message)) return semImagem(f); throw e; } const url = URL.createObjectURL(new Blob([b], { type: 'image/webp' })), img = new Image(); img.src = url; try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+  const trazImagem = async (f, tipo, k) => { if ((com.falta || semFoto) && !/contato/.test(f)) return semImagem(f); let b; try { b = await insiste(base + f, k); } catch (e) { if (/\((404|403)\)$/.test(e.message)) return semImagem(f); throw e; } const url = URL.createObjectURL(new Blob([b], { type: 'image/webp' })), img = new Image(); img.src = url; try { await img.decode(); } finally { URL.revokeObjectURL(url); }
     const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = opcoes.anisotropia || 4; if (tipo === 'repete') t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
   const arquivo = async (i, k) => { bufs[i] ??= await abrir(await insiste(base + arqs[i].f, k)); };
   // o texto das fichas (medidas, erro, fontes) e o mapa de contato vêm em arquivos à parte; sem `etapas`, já na carga
@@ -392,7 +395,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   }
   // tampa das regiões: chão grosso do que ainda não desceu, para o fundo aberto não mostrar o céu
   let tampa = null; const tiraTampa = () => { if (tampa) { tampa.removeFromParent(); tampa.geometry.dispose(); tampa.material.dispose(); tampa = null; } };
-  if (man.tampa && quer('fundo')) {
+  if (man.tampa && quer('fundo') && !opcoes.semTampa) {
     const { x, z, p, l, y, c, q } = man.tampa, B = atob(c), Q = atob(q), P = [], C = [], I = [], el = Math.max(0, man.elementos.findIndex(e => e.tipo === 'fundo'));
     const rg = [...(man.regioes || []).map(r => []), []], qual = i => { const a = x + (i % l + .5) * p, b = z + (Math.floor(i / l) + .5) * p, k = (man.regioes || []).findIndex(r => a > r.caixa[0] && a < r.caixa[2] && b > r.caixa[1] && b < r.caixa[3]); return rg[k < 0 ? rg.length - 1 : k]; };
     y.forEach((h, i) => { P.push(x + i % l * p, h / 10 - .6, z + Math.floor(i / l) * p); C.push(B.charCodeAt(i * 3), B.charCodeAt(i * 3 + 1), B.charCodeAt(i * 3 + 2), 255); if (Q.charCodeAt(i >> 3) >> 7 - (i & 7) & 1) qual(i).push(i, i + l, i + 1, i + 1, i + l, i + l + 1); });
@@ -598,12 +601,14 @@ async function abrirModulo(ctx) {
   const [g] = await Promise.all([carregarEntorno(THREE, new URL('entorno-real/', ctx.dados).href, {
       desloc: des, etapas: true, semProvisorio: true /* o chão do visor já está ali: o provisório, grosso, passava por cima da pista até o fundo chegar */, estado: 'projeto', leve: !ctx.alta, juntar: true, detalheChao: ctx.alta ? 1 : .8, sombras: true, anisotropia: ctx.alta ? 8 : 4,
       mascara: { uniforms: { mEsc: ctx.MASCARA.mEsc, cEsc: ctx.MASCARA.cEsc, mEnt: ctx.MASCARA.mEnt, cEnt: ctx.MASCARA.cEnt }, glsl: ctx.MASC_GLSL },
-      luzFoto: 1 / ctx.renderer.toneMappingExposure, folhagem: { ganho: 2.5, sat: 1 },          // a luz que veio na foto não passa pelo sol daqui: compensa a exposição do visor
+      luzFoto: 1 / ctx.renderer.toneMappingExposure, folhagem: { ganho: 1.55, sat: .78 }, semTampa: true,          // a luz que veio na foto não passa pelo sol daqui: compensa a exposição do visor
       camadas: ['edificacoes', 'muros', 'terreno', 'terreno_escola', 'corte_projeto', 'fundo', 'mata', 'fundo_mata', 'arvores_lote', 'arvores', 'fundo_arvores', 'postes', 'fios'],
       invalidar: () => ctx.invalidar(2), aoEtapa: () => { ctx.invalidarSombra(); ctx.invalidar(3); }, aquecer: t => ctx.renderer.initTexture(t),
     }), ctx.modeloPronto()]);                                     // baixa enquanto a avenida termina; entra depois: o terreno e as casas que ele troca já têm de estar na cena
   g.position.copy(des); ctx.por('med', g); g.updateMatrixWorld(true);
-  const api = g.userData.api; let volta = cobre(g, ctx, des), solto = false; api.noCaminho(false); api.detalhe(ctx.camera, 0);
+  const api = g.userData.api; let volta = cobre(g, ctx, des), solto = false; api.noCaminho(false);
+  // o chão, a mata e as casas SUPOSTOS do pacote saem: ruas, lotes, casas e copas dos arredores são da peça cidade.js, no mesmo relevo. O estimado (quintal, telheiros, rua leste, eucaliptos) fica
+  api.esconder(SUPOSTOS); api.detalhe(ctx.camera, 0);
   // o muro azul, as pinturas e o portão que o projeto demole: a escola (escola.js) diz se o dia dela é de antes da demolição. Sem ela, não aparecem
   const med = ctx.grupo.med.userData, antes = sim => { api.esconder(['ES-MURO2', 'ES-MURO2-OCULTO', 'ES-PORTAO-EE'], !sim); ctx.invalidarSombra(); ctx.invalidar(3); };
   med.antesDaObra = antes; antes(!!med.escolaAntes);
@@ -615,13 +620,14 @@ async function abrirModulo(ctx) {
     descartar() { solto = true; delete med.antesDaObra; volta(); api.dispor(); },
   };
 }
+const SUPOSTOS = ['FU-R', 'FU-M', 'FU-B'];
   // planta do chão medido, em quadros de 0,5 m: onde ele existe, saem o terreno, as casas de OSM, a vegetação sorteada e os arbustos do modelo
 function cobre(g, ctx, des) {
   const { THREE, GRP } = { ...ctx, GRP: ctx.grupo };
     const L = .5, x0 = -420, z1 = 420, W = 1680, H = 1680, a = new Uint8Array(W * H), b = new Uint8Array(W * H), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     const M0 = a;
-    g.traverse(o => { if (!o.isMesh || !o.geometry.index) return; const P = o.geometry.attributes.position; o.updateMatrix();
-      for (const [I, a] of [[o.userData.chao, null], [o.userData.fundo, b]]) if (I) pinta(P, I, o.matrix, a || M0); });
+    g.traverse(o => { if (!o.isMesh || !o.geometry.index) return; const P = o.geometry.attributes.position; o.updateMatrix(); const el = o.geometry.attributes.aEl, E = g.userData.api.elementos, vale = I => el ? I.filter((_, i) => !SUPOSTOS.includes((E[el.getX(I[i - i % 3])] || {}).id)) : I;
+      for (const [I, a] of [[o.userData.chao, null], [o.userData.fundo, b]]) if (I) pinta(P, a ? vale(I) : I, o.matrix, a || M0); });
     function pinta(P, I, matriz, a) { for (let i = 0; i < I.length; i += 3) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, I[i + k]).applyMatrix4(matriz); const [A, B, C] = v.map(p => [(p.x - x0) / L, (z1 - p.z) / L]), d = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if (Math.abs(d) < 1e-6) continue;
         for (let y = Math.max(0, Math.ceil(Math.min(A[1], B[1], C[1]) - .5)); y <= Math.min(H - 1, Math.floor(Math.max(A[1], B[1], C[1]) - .5)); y++) for (let x = Math.max(0, Math.ceil(Math.min(A[0], B[0], C[0]) - .5)); x <= Math.min(W - 1, Math.floor(Math.max(A[0], B[0], C[0]) - .5)); x++) { const px = x + .5, py = y + .5, s = ((px - A[0]) * (C[1] - A[1]) - (py - A[1]) * (C[0] - A[0])) / d, t = ((B[0] - A[0]) * (py - A[1]) - (B[1] - A[1]) * (px - A[0])) / d; if (s >= 0 && t >= 0 && s + t <= 1) a[y * W + x] = 255; } } }
     for (let i = 0; i < b.length; i++) b[i] |= a[i];                              // o fundo distante tira o terreno do modelo, mas não as casas e árvores dele
