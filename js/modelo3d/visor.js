@@ -1234,6 +1234,8 @@ function rotulosDaRede() {
   const L = []; for (const l of (M.dren || {}).lids || []) if (l && l.c && l.id) L.push({ p: V(l.c[0], l.c[1], l.c[2]), nome: l.id.replace(/\s*EXIST.*/i, ''), med: '', nota: /EXIST/i.test(l.id) ? 'poço existente' : null, cor: '#ffffff', peso: 3, ate: 190, menor: true });
   for (const t of TUBOS) { const c = Math.hypot(t.a[0] - t.b[0], t.a[1] - t.b[1]); if (t.d < .6 || c < 9) continue; const k = .45; L.push({ p: V(t.a[0] + (t.b[0] - t.a[0]) * k, t.a[1] + (t.b[1] - t.a[1]) * k, t.a[2] + (t.b[2] - t.a[2]) * k + t.d / 2), nome: 'Ø ' + fmt(t.d, 2) + ' m', med: t.decl != null ? fmt(t.decl, 1) + ' %' : '', cor: '#0b6dff', peso: 2, ate: 150, menor: true }); }
   for (const o of GRP.dre.children) { const I = o.userData.info; if (!I || !/^boca de (lobo|leao)/i.test(I.t) || !o.geometry) continue; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const c = o.geometry.boundingSphere.center; L.push({ p: c.clone(), nome: /leao/i.test(I.t) ? 'Boca de leão' : 'Boca de lobo', med: '', nota: null, cor: '#ff9a2e', peso: 1, ate: 60, menor: true }); }
+  // com a pista translúcida, a água do bueiro aparece por baixo dela: sem nome, parecia uma faixa solta
+  for (const o of GRP.dre.children) if (o.material && o.material.name === 'agua') { const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); L.push({ p: c, nome: 'Córrego no bueiro', med: '', nota: null, cor: '#6f8f86', peso: 4, ate: 150, menor: true }); }
   ROT.por(L, { modo: 'solto' });
 }
 function largarTampa(g) { if (g) { scene.remove(g); g.traverse(o => o.geometry && o.geometry.dispose()); } }
