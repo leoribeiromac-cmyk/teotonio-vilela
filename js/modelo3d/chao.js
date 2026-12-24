@@ -169,7 +169,6 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
 
   /* Veste o material com a receita. A cópia (varredura do cinema, seção) leva a roupa junto:
      o clone() do three.js não copia o onBeforeCompile. */
-  const TINTA = nome => !alta ? '' : nome === 'ciclovia' ? 'c *= vec3(.62, .84, .90);' : /tatil|solo|humus|c_subl|c_bgs|agua|pintura/.test(nome) ? '' : nome === 'asfalto' ? 'c *= vec3(.80, .90, 1.05);' : 'c *= vec3(.70, .785, .90); chN *= .62;';   // a luz da Alta é mais quente que a do Leve: sem isto o cinza virava bege
   function veste(m, nome, { forca = 1 } = {}) {
     if (!RECEITA[nome]) return m;
     for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'aoMap']) if (nome !== 'agua') m[k] = null;
@@ -178,7 +177,7 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT).replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = aC; vW = (modelMatrix * vec4(transformed, 1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + COMUM.replace(/ESC_G/g, ESC))
-        .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; chN = vec2(0.); chR = .9; chD = length(vViewPosition); ${RECEITA[nome]} ${TINTA(nome)} diffuseColor.rgb = max(c, vec3(.004)); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; chN = vec2(0.); chR = .9; chD = length(vViewPosition); ${RECEITA[nome]} diffuseColor.rgb = max(c, vec3(.004)); }`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(chR, .05, 1.);')
         // o reflexo rasante do céu azulava asfalto e concreto: superfície áspera e suja quase não espelha
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + (nome === 'agua' ? '' : `\nmaterial.specularColor *= ${nome === 'pintura' ? '.5' : nome === 'asfalto' ? '.24' : '.38'};`))

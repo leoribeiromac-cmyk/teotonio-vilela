@@ -25,7 +25,7 @@
 // v4: conjunto de ícones redesenhado + marca do app. Trocar a versão é o que
 // descarta o cache antigo — sem isso o aparelho seguiria servindo os ícones
 // e o js/ui/icones.js anteriores até a revalidação em segundo plano rodar.
-const VERSAO = 'teotonio-v70'; // v70: Painel em volume (maquete da pista por camada e relevo do ritmo, js/ui/iso.js), produtividade real no Cronograma, atalhos do ícone; revisão: serviço do dia na trava do RDO assinado e no depósito do PDF, fila e sobreposições locais, Painel com mês no filtro, Equipamentos, Bota-Fora e Notas
+const VERSAO = 'teotonio-v71'; // v71: Modelo 3D refeito (chão, árvores por espécie, veículos e pessoas, mobiliário e sinalização, céu e luz, câmera própria no celular em pé), fichas conferidas com as pranchas
 // As bibliotecas do vendor/ têm balde PRÓPRIO, que NÃO é descartado quando o
 // app muda de versão. Antes, cada atualização do sistema jogava fora 1,2 MB de
 // Chart.js, jsPDF, xlsx, PDF.js e fontes — e o aparelho baixava tudo de novo no

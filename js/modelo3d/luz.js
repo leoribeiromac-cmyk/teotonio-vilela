@@ -214,7 +214,7 @@ function pintarBairro(THREE, r) {   // o bairro visto de cima: quadras, telhados
 function pintarMata(THREE, r) {   // copas vistas de cima (64 m de lado)
   const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.fillStyle = '#2c3f1f'; g.fillRect(0, 0, S, S);
   for (let i = 0; i < 900; i++) { const x = r() * S, y = r() * S, R = 12 + r() * 26, k = r(); for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { if (x + dx < -40 || y + dy < -40 || x + dx > S + 40 || y + dy > S + 40) continue;
-    const gr = g.createRadialGradient(x + dx - R * .3, y + dy - R * .35, 0, x + dx, y + dy, R); const h = 78 + k * 30, l = 20 + r() * 9; gr.addColorStop(0, `hsla(${h},38%,${l + 15}%,.95)`); gr.addColorStop(.7, `hsla(${h},38%,${l}%,.9)`); gr.addColorStop(1, `hsla(${h},40%,9%,0)`); g.fillStyle = gr; g.beginPath(); g.arc(x + dx, y + dy, R, 0, 7); g.fill(); } }
+    const gr = g.createRadialGradient(x + dx - R * .3, y + dy - R * .35, 0, x + dx, y + dy, R); const h = 78 + k * 30, l = 20 + r() * 9; gr.addColorStop(0, `hsla(${h},31%,${l + 11}%,.95)`); gr.addColorStop(.7, `hsla(${h},32%,${l - 1}%,.9)`); gr.addColorStop(1, `hsla(${h},40%,9%,0)`); g.fillStyle = gr; g.beginPath(); g.arc(x + dx, y + dy, R, 0, 7); g.fill(); } }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 /* { saias: geometrias das saias da borda, z: (x, y) → cota do que já existe ali (NaN fora), perto: textura do terreno do modelo, az: rumo da avenida } */
@@ -263,7 +263,8 @@ export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta 
   mat.customProgramCacheKey = () => 'longe';
   const chao = new THREE.Mesh(g, mat); chao.name = 'longe'; chao.receiveShadow = true;
   // 3) mata de longe: copas em volume, uma malha só
-  const tr = []; let guarda = 0; const N = alta ? 2600 : 1000; while (tr.length < N && guarda++ < 40000) { const a = rnd() * 6.283, d = 20 + rnd() ** 1.5 * 760, q = am[(rnd() * am.length) | 0], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (tipo(x, y) < .5 && rnd() < .93) continue; const [h, dd] = H(x, y); if (dd < 22 || Number.isFinite(z(x, y))) continue; tr.push([x, y, h, 3.4 + rnd() * 3.4, rnd()]); }
+  // perto da borda a copa facetada se via: ali vão as árvores da peça do verde (arvores), que o visor planta
+  const tr = [], arv = []; let guarda = 0, feitas = 0; const N = alta ? 2600 : 1000; while (feitas < N && guarda++ < 40000) { const a = rnd() * 6.283, d = 20 + rnd() ** 1.5 * 760, q = am[(rnd() * am.length) | 0], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (tipo(x, y) < .5 && rnd() < .93) continue; const [h, dd] = H(x, y); if (dd < 22 || Number.isFinite(z(x, y))) continue; if (dd < 150) { arv.push({ sp: rnd() < .6 ? '_exist' : '_gen', p: [x, y, h - .1], H: 6 + rnd() * 5, cr: 2.6 + rnd() * 2, rot: rnd() * 6.28 }); feitas++; continue; } feitas++; tr.push([x, y, h, 3.4 + rnd() * 3.4, rnd()]); }
   // cada "copa" é um punhado de três, para a mata não virar bolas soltas
   const cop = [], cc0 = [], cn = [], ico = new THREE.IcosahedronGeometry(1, 0).attributes.position;
   for (const [ox, oy, oz, R] of [[0, .25, 0, .78], [.72, -.05, .2, .60], [-.45, -.02, .45, .66]]) for (let i = 0; i < ico.count; i++) {
@@ -271,9 +272,9 @@ export function criarLonge(THREE, { saias, z, perto, ladrilho = 5, az = 0, alta 
     const q = new THREE.Vector3(v.x * .75 + P[0] * .4, v.y * .8 + .25, v.z * .75 + P[2] * .4).normalize(); cn.push(q.x, q.y, q.z); const s = .30 + .70 * suave(-.6, .9, P[1]); cc0.push(s, s, s); }
   const co = new THREE.BufferGeometry(); co.setAttribute('position', new THREE.Float32BufferAttribute(cop, 3)); co.setAttribute('normal', new THREE.Float32BufferAttribute(cn, 3)); co.setAttribute('color', new THREE.Float32BufferAttribute(cc0, 3));
   const im = new THREE.InstancedMesh(co, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), tr.length), O = new THREE.Object3D(), cor = new THREE.Color();
-  tr.forEach((t, i) => { O.position.set(t[0], t[2] + t[3] * .55, -t[1]); O.rotation.set(0, t[4] * 6.28, 0); O.scale.set(t[3], t[3] * (.85 + t[4] * .4), t[3]); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.setHSL(.23 + t[4] * .06, .42, .13 + ((i * 7) % 10) * .009)); });
+  tr.forEach((t, i) => { O.position.set(t[0], t[2] + t[3] * .55, -t[1]); O.rotation.set(0, t[4] * 6.28, 0); O.scale.set(t[3], t[3] * (.85 + t[4] * .4), t[3]); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.setHSL(.23 + t[4] * .06, .40, .075 + ((i * 7) % 10) * .006)); });
   im.name = 'longe'; im.computeBoundingSphere(); im.raycast = () => { };
-  return { chao, mata: im, info: { disc: 'Ilustrativo', t: 'Entorno de longe (ilustrativo)', rows: [['Observação', 'continuação suavizada da borda do modelo, com bairro e mata desenhados só para dar horizonte — não é levantamento nem projeto']], src: 'modelo' } };
+  return { chao, mata: im, arvores: arv, info: { disc: 'Ilustrativo', t: 'Entorno de longe (ilustrativo)', rows: [['Observação', 'continuação suavizada da borda do modelo, com bairro e mata desenhados só para dar horizonte — não é levantamento nem projeto']], src: 'modelo' } };
 }
 
 /* ---------- VISTAS: a câmera de cada vista no computador (deitada) e no celular em
@@ -286,7 +287,7 @@ export const VISTAS = {
     pedestre:  { d: [[-13.5, -23, 5.6], [6, 14, 3.8]],       r: [[-13.5, -23, 5.9], [1, 14, 3.4]] },
     motorista: { d: [[-31, -46, 4.4], [6, 8, 4.0]],          r: [[-31, -46, 4.6], [6, 8, 3.4]] },
     drenagem:  { d: [[-28, -52, 24], [4, 4, 0]],             r: [[-30, -56, 27], [4, 6, -3]] },
-    corte:     { fatia: { eixo: 'PD', m: 4738, t0: -40, t1: 40, prof: 5 }, d: [[7, 9, 4.2], [0, 2, -.35]], r: [[5.6, 7.2, 3.1], [0, 3.4, -.35]] },
+    corte:     { fatia: { eixo: 'PD', m: 4738, t0: -40, t1: 40, prof: 5 }, d: [[7, 9, 4.2], [0, 2, -.35]], r: [[5.6, 7.4, 3.1], [0, 4.5, -.35]] },
     muro:      { d: [[29, 46, 9.8], [47, 76, 7.2]],           r: [[28, 48, 9.5], [48, 78, 6.5]] },
     planta:    { d: [[-52.6, -136.5, 690], [-53.5, -136, 0]], r: [[-54, -136.9, 1030], [-53.5, -136, 0]] },
     corrego:   { d: [[-100, -42, 16], [-77, -59, .5]],          r: [[-104, -39.5, 18], [-77, -61, 0]] },

@@ -466,7 +466,7 @@ function triplanarGeo(p, tile) { // p: non-indexed model coords (x, y, z)
 function unindex(p, I) { if (!I) return p; const out = new Float32Array(I.length * 3); for (let k = 0; k < I.length; k++) { const v = I[k]; out[3 * k] = p[3 * v]; out[3 * k + 1] = p[3 * v + 1]; out[3 * k + 2] = p[3 * v + 2]; } return out; }
 
 const SURFINFO = {
-  asfalto: ['Pavimentação', 'Pavimento semirrígido (pista)', [['CBUQ', '3 camadas × 4 cm'], ['Base', 'BGTC 20 cm'], ['Sub-base', 'BGS 15 cm'], ['Caimento', '2% para o lado externo']], '5P-105/151 · GEOMETRICO ATUAL (H-PISTA)'],
+  asfalto: ['Pavimentação', 'Pavimento semirrígido (pista)', [['Capa', 'SMA faixa III 4 cm'], ['Binder', 'CBUQ faixa III 2 × 4 cm'], ['Base', 'BGTC 20 cm'], ['Sub-base', 'BGS 15 cm'], ['Caimento', '2% para o lado externo']], '5P-105/151 · GEOMETRICO ATUAL (H-PISTA)'],
   sarjeta: ['Geometria', 'Sarjeta de concreto fck ≥ 20 MPa', [['Bordo externo (Det. C)', '0,45 m · 10% para a guia'], ['Canteiro (Det. D)', '0,30 m no caimento da pista'], ['Boca de lobo', 'depressão de 9 cm (DH 07)']], 'DE-VM-TV-01-5P-105/151 · GEOMETRICO (F-HZ-SARJETA)'],
   rigido: ['Pavimentação', 'Pavimento rígido – faixa de ônibus', [['Placa', 'concreto 24 cm'], ['Base', 'CCR 12 cm'], ['Sub-base', 'BGS 20 cm']], '5P-105 · hachura P-PAVIMENTO RÍGIDO'],
   ciclovia: ['Urbanismo', 'Ciclovia bidirecional no canteiro', [['Largura', '2,50 m'], ['Nível', 'guia + 0,15 m']], 'GEOMETRICO ATUAL (H-CICLOVIA)'],
@@ -476,7 +476,7 @@ const SURFINFO = {
   rampa: ['Acessibilidade', 'Rampa / rebaixo de calçada', [['Material', 'concreto e = 7 cm sobre brita 5 cm · pedestres fck 15 MPa · veículos fck 20 MPa com tela Q92'], ['Rebaixo', 'pedestres: nível da sarjeta · veículos: 5 cm (adotado)']], 'DE-VM-TV-01-5U-00-101-H a 106-H'],
 };
 const SURFGRP = { asfalto: 'pav', sarjeta: 'geo', rigido: 'pav', ciclovia: 'urb', passeio: 'urb', plataforma: 'urb', grama: 'pai', rampa: 'urb' };
-const SKINFO = { cmagro: 'Base de concreto magro da sarjeta (10 cm)', cbuq: 'CBUQ – concreto asfáltico (3 × 4 cm)', bgtc: 'BGTC – brita graduada tratada com cimento (20 cm)', bgs: 'BGS – brita graduada simples', ccr: 'CCR – concreto compactado com rolo (12 cm)', concreto: 'Concreto', brita: 'Lastro de brita (5 cm)', subleito: 'Subleito compactado (0,60 m)', solo: 'Solo natural', humus: 'Camada vegetal' };
+const SKINFO = { cmagro: 'Base de concreto magro da sarjeta (10 cm)', cbuq: 'Capa SMA 4 cm + CBUQ 2 × 4 cm', bgtc: 'BGTC – brita graduada tratada com cimento (20 cm)', bgs: 'BGS – brita graduada simples', ccr: 'CCR – concreto compactado com rolo (12 cm)', concreto: 'Concreto', brita: 'Lastro de brita (5 cm)', subleito: 'Subleito compactado (0,60 m)', solo: 'Solo natural', humus: 'Camada vegetal' };
 const MKINFO = { branca: 'Sinalização horizontal – branca', amarela: 'Sinalização horizontal – amarela (LFO)', azul: 'Faixa Azul de motocicletas', vermelha: 'Sinalização horizontal – vermelha (ciclovia)' };
 const TATINFO = { tatil_alerta_amarela: ['Piso tátil de alerta', 'amarelo · ladrilho hidráulico 40×40 cm'], tatil_alerta_azul: ['Piso tátil de alerta', 'azul · ladrilho hidráulico 25×25 cm'], tatil_direcional_azul: ['Piso tátil direcional', 'azul · ladrilho hidráulico 25×25 cm'] };
 
@@ -1054,7 +1054,7 @@ $('gEst').addEventListener('keydown', e => { if (e.key === 'Enter') $('gGo').cli
 
 // ---------- dock: section & long profile
 const dock = $('dock'), dc = $('dockC'); let dockMode = null;
-const LCOL = { CBUQ: '#1e1f21', BGTC: '#8d8c84', BGS: '#a39680', Concreto: '#b9b6ae', CCR: '#9d9b93', Brita: '#7e7a72' };
+const LCOL = { SMA: '#121314', CBUQ: '#1e1f21', BGTC: '#8d8c84', BGS: '#a39680', Concreto: '#b9b6ae', CCR: '#9d9b93', Brita: '#7e7a72' };
 const GS = M.greide_str || {}; const lay = (a, top) => (a || []).map(([n, t], i) => [n, +t || 0, i === 0 && top ? top : (LCOL[n] || '#a39680')]);
 const STRUCT = {
   asfalto: GS.asf ? lay(GS.asf) : [['CBUQ', .12, '#1e1f21'], ['BGTC', .20, '#8d8c84'], ['BGS', .15, '#a39680']],
@@ -1084,13 +1084,13 @@ const MAT_OCO = new THREE.MeshBasicMaterial({ color: 0x0b0d0e, side: THREE.Doubl
 /* As cores da face são as da seção do painel (STRUCT), sobre um grão neutro: com as
    texturas das saias, BGTC e BGS saíam do mesmo cinza e o solo, de um laranja que
    tomava a imagem. */
-const COR_CAMADA = { CBUQ: '#1e1f21', BGTC: '#8d8c84', BGS: '#b3a588', Concreto: '#c4c1b9', CCR: '#9d9b93', Brita: '#7e7a72', 'C. magro': '#9d9b93', Solo: '#5d4430', Subleito: '#8a6b4c', solo: '#6a4b34' };
+const COR_CAMADA = { SMA: '#121314', CBUQ: '#1e1f21', BGTC: '#8d8c84', BGS: '#b3a588', Concreto: '#c4c1b9', CCR: '#9d9b93', Brita: '#7e7a72', 'C. magro': '#9d9b93', Solo: '#5d4430', Subleito: '#8a6b4c', solo: '#6a4b34' };
 let _graoFatia = null; const _matFatia = new Map();
 function matFatia(nome) {
   let m = _matFatia.get(nome); if (m) return m;
   if (!_graoFatia) _graoFatia = canvasTex(128, (g, S) => speckle(g, S, '#8a8a8a', 2600, ['#727272', '#a3a3a3', '#5e5e5e'], .4, 1.3, 91));
   m = new THREE.MeshStandardMaterial({ color: new THREE.Color(COR_CAMADA[nome] || COR_CAMADA.solo).multiplyScalar(1.12), map: _graoFatia, roughness: .95, side: THREE.DoubleSide });
-  CH.veste(m, { CBUQ: 'c_cbuq', BGTC: 'c_bgtc', BGS: 'c_bgs', Concreto: 'c_conc', CCR: 'c_conc', 'C. magro': 'c_conc', Brita: 'c_brita', Subleito: 'c_subl', Solo: 'humus', solo: 'solo' }[nome] || 'solo');
+  CH.veste(m, { SMA: 'c_cbuq', CBUQ: 'c_cbuq', BGTC: 'c_bgtc', BGS: 'c_bgs', Concreto: 'c_conc', CCR: 'c_conc', 'C. magro': 'c_conc', Brita: 'c_brita', Subleito: 'c_subl', Solo: 'humus', solo: 'solo' }[nome] || 'solo');
   { const ob = m.onBeforeCompile, ck = m.customProgramCacheKey; m.onBeforeCompile = (sh, r) => { ob.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = diffuseColor.rgb * .32;'); }; m.customProgramCacheKey = () => ck.call(m) + '|face'; }   // a face do corte fica sempre à sombra: sem isto as camadas sumiam no preto
   m.name = 'fatia_' + nome; m.userData.tile = 1.2; _matFatia.set(nome, m); return m;
 }
@@ -1711,7 +1711,8 @@ function porLonge(saias, extra) {
     const zl = (x, y) => { const h = sampleTop(x, y, TOP); if (h) return h.z; return extra ? gridZ(extra, x, y) : NaN; };
     LONGE = LUZ.criarLonge(THREE, { saias, z: zl, perto: MAT.terreno.map, ladrilho: MAT.terreno.userData.tile || 5, az: AZ, alta: Q_ALTA });
     if (!LONGE) return;
-    addTo('ent', LONGE.chao, null); LONGE.chao.userData.info = LONGE.info; pickables.push(LONGE.chao); addTo('ent', LONGE.mata, null);
+    addTo('ent', LONGE.chao, null); LONGE.chao.userData.info = LONGE.info; pickables.push(LONGE.chao); addTo('ent', LONGE.mata, null); LONGE.chao.userData.noAO = LONGE.mata.userData.noAO = true;   // a oclusão a quilômetros dava pontos pretos no horizonte da Alta
+    MATO.plantar(LONGE.arvores.map(a => ({ ...a, info: LONGE.info })), 'ent', false);
     const piso = scene.getObjectByName('piso'); if (piso) piso.visible = false;
     scene.traverse(o => { if (o.userData.sideSkirt) o.visible = false; });
     invalidar(3); invalidarSombra();
