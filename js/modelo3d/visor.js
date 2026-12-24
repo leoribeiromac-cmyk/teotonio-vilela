@@ -1120,7 +1120,7 @@ function goStation(P, m, chave = '') {
   // nas pistas a câmera olha do canteiro, como na estaca do RDO: do lado de fora ela caía dentro das casas
   const lado = P === 'PE' ? 1 : P === 'PD' ? -1 : 1, pe = emPe() ? 1.35 : 1, tgt = V(p[0], p[1], z);
   if (corteLigado) pressView(null); marcarVista(null); $('trechoSel').value = '';
-  flyTo(V(p[0] + (r[0] * lado * 13 - d[0] * 21) * pe, p[1] + (r[1] * lado * 13 - d[1] * 21) * pe, z + 13 * pe), tgt);
+  flyTo(V(p[0] + (r[0] * lado * 13 - d[0] * 21) * pe, p[1] + (r[1] * lado * 13 - d[1] * 21) * pe, z + 13 * pe), telaDeCelular() && !emPe() ? V(p[0], p[1], z + 3.5) : tgt);   // deitado o título tapava a placa: a estaca desce na tela
   marcarEstaca(P, m, z, [chave, hasG ? `greide ${fmt(z + Z0, 2)} m` : `cota ${fmt(z + Z0, 2)} m`].filter(Boolean).join(' · '));
   if (ABRE) ABRE.destino(`${P} ${estStr(m)}`); fecharPainel();
   const tn = A.tnAt(m); const rows = [`<span>${esc(P)} ${estStr(m)}</span>`];
@@ -1781,7 +1781,7 @@ const medidoPronto = () => MODS.lista.every(e => { if (!e.def.abertura || e.falh
 ABRE = ABERTURA.criarAbertura({ $, N: TILES.length, invalidar, quadros: () => quadrosFeitos,
   trechos: () => TILES.filter(t => t.st === 'ok' || t.st === 'fail').length,
   resto: () => (window.__edifDone || window.__hqDone ? 0 : .4) + (medidoPronto() ? 0 : .4) + (texAndando ? .2 : 0),
-  perto: () => { const f = [controls.target.x, -controls.target.z], alto = camera.position.distanceTo(controls.target) > 260; return !tween && TILES.every(t => t.st === 'ok' || t.st === 'fail' || !alto && tileDist(t, f) > 150) && (alto || !texAndando); },
+  perto: () => { const f = [controls.target.x, -controls.target.z], alto = camera.position.distanceTo(controls.target) > 260; return !tween && (window.__allTiles && window.__edifDone !== false && window.__hqDone !== false || performance.now() > 16000) && TILES.every(t => t.st === 'ok' || t.st === 'fail' || !alto && tileDist(t, f) > 150) && (alto || !texAndando); },
   aoAbrir: () => { ABRE = null; soltosEsperam(); if (apresEspera) { const a = apresEspera; apresEspera = null; apresentar(a); } } });
 /* Passou do limite e ainda falta trecho: árvore, carro, poste e placa de onde não há chão esperam por ele. */
 function soltosEsperam() {
