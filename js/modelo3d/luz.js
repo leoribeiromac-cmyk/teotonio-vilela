@@ -38,7 +38,7 @@ const f = v => v.toFixed(5), v3 = a => `vec3(${a.map(f).join(', ')})`;
 const FILME = `
   vec3 filme1(vec3 x) { return x * (x * (8.97761 * x + 2.34011) + .54289) / (x * x * (8.84295 * x + 10.24407) + 1.); }
   vec3 filme(vec3 c) { c = max(c, vec3(0.)); float l = dot(c, vec3(.2126, .7152, .0722));
-    float vg = smoothstep(.04, .42, (c.g - max(c.b, c.r * .84)) / (c.g + 1e-4)); c = mix(c, l * vec3(1.02, 1.0, .60), vg * .52) * (1. - vg * .36);
+    float vg = smoothstep(.04, .42, (c.g - max(c.b, c.r * .84)) / (c.g + 1e-4)) * smoothstep(.10, .32, c.r / (c.g + 1e-4)); c = mix(c, l * vec3(1.02, 1.0, .60), vg * .52) * (1. - vg * .36);
     l = dot(c, vec3(.2126, .7152, .0722)); c = mix(c, vec3(l), smoothstep(.8, 6., l) * .5);
     c = filme1(c); l = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), l + (c - l) * 1.08);
     vec3 r = sqrt(min(c, vec3(1.))); r = mix(r, r * r * (3. - 2. * r), .55); c = r * r;

@@ -1801,7 +1801,7 @@ if (Q_ALTA) {
 }
 const OCLU = LUZ.criarOclusao(THREE, renderer, scene);
 function oclusao() {   // a varredura do cinema suja a sombra a cada quadro: aqui basta de vez em quando
-  OCLU.forca(+$('opac').value < 100 || renderer.clippingPlanes.length ? 0 : 1);   // raio X e corte olham por baixo do chão
+  OCLU.forca(+$('opac').value < 100 || renderer.clippingPlanes.length ? 0 : Q_ALTA ? .55 : 1);   // raio X e corte olham por baixo do chão
   if (!oclSuja) return; const now = performance.now(); if (now - oclEm < 500) { invalidar(1); return; }
   oclSuja = false; const c = SOMBRA.centro || controls.target; OCLU.assar(c.x, c.z, Math.max(60, Math.min(SH * 1.15, 480))); oclEm = performance.now(); }
 const renderNow = () => { oclusao(); if (composer) { const u = acab.uniforms; u.uEx.value = renderer.toneMappingExposure; u.uT.value.x = 1 / renderer.domElement.width; u.uT.value.y = 1 / renderer.domElement.height; composer.render(); } else renderer.render(scene, camera); };
