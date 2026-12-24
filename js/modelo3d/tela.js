@@ -439,6 +439,7 @@ function renderModelo3D() {
   M3D.pronto = false;   // iframe novo: espera ele dizer que está escutando
   M3D.falhou = false;
   M3D.apresentando = false;
+  M3D.previsto = false;
   M3D.realce = undefined;
   M3D.fotos = null;
   m3dParar();
@@ -483,8 +484,18 @@ window.m3dApresentar = function () {
    botão do app (o foco ficou aqui fora) apertava Esc e nada acontecia. */
 // (fora do navegador — o teste das etapas lê este arquivo numa VM — não há documento)
 if (typeof document !== 'undefined') document.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape' && M3D.apresentando && STATE.currentPage === 'modelo3d') m3dEnviar({ tipo: 'parar-apresentacao' });
+  if (e.key !== 'Escape' || STATE.currentPage !== 'modelo3d') return;
+  if (M3D.apresentando) m3dEnviar({ tipo: 'parar-apresentacao' }); else if (M3D.previsto) m3dEnviar({ tipo: 'fechar-previsto' });
 });
+/* O Voltar do Android com o cronograma PREVISTO da escola aberto fecha o
+   previsto, e não a tela. Primeiro o que estiver por cima dele no app (foto,
+   busca, gaveta); em qualquer caso a entrada da tela volta ao histórico. */
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('popstate', function (e) {
+  if (!M3D.previsto || STATE.currentPage !== 'modelo3d' || !document.getElementById('m3dFrame')) return;
+  e.stopImmediatePropagation();
+  if (!fecharSobreposicao()) { M3D.previsto = false; m3dEnviar({ tipo: 'fechar-previsto' }); }
+  try { history.pushState({ tela: 'modelo3d' }, ''); } catch (err) { }
+}, true);
 
 function m3dFiltrosHtml() {
   var meses = {}, frentesSet = {};
@@ -1023,7 +1034,7 @@ var M3D_VENDOR = ['vendor/three/three.module.min.js', 'vendor/three/addons/contr
   'vendor/three/addons/libs/fflate.module.js'];   // o gzip dos navegadores antigos
 window.M3D_VENDOR = M3D_VENDOR;
 /* As peças do visor (js/modelo3d/): todas levam a ?v= dele. Arquivo novo entra aqui. */
-var M3D_VISOR = ['visor', 'cine', 'modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz'];
+var M3D_VISOR = ['visor', 'cine', 'modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz', 'escola-prevista'];
 /* Leve ou Alta: a escolha que o visor guardou neste aparelho (Ferramentas ›
    Tela › Qualidade) e, sem escolha, o mesmo palpite que ele faz. */
 function m3dAparelhoFraco() {
@@ -1138,6 +1149,10 @@ window.addEventListener('message', function (e) {
     if (M3D.apresentando) m3dParar();
     var b = document.getElementById('m3dBtnApresentar');
     if (b) { b.innerHTML = ic(M3D.apresentando ? 'pausa' : 'play') + '<span class="m3d-rot"> ' + (M3D.apresentando ? 'Parar' : 'Apresentar') + '</span>'; b.setAttribute('aria-pressed', String(M3D.apresentando)); }
+  } else if (d.tipo === 'previsto') {
+    // o cronograma PREVISTO da escola abriu no 3D: a linha do que foi LANÇADO (e o dia de RDO) sai, para uma data só valer na tela
+    M3D.previsto = !!d.on;
+    if (d.on) { m3dParar(); if (M3D.periodo === 'linha' || M3D.periodo === 'dia') m3dFiltro('periodo', 'tudo'); }
   } else if (d.tipo === 'falhou') {
     M3D.falhou = true;
     var r = document.getElementById('m3dResumo');

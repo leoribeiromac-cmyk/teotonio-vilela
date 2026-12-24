@@ -574,6 +574,25 @@ const MATO = VERDE.criarMato({ THREE, V, alta: Q_ALTA, url: BASE + 'cel/', addIn
       for (const e of perto) { const G = e.G; if (x < G.x0 || x > G.x1 || y < G.y0 || y > G.y1) continue; const z = gridZ(G, x, y), k = e.mesh.userData.stype; if (VERDES.has(k)) { if (z > g) { g = z; tg = k; } } else if (z > o) { o = z; to = k; } }
       if (!tg && !to) return null; if (!tg || o > g - .06) return { z: Math.max(o, g), tipo: to };
       return { z: g, tipo: agua.some(b => x > b.min.x && x < b.max.x && -y > b.min.z && -y < b.max.z && g < b.max.y + .05) ? 'agua' : tg }; }; } });
+/* Onde o chão MEDIDO (entorno) ou o da ESCOLA manda, o terreno daqui não desenha: duas
+   superfícies quase na mesma cota brigam na tela. Cada máscara é uma imagem em planta
+   (255 = lá tem chão melhor); vazia enquanto o módulo não chega (modulos.js). */
+const vazia = () => { const x = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); x.needsUpdate = true; return x; };
+const MASCARA = { mEnt: { value: vazia() }, cEnt: { value: new THREE.Vector4(0, 0, 1, 1) }, mEsc: { value: vazia() }, cEsc: { value: new THREE.Vector4(0, 0, 1, 1) }, mPas: { value: vazia() }, cPas: { value: new THREE.Vector4(0, 0, 1, 1) } };
+const MASC_GLSL = 'uniform sampler2D mEnt, mEsc; uniform vec4 cEnt, cEsc; bool temChao(sampler2D m, vec4 c, vec3 p) { vec2 q = vec2(p.x - c.x, c.y - p.z) / c.zw; return q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1. && texture2D(m, q).r > .5; }';
+{ const m = MAT.terreno, obc = m.onBeforeCompile, k = m.customProgramCacheKey();
+  m.onBeforeCompile = sh => { obc(sh); Object.assign(sh.uniforms, MASCARA); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + MASC_GLSL).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (temChao(mEnt, cEnt, vMacroP) || temChao(mEsc, cEsc, vMacroP)) discard;'); };
+  m.customProgramCacheKey = () => k + 'mk'; }
+/* O PASSEIO que ainda não foi feito: no cronograma da escola, o piso, a grama, o tátil, a guia e a tampa da
+   boca de lobo (e o solo do corte, que passava por cima da cava) só aparecem onde a atividade de passeio já terminou
+   (mPas: 255 = ainda não). A pista não entra
+   nesta lista: é sempre a de projeto. Com a obra pronta a máscara é vazia e nada muda. */
+for (const m of [...['passeio', 'grama', 'plataforma', 'rampa', 'guia', 'tatil_alerta_amarela', 'tatil_alerta_azul', 'tatil_direcional_azul', 'tampaBL', 'grelha', 'dren', ...Object.keys(MAT).filter(k => k.startsWith('sk_'))].map(k => MAT[k]), SOLID.vazio]) {
+  const obc = m.onBeforeCompile, k = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => { obc.call(m, sh, r); sh.uniforms.mPas = MASCARA.mPas; sh.uniforms.cPas = MASCARA.cPas;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPasP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPasP = (modelMatrix * vec4(position, 1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPasP; uniform sampler2D mPas; uniform vec4 cPas;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ vec2 q = vec2(vPasP.x - cPas.x, cPas.y - vPasP.z) / cPas.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1. && texture2D(mPas, q).r > .5) discard; }'); };
+  m.customProgramCacheKey = () => k + 'pas'; }
 // ---------- entorno ilustrativo (Alta): ground ring + low-detail trees and bushes
 async function loadEntorno() {
   try {
@@ -700,6 +719,21 @@ function consolidar(gid) {
 const MODS = criarModulos(MODS_DEF, { THREE, M, V, ALN, camera, controls, renderer, scene, alta: Q_ALTA, versao: VER, grupo: GRP, addTo, lerArquivo, invalidar, invalidarSombra,
   gz: (x, y) => { const h = sampleTop(x, y, TOP); return h ? h.z : groundZ(x, y); },
   esconder: (id, sim) => { if (GRP[id]) { GRP[id].visible = !sim; const c = $('L_' + id); if (c) c.checked = !sim; invalidarSombra(); invalidar(); } },
+  // para quem SUBSTITUI peças do modelo: a máscara de chão, as peças tocáveis e o leitor de .bin
+  modeloPronto: () => new Promise(r => { const v = () => carregando ? setTimeout(v, 200) : r(); v(); }),
+  dados: new URL(BASE, location.href).href, pickables, MASC_GLSL, MASCARA, painel: $('views'), voar: (p, q) => { pressView(null); stopDrive(); flyTo(V(...p), V(...q)); }, avisarApp,
+  selo: (s, gravar) => selar(s, gravar), gravador: { iniciar: (nome, aviso) => gravacaoIniciar(nome, aviso), fim: s => gravacaoFim(s) },
+  lerPacote: async u => { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return desempacotar(await gunzip(await r.arrayBuffer())); },
+  /** some com as peças repetidas (árvore, carro, arbusto) cujo pé cai em testa(x, z); devolve quem as repõe */
+  semInstancias: (camadas, testa) => {
+    // a mesma peça pode ser tirada por dois módulos (o entorno e o cronograma da escola): só volta quando o último a soltar
+    const volta = [], m = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const id of camadas) GRP[id]?.traverse(o => { if (!o.isInstancedMesh) return; const F = o.userData.tiradas ??= new Map(), g = [];
+      for (let i = 0; i < o.count; i++) { const ja = F.get(i); if (ja) m.copy(ja.m); else o.getMatrixAt(i, m); const e = m.elements; if (!(e[0] || e[1] || e[2]) || !testa(e[12], e[14])) continue;
+        g.push(i); if (ja) ja.n++; else { F.set(i, { m: m.clone(), n: 1 }); o.setMatrixAt(i, zero); } }
+      if (g.length) { o.instanceMatrix.needsUpdate = true; volta.push(() => { for (const i of g) { const q = F.get(i); if (q && !--q.n) { o.setMatrixAt(i, q.m); F.delete(i); } } o.instanceMatrix.needsUpdate = true; }); } });
+    return () => volta.splice(0).forEach(f => f()); },
+  mascara: (qual, tex, caixa) => { const m = MASCARA['m' + qual], c = MASCARA['c' + qual].value, antes = m.value, vt = c.clone(); m.value = tex; c.set(...caixa); return () => { m.value = antes; c.copy(vt); }; },
   tirar: o => { const no = x => { while (x) { if (x === o) return true; x = x.parent; } return false; };
     for (let i = pickables.length - 1; i >= 0; i--) if (no(pickables[i])) pickables.splice(i, 1);
     for (let i = searchIdx.length - 1; i >= 0; i--) if (no(searchIdx[i].o)) searchIdx.splice(i, 1); } });
@@ -859,7 +893,9 @@ renderer.domElement.addEventListener('pointerup', e => {
   // o toque ATRAVESSA o ilustrativo (carro, pessoa, arbusto): quem toca a faixa da estaca com um carro em cima quer a estaca,
   // não a ficha "elemento ilustrativo"; só tocando o ilustrativo sozinho é que a ficha dele aparece
   ray.setFromCamera(ndc, camera); const hits = ray.intersectObjects(pickables.filter(isVis), true).filter(h => !renderer.clippingPlanes.length || renderer.clippingPlanes[0].distanceToPoint(h.point) >= 0);
-  const hit = hits.find(h => !ehIlustrativo(h.object)) || hits[0];
+  let hit = hits.find(h => !ehIlustrativo(h.object)) || hits[0];
+  const hm = MODS.tocar(ray, { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height });   // escola e entorno medido
+  if (hm && !(hit && hit.distance <= hm.dist)) hit = { object: { userData: { info: hm.info }, parent: null }, distance: hm.dist, point: hm.ponto };
   if (window.__measureClick && window.__measureClick(hit)) return;
   const pin = pinNoPonto(e.clientX, e.clientY, hit);
   if (pin != null) { showInfo(RDO.infos[pin]); return; }
@@ -1356,7 +1392,7 @@ async function saveBlob(name, blob) {
     toast('Arquivo enviado para download.'); return true;
   } catch (e) { return false; }
 }
-$('shotBtn').onclick = () => { renderNow(); renderer.domElement.toBlob(async blob => { const ok = await saveBlob('teotonio-vilela-vista.png', blob); if (!ok) { $('shotImg').src = URL.createObjectURL(blob); $('shot').hidden = false; } }, 'image/png'); };
+$('shotBtn').onclick = () => { renderNow(); imagemSelada().toBlob(async blob => { const ok = await saveBlob(SELO.v ? SELO.v.arquivo + '.png' : 'teotonio-vilela-vista.png', blob); if (!ok) { $('shotImg').src = URL.createObjectURL(blob); $('shot').hidden = false; } }, 'image/png'); };
 $('shotX').onclick = () => $('shot').hidden = true;
 // ---------- gallery of photoreal renders
 {
@@ -1652,7 +1688,7 @@ window.addEventListener('message', e => {
     $('carimbo').hidden = !cb; $('carimboT').textContent = cb ? String(cb.t || '') : ''; $('carimboS').textContent = cb ? String(cb.s || '') : '';
     // já, e não num setTimeout: o 'ir' que o app manda logo depois tem de achar as faixas NOVAS
     clearTimeout(RDO.timer); montarRDO();
-    { const iso = /^\d{4}-\d{2}-\d{2}$/.test(d.data || '') ? d.data : null; if (iso !== RDO.data) { RDO.data = iso; MODS.data(iso); } }
+    { const iso = /^\d{4}-\d{2}-\d{2}$/.test(d.data || '') ? d.data : null; if (iso !== RDO.data) { RDO.data = iso; if (!APRES.on) MODS.data(iso); } }
   } else if (d.tipo === 'miniaturas') mostrarMiniaturas(d);
   else if (d.tipo === 'ir') irPara(d);
   else if (d.tipo === 'soltar') { RDO.sel = null; RDO.aberta = null; marcarSel(); info.hidden = true; }   // o app fechou a estaca
@@ -1827,10 +1863,10 @@ async function telaAcesa(on) {
   } catch (e) { _telaAcesa = null; }
 }
 document.addEventListener('visibilitychange', () => {
-  if (!APRES.on) return;
+  if (!APRES.on && !APRES.grav) return;
   const rec = APRES.grav && APRES.grav.rec;
   if (document.hidden) {
-    APRES.pausaEm = performance.now();
+    if (APRES.on) APRES.pausaEm = performance.now();
     try { if (rec && rec.state === 'recording') rec.pause(); } catch (e) { }
   } else {
     if (APRES.pausaEm) { APRES.t0 += performance.now() - APRES.pausaEm; APRES.ult = 0; APRES.pausaEm = 0; }
@@ -1839,12 +1875,36 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 const cineUI = $('cineUI');
+/* O SELO: enquanto o cronograma PREVISTO da escola está aberto, a palavra e a
+   data saem escritas na imagem capturada e no vídeo. Sem isso, a foto da obra
+   "pronta" circulava como se fosse da obra de verdade. O painel não vai na
+   imagem (é HTML), então quem escreve é o visor. */
+const SELO = { v: null, gravar: null };
+function selar(s, gravar) { SELO.v = s || null; SELO.gravar = s ? gravar || null : null; const b = $('gravBtn'), n = 'Gravar vídeo ' + (SELO.gravar ? 'do previsto' : 'da apresentação'); if (b.textContent !== n) b.textContent = n; }
+function desenharSelo(g, W, H) {
+  const S = SELO.v; if (!S) return; const u = Math.min(W / 400, H / 480), x = 14 * u, h = (62 + 17 * S.linhas.length) * u, y = H - h;
+  g.save(); g.textBaseline = 'alphabetic'; g.fillStyle = 'rgba(10,18,32,.84)'; g.fillRect(0, y, W, h); g.fillStyle = '#3f86e8'; g.fillRect(0, y, W, 4 * u);
+  g.font = `700 ${22 * u}px "Space Grotesk", Arial, sans-serif`; const l = g.measureText(S.tag).width + 16 * u;
+  g.fillStyle = '#2563b8'; g.fillRect(x, y + 15 * u, l, 31 * u); g.fillStyle = '#fff'; g.fillText(S.tag, x + 8 * u, y + 38 * u);
+  g.font = `600 ${27 * u}px "JetBrains Mono", monospace`; g.fillText(S.data, x + l + 12 * u, y + 40 * u);
+  g.font = `500 ${13 * u}px "Space Grotesk", Arial, sans-serif`; g.fillStyle = 'rgba(255,255,255,.9)'; S.linhas.forEach((t, i) => g.fillText(t, x, y + (64 + 17 * i) * u, W - 2 * x));
+  g.restore();
+}
+function imagemSelada() {   // logo depois de renderNow(): o canvas do WebGL só vale nesse instante
+  const src = renderer.domElement; if (!SELO.v) return src;
+  const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height; const g = cv.getContext('2d'); g.drawImage(src, 0, 0); desenharSelo(g, cv.width, cv.height); return cv;
+}
 /* O roteiro da apresentação sai do PRÓPRIO modelo (vistas e trechos do
    index.json): abertura do alto, cada trecho com o nome e as estacas, o
    motorista chegando ao cruzamento e, no fim, o que o RDO já lançou. Obra
    nova com modelo ganha a apresentação dela sem ninguém escrever roteiro. */
 function roteiroApresentacao() {
-  const P = [], tr = TRECHOS.map(t => ({ nome: t.nome, desc: t.desc || '', pos: t.pos, tgt: t.tgt }));
+  const P = [], pe = stage.clientHeight > stage.clientWidth;
+  /* Trecho que olha para um módulo (a escola): a vista é a que o módulo declara. A do índice é de antes do
+     entorno medido, e caía debaixo das árvores do pátio, de costas para os muros. */
+  const vista = t => { const d = MODS_DEF.find(d => d.botao && d.caixa && (d.camadas || []).every(c => GRP[c.id] && GRP[c.id].visible) && t.tgt[0] > d.caixa[0] && t.tgt[0] < d.caixa[2] && t.tgt[1] > d.caixa[1] && t.tgt[1] < d.caixa[3]), B = d && d.botao;
+    return B ? { pos: pe && B.posEmPe || B.pos, tgt: pe && B.alvoEmPe || B.alvo } : { pos: t.pos, tgt: t.tgt }; };
+  const tr = TRECHOS.map(t => ({ nome: t.nome, desc: t.desc || '', ...vista(t) }));
   const vv = k => { if (!VIEWS[k]) return null; const c = camVista(k); return { pos: [c.pos.x, -c.pos.z, c.pos.y], tgt: [c.tgt.x, -c.tgt.z, c.tgt.y] }; };
   const geral = vv('geral') || vv(Object.keys(VIEWS)[0]);
   const lerp3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
@@ -1913,13 +1973,17 @@ async function apresentar({ gravar = false } = {}) {
   if (APRES.on || APRES.abrindo) return;
   APRES.abrindo = true;
   let c; try { c = await cineCarregar(); } catch (e) { APRES.abrindo = false; toast('Não foi possível abrir a apresentação: ' + (e && e.message || e)); return; }
+  // a escola e o entorno do caminho entram já (o voo passa por cima deles), e o previsto não entra no filme
+  let roteiro; try { roteiro = roteiroApresentacao(); } catch (e) { APRES.abrindo = false; toast('Não foi possível montar a apresentação: ' + (e && e.message || e)); return; }
+  MODS.fecharBotoes();
+  { const pts = roteiro.planos.flatMap(p => [...(p.cam.pos || []), ...(p.cam.alvo || [])]), h = setTimeout(() => toast('Preparando a apresentação…', 6000), 400); await MODS.preparar(pts, 6000); clearTimeout(h); }
   /* A gravação começa ANTES do modo cinema: no cinema o #toast some, e o
      "este navegador não grava vídeo" não aparecia — a apresentação seguia
      muda, e quem pediu o vídeo ficava sem ele e sem saber. */
-  if (gravar && !gravacaoIniciar()) { APRES.abrindo = false; return; }
+  if (gravar && !gravacaoIniciar()) { APRES.abrindo = false; MODS.soltar(); return; }
   let R;
-  try { R = c.carregar(roteiroApresentacao()); }
-  catch (e) { if (APRES.grav) gravacaoFim(false); APRES.abrindo = false; toast('Não foi possível montar a apresentação: ' + (e && e.message || e)); return; }
+  try { R = c.carregar(roteiro); }
+  catch (e) { if (APRES.grav) gravacaoFim(false); APRES.abrindo = false; MODS.soltar(); toast('Não foi possível montar a apresentação: ' + (e && e.message || e)); return; }
   stopDrive(); tween = null; info.hidden = true;
   /* O que é ferramenta de quem usa — a seção cortada e o plano laranja, o
      anel do "Ir para estaca", as medidas, a transparência escolhida — não
@@ -1928,6 +1992,7 @@ async function apresentar({ gravar = false } = {}) {
   APRES.antes = { pos: camera.position.clone(), alvo: controls.target.clone(), hora: +$('sunH').value,
                   opac: +$('opac').value / 100, plano: planeMesh.visible, clip: clipOn, anel: marker.visible, med: mGroup.visible };
   planeMesh.visible = false; marker.visible = false; mGroup.visible = false; if (clipOn) applyClip(false);
+  MODS.fecharBotoes(); if (RDO.data) MODS.data(null);   // o filme mostra a obra pronta, e não a escola na data da linha do RDO
   APRES.on = true; APRES.abrindo = false; APRES.t0 = performance.now(); APRES.ult = 0; APRES.pausaEm = 0; APRES.dur = R.dur; APRES.planos = c.planos; APRES.leg = -1;
   controls.enabled = false; document.documentElement.classList.add('cine-on'); cineUI.hidden = false;
   $('cineGrav').hidden = !APRES.grav;
@@ -1937,7 +2002,7 @@ async function apresentar({ gravar = false } = {}) {
 }
 function pararApresentacao(fim) {
   if (!APRES.on) return;
-  APRES.on = false; if (GENTE) GENTE.parar(); cineMod.soltar(); controls.enabled = true; controls.update();
+  APRES.on = false; if (GENTE) GENTE.parar(); MODS.soltar(); if (RDO.data) MODS.data(RDO.data); cineMod.soltar(); controls.enabled = true; controls.update();
   const a = APRES.antes;
   if (a) {
     setOpacity(a.opac); planeMesh.visible = a.plano; marker.visible = a.anel; mGroup.visible = a.med;
@@ -1966,7 +2031,8 @@ function apresPasso(now) {
 /* GRAVAR: o vídeo sai do próprio aparelho (MediaRecorder), com a legenda
    desenhada no quadro — o WebGL e o texto num canvas só. MP4 onde o navegador
    grava MP4 (Safari, Chrome recente); senão WebM. */
-function gravacaoIniciar() {
+function gravacaoIniciar(assunto = 'apresentacao', aviso = 'Gravação interrompida: o vídeo só sai da apresentação inteira.') {
+  if (APRES.grav) return false;
   const tipos = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   const tipo = window.MediaRecorder ? tipos.find(t => MediaRecorder.isTypeSupported(t)) : null;
   if (!tipo) { toast('Este navegador não grava vídeo. Use “Apresentar a obra” para ver o voo, ou grave num computador com Chrome ou Edge.', 7000); return false; }
@@ -1975,26 +2041,27 @@ function gravacaoIniciar() {
   const g = cv.getContext('2d'), partes = [];
   let rec; try { rec = new MediaRecorder(cv.captureStream(30), { mimeType: tipo, videoBitsPerSecond: 10e6 }); } catch (e) { toast('Não foi possível gravar aqui: ' + (e && e.message || e), 6000); return false; }
   rec.ondataavailable = ev => { if (ev.data && ev.data.size) partes.push(ev.data); };
-  const G = APRES.grav = { rec, cv, g, partes, tipo, salvar: false };
+  const G = APRES.grav = { rec, cv, g, partes, tipo, aviso, salvar: false };
   /* O vídeo pronto vira um LINK para tocar: o download tem de nascer de um toque
      (o fim da apresentação não é um, e o navegador pode barrar o arquivo).
      O `onstop` chega depois (é assíncrono): ele lê a gravação DELE (G), não a
      que estiver em APRES.grav — uma nova pode já ter começado. */
   rec.onstop = () => { if (APRES.grav === G) APRES.grav = null; if (!G.salvar) return;
     // sem um quadro gravado (aba escondida, aparelho que não desenhou), avisa em vez de sumir calado
-    if (!partes.length || !partes.some(b => b.size > 0)) { toast('Nada foi gravado: o 3D não chegou a desenhar durante a apresentação. Tente de novo com a tela à vista.', 6000); return; }
+    if (!partes.length || !partes.some(b => b.size > 0)) { toast('Nada foi gravado: o 3D não chegou a desenhar durante a gravação. Tente de novo com a tela à vista.', 6000); return; }
     const ext = /mp4/.test(tipo) ? 'mp4' : 'webm';
-    const nome = 'apresentacao-' + (M.title || 'modelo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 40) + '.' + ext;
+    const nome = assunto + '-' + (M.title || 'modelo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 40) + '.' + ext;
     const a = $('gravLink'), velho = a.href; a.href = URL.createObjectURL(new Blob(partes, { type: tipo.split(';')[0] })); a.download = nome; if (velho && velho.startsWith('blob:')) URL.revokeObjectURL(velho);
     $('gravMB').textContent = (partes.reduce((s, b) => s + b.size, 0) / 1048576).toFixed(1).replace('.', ',') + ' MB · ' + ext.toUpperCase(); $('gravPronto').hidden = false; };
-  rec.start(1000);
+  rec.start(1000); telaAcesa(true); invalidar(2);
   return true;
 }
 function gravacaoQuadro() {
   const G = APRES.grav; if (!G) return; const { cv, g } = G, W = cv.width, H = cv.height;
   g.drawImage(renderer.domElement, 0, 0, W, H);
   const v = +$('cineVeu').style.opacity || 0; if (v > 0) { g.fillStyle = `rgba(0,0,0,${v})`; g.fillRect(0, 0, W, H); }
-  const L = APRES.leg >= 0 && APRES.planos[APRES.leg] && APRES.planos[APRES.leg].legenda;
+  desenharSelo(g, W, H);
+  const L = APRES.on && APRES.leg >= 0 && APRES.planos[APRES.leg] && APRES.planos[APRES.leg].legenda;
   if (L) {
     // em pé o quadro é estreito: a legenda quebra em linhas em vez de sair pela direita
     const u = Math.min(H / 1080, W / 620), x = 48 * u, larg = W - 2 * x; g.save();
@@ -2009,11 +2076,11 @@ function gravacaoQuadro() {
     g.restore();
   }
 }
-function gravacaoFim(salvar) { const G = APRES.grav; if (!G) return; G.salvar = salvar; APRES.grav = null; try { G.rec.stop(); } catch (e) { } $('cineGrav').hidden = true; if (!salvar) toast('Gravação interrompida: o vídeo só sai da apresentação inteira.', 4000); }
+function gravacaoFim(salvar) { const G = APRES.grav; if (!G) return; G.salvar = salvar; APRES.grav = null; try { G.rec.stop(); } catch (e) { } $('cineGrav').hidden = true; if (!APRES.on) telaAcesa(false); if (!salvar) toast(G.aviso, 4000); }
 // fechou o aviso do vídeo pronto: o arquivo (dezenas de MB na memória) é solto
 $('gravX').onclick = () => { $('gravPronto').hidden = true; const a = $('gravLink'); if (a.href && a.href.startsWith('blob:')) { URL.revokeObjectURL(a.href); a.removeAttribute('href'); } };
 $('apresBtn').onclick = () => apresentar();
-$('gravBtn').onclick = () => apresentar({ gravar: true });
+$('gravBtn').onclick = () => SELO.gravar ? SELO.gravar() : apresentar({ gravar: true });   // com o previsto aberto, o vídeo é o dele
 $('cineSair').onclick = () => pararApresentacao(false);
 // qualquer toque no 3D devolve a câmera a quem tocou
 for (const ev of ['pointerdown', 'wheel']) renderer.domElement.addEventListener(ev, () => { if (APRES.on) { if (ev === 'pointerdown') APRES.engole = true; pararApresentacao(false); } }, { passive: true });

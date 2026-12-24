@@ -18,6 +18,9 @@ arqs = []
 for d, _, fs in os.walk(pasta):
     for n in fs:
         r = os.path.relpath(os.path.join(d, n), pasta).replace(os.sep, '/')
+        # imagem feita de FOTO da obra não entra no repositório público: fica fora da lista também
+        if r.startswith(('entorno-real/', 'escola/')) and r.endswith('.webp') and r != 'entorno-real/contato.webp':
+            continue
         if r not in ('index.json', 'modulos.json'):
             arqs.append({'f': r, 'b': os.path.getsize(os.path.join(d, n))})
 velha = {a['f']: k for k, a in enumerate(P.get('arquivos', []))}

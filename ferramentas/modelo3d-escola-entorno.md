@@ -1,0 +1,63 @@
+# Escola e entorno medido no modelo 3D — registro para retomar
+
+Dois pacotes de fora entram no visor como MÓDULOS (`js/modelo3d/modulos.js`, declarados em `modelo3d/teotonio/modulos.json`): só descem quando a
+câmera chega perto (ou a camada é ligada) e saem da memória quando a camada é desligada.
+
+| parte | código | dados | importador | versão trazida |
+|---|---|---|---|---|
+| Escola (muros, escada, rampas, canteiro, cronograma previsto) | `js/modelo3d/escola.js` | `modelo3d/teotonio/escola/` | `ferramentas/modelo3d-escola-importar.mjs` | 1798120167-615f |
+| Entorno medido (casas, árvores, postes, chão) | `js/modelo3d/entorno-real.js` | `modelo3d/teotonio/entorno-real/` | `ferramentas/modelo3d-entorno-importar.py` | 1798129000-648e |
+
+Depois de importar: `python3 ferramentas/modelo3d-listar.py modelo3d/teotonio`, subir `VERSAO_MODELO3D`
+no `sw.js` e rodar `tests/modelo3d*.test.js`.
+
+- **Lugar**: só translação (`desloc` em `modulos.json`), conferida pelo `tests/modelo3d-escola.test.js`.
+- **A avenida, a guia e o passeio são os do modelo do app**, nunca os de fora. O chão da escola passa
+  6 cm por baixo deles onde já existem (`cobre`, no `pronto.bin`).
+- **Durante a obra o passeio do app some** onde a atividade de passeio daquele dia não terminou (máscara `Pas`, no visor.js), só na
+  zona da escola; a pista nunca some. O encosto do terreno na beira da pista (`borda`, `piso`, no `pronto.bin`) é feito na tela.
+- **O que sai do modelo** com o módulo na cena: muros B, C, D e rampa daqui (`REPETE`, em `escola.js`); terreno,
+  casas de OSM, árvores e arbustos sorteados em cima do chão medido (`cobre`, em `entorno-real.js`). Volta tudo quando o
+  módulo sai.
+- **A linha do tempo da escola é o PREVISTO do cronograma** (86 dias úteis até 30/03/2027; 129 até
+  01/06/2027 com uma equipe). Não é o lançado no RDO, e a tela tem de dizer isso.
+- **Imagem feita de foto não entra no git** (`.gitignore`): sem ela, cor lisa. Teste do manifesto confere.
+- **Fichas**: o importador tira comentário interno (contrato, preço, pendência, bastidor do levantamento).
+- Antes de ir para a `main`: subir `VERSAO` do `sw.js` e as `?v=` junto (os módulos usam a mesma).
+
+## Divergências entre o modelo do app e o 4D da escola (os dois valores; ninguém escolheu)
+
+O módulo mostra a peça do 4D e esconde a do app. A decisão de qual vale é da engenharia.
+
+| Peça | Modelo do app | 4D da escola |
+|---|---|---|
+| Ponta sul dos muros B e C (z do 4D) | ≈ 18,40 (5C-107 e 5C-201 rev. 1) | ≈ 20,25: B1 e C1 deslocados 1,80 m para o sul; laje até 21,89 |
+| Topo do muro B3 | até 757,600 | 758,40 |
+| Alteamento do B2 | não tem (máx. 757,600) | 758,20 |
+| Chegada da rampa no portão | 756,900 | 757,17 |
+| Laje da rampa | 0,25 m (fundo na 754,45) | 0,60 m (fundo na 754,10) |
+| Ponta norte do muro D (z) | −41,81 | −41,60 / −41,46 |
+| Base do passeio | — | 14 cm abaixo do passeio pronto do app |
+| Prolongamento do C4, perna leste, retorno (topos até 759,30), escada | não tem | tem |
+| Fechamentos em bloco 14 (topos 758,50 / 759,90 / 760,00) | não tem | tem |
+| Acesso provisório e de veículos | não tem | tem |
+
+No trecho norte, entre as estacas 232 e 239, a pista de projeto fica 0,25 a 0,88 m acima do terreno de
+23/10. É o projeto: não se corrige.
+
+## Onde a escola e o entorno se encontram
+
+- **Muro azul, pinturas e portão antigos** (`ES-MURO2`, `ES-MURO2-OCULTO`, `ES-PORTAO-EE`): são os que o projeto demole. Só
+  aparecem com o cronograma previsto aberto, até começar a demolição (A09). Quem manda é a escola (`med.escolaAntes`).
+- **Degrau do chão**: o medido fica até 1,3 m acima do chão de projeto atrás do muro D. O barranco que fecha isso sai de
+  `escola/index.json` › `encosto`. Reimportou a escola ou trocou o entorno: `node ferramentas/modelo3d-encosto.mjs` e
+  depois `modelo3d-listar.py` (o importador da escola apaga o `encosto`; o teste acusa).
+
+## Privacidade dos atlas
+
+A limpeza é feita na ORIGEM (o pacote do entorno), não aqui. Só a versão 1798126065-54e1 ou mais nova
+serve: as anteriores tinham interior legível e, no trecho norte, um provável vulto. As versões trocam o
+arranjo dos atlas, então imagem e json vêm sempre juntos. Cada versão nova é olhada de novo, ampliada.
+Conferidas na 1798126065-54e1 as folhas da parte sul (casas0 a casas4, esc0, esc1, chao0, chao_perto0 a 2,
+folhas4): nenhuma pessoa, rosto, placa de carro ou telefone; portas e vitrines tapadas. Continuam legíveis
+nomes de comércio, o nome da escola e os números 471 e 473.

@@ -1,1 +1,68 @@
-[]
+[
+ {
+  "id": "entorno",
+  "arquivo": "js/modelo3d/entorno-real.js",
+  "caixa": [
+   -287.75,
+   -479.5,
+   -102.75,
+   -144.5
+  ],
+  "raio": 420,
+  "desloc": [
+   -177.75,
+   5,
+   294.5
+  ],
+  "camadas": [
+   {
+    "id": "med",
+    "code": "MED",
+    "name": "Entorno medido (casas, árvores e chão)",
+    "sw": "#b98a63",
+    "on": true
+   }
+  ]
+ },
+ {
+  "id": "escola",
+  "arquivo": "js/modelo3d/escola.js",
+  "caixa": [
+   -207.75,
+   -334.5,
+   -147.75,
+   -248.5
+  ],
+  "raio": 260,
+  "desloc": [
+   -177.75,
+   5,
+   294.5
+  ],
+  "camadas": [
+   {
+    "id": "esc",
+    "code": "4D",
+    "name": "Escola: muros, escada e rampas",
+    "sw": "#4d79b8",
+    "on": true
+   }
+  ],
+  "botao": {
+   "nome": "Escola: obra prevista",
+   "pos": [
+    -222,
+    -333,
+    29
+   ],
+   "alvo": [
+    -184,
+    -291,
+    9
+   ],
+   "posEmPe": [-212, -370, 66],
+   "alvoEmPe": [-184, -288, 8],
+   "cabe": [-197, -321, 5, -171, -255, 10]
+  }
+ }
+]

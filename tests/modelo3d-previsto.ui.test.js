@@ -1,0 +1,179 @@
+// O CRONOGRAMA PREVISTO DA ESCOLA (js/modelo3d/escola-prevista.js)
+//
+// A linha azul do que está PREVISTO não pode ser confundida com a laranja do
+// que foi LANÇADO no RDO, nem a imagem dela circular como foto da obra. Aqui:
+//  · abre dizendo PREVISTO, baixo, com alvos de toque, e a obra na parte livre;
+//  · as datas dos dois cenários; arrastar e tocar na faixa;
+//  · nunca junto com a linha do RDO, nos dois sentidos, nem com a apresentação;
+//  · fechar (×, Esc, Voltar, camada desligada, sair de perto) devolve tudo;
+//  · desistir enquanto carrega; dois toques seguidos no botão;
+//  · a imagem capturada e o vídeo trazem PREVISTO e a data.
+// O visor é o de verdade, dentro de uma página que só guarda as mensagens; o
+// lado do app (tela.js) é o app de verdade com um visor de mentira.
+// Como rodar:  node tests/modelo3d-previsto.ui.test.js      (FOTOS=pasta guarda as telas)
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const RAIZ = path.join(__dirname, '..'), FOTOS = process.env.FOTOS;
+const TIPOS = { html: 'text/html', js: 'text/javascript', json: 'application/json', webp: 'image/webp' };
+let falhas = 0;
+const ok = (n, c, x) => { if (c) console.log('  ✓ ' + n); else { falhas++; console.log('  ✗ ' + n + (x !== undefined ? '  → ' + (typeof x === 'string' ? x : JSON.stringify(x)) : '')); } };
+const PAI = '<!DOCTYPE html><meta name=viewport content="width=device-width,initial-scale=1"><style>body{margin:0}iframe{border:0;width:100vw;height:100vh;display:block}</style><script>window.msgs=[];addEventListener("message",e=>msgs.push(e.data));window.manda=m=>document.querySelector("iframe").contentWindow.postMessage(Object.assign({m3d:1},m),location.origin)</script><iframe src="/modelo3d.html?obra=teotonio&q=leve&embed=1"></iframe>';
+
+async function visor(b, base) {
+  const p = await b.newPage({ viewport: { width: 412, height: 800 }, hasTouch: true, isMobile: true, acceptDownloads: true }), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.addInitScript(() => { window.__pause = true; const f = CanvasRenderingContext2D.prototype.fillText; window.__escrito = []; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__escrito.push(String(t)); return f.call(this, t, ...a); }; });
+  await p.route('**/pai.html', r => r.fulfill({ contentType: 'text/html', body: PAI }));
+  await p.goto(base + '/pai.html'); const f = p.frames().find(x => /modelo3d\.html/.test(x.url())) || await p.waitForEvent('frameattached');
+  await f.waitForFunction(() => window.__allTiles && window.__edifDone, null, { timeout: 90000 });
+  const E = (fn, a) => f.evaluate(fn, a), pausa = ms => p.waitForTimeout(ms), msgs = () => p.evaluate(() => msgs.filter(m => m.tipo === 'previsto').map(m => m.on).join());
+  const manda = async m => { await p.evaluate(m => manda(m), m); await pausa(150); };
+  const foto = async (n, js) => { if (!FOTOS) return; if (js) await E(js); await pausa(1300); await E(() => window.__invalidar(3)); await E(() => window.__rdo.quadro()); await p.screenshot({ path: path.join(FOTOS, 'tela_' + n + '.jpg'), type: 'jpeg', quality: 88 }); };
+  const espera = (fn, ms = 40000) => f.waitForFunction(fn, null, { timeout: ms, polling: 50 }).then(() => true, () => false);
+  const abre = async () => { await E(() => document.getElementById('modBtn_escola').click()); return espera(() => document.documentElement.classList.contains('prev-on')); };
+  const est = () => E(() => { const q = s => document.querySelector('#previsto ' + s), e = window.__mods.lista.find(e => e.def.id === 'escola'), c = window.__dbg.camera, el = document.getElementById('previsto');
+    return { on: document.documentElement.classList.contains('prev-on') && !!el && !el.hidden, data: q('.quando strong span')?.textContent, dia: q('p .curto')?.textContent, faz: q('.faz')?.textContent, nota: q('.nota') && !q('.nota').hidden ? q('.nota').textContent : '',
+      escola: e.api ? e.api.escola.dia : undefined, st: e.st, deslocada: !!(c.view && c.view.enabled), rdo: window.__dbg.GRP.rdo.visible, fot: window.__dbg.GRP.fot.visible, paineis: document.querySelectorAll('#previsto').length }; });
+  // árvores e carros que o previsto tira da frente: quantas peças repetidas estão com tamanho
+  const pecas = () => E(() => { let n = 0; for (const g of ['pai', 'ilus']) window.__dbg.GRP[g].traverse(o => { if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { const a = o.instanceMatrix.array, k = i * 16; if (a[k] || a[k + 1] || a[k + 2]) n++; } }); return n; });
+
+  console.log('\n── desistir enquanto carrega ──');
+  await E(() => { document.getElementById('modBtn_escola').click(); document.getElementById('modBtn_escola').click(); });
+  ok('o botão diz que está carregando', await E(() => /Carregando/.test(document.getElementById('modBtn_escola').textContent)));
+  await E(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+  ok('a escola termina de carregar', await espera(() => window.__mods.lista.find(e => e.def.id === 'escola').st === 'dentro' && !document.getElementById('modBtn_escola').getAttribute('aria-busy')));
+  await E(() => { const e = window.__mods.lista.find(e => e.def.id === 'entorno').def.caixa; window.__mods.vigia(performance.now() + 5e5); window.__goto([e[0] + 60, e[1] + 100, 40], [e[0] + 90, e[1] + 150, 5]); window.__mods.vigia(performance.now() + 1e6); }); await espera(() => window.__mods.lista.every(e => e.st === 'dentro'));   // o entorno também tira árvores: a conta começa com ele na cena
+  await E(async () => { let en; window.__dbg.GRP.med.traverse(o => { if (o.userData.api && o.userData.api.tudoPronto) en = en || o.userData.api; }); await en.tudoPronto; }); await pausa(1500);   // a segunda etapa do entorno também tira peças
+  // o muro azul do entorno é o que o projeto demole: de pé antes da demolição, fora depois e na obra pronta
+  const antigo = d => E(async d => { const es = window.__mods.lista.find(e => e.def.id === 'escola').api.escola, era = es.dia; let en; window.__dbg.GRP.med.traverse(o => { if (o.userData.api && o.userData.api.escondido) en = en || o.userData.api; }); await es.mostrarDia(d).catch(() => {}); const r = ['ES-MURO2', 'ES-PORTAO-EE'].map(i => !en.escondido(i)); await es.mostrarDia(era).catch(() => {}); return r.join(); }, d);
+  ok('o muro antigo com as pinturas fica até a demolição e some na obra pronta', await antigo(0) === 'true,true' && await antigo(40) === 'false,false' && await antigo(null) === 'false,false');
+  ok('o degrau entre o chão da escola e o medido tem barranco', await E(() => !!window.__mods.lista.find(e => e.def.id === 'escola').api.escola.grupo.getObjectByName('escola_encosto')));
+  let s = await est(); const cheias = await pecas();
+  ok('desistiu com Esc: o painel não abre, a obra fica pronta e o app é avisado', !s.on && s.escola === null && /false$/.test(await msgs()), [s, await msgs()]);
+
+  console.log('\n── abre ──');
+  await E(() => { document.getElementById('modBtn_escola').click(); document.getElementById('modBtn_escola').click(); });
+  await espera(() => document.documentElement.classList.contains('prev-on')); await pausa(700); s = await est();
+  ok('dois toques seguidos abrem um painel só', s.on && s.paineis === 1, s);
+  ok('PREVISTO escrito e à vista, com "não é o executado"', await E(() => { const b = document.querySelector('#previsto p b'), r = b.getBoundingClientRect(); return b.textContent === 'PREVISTO' && r.width > 40 && r.height > 14; }) && /não é o executado/.test(s.nota), s);
+  ok('começa em 23/11/2026, dia 1 de 86', s.data === '23/11/2026' && s.dia === 'dia 1/86' && /Sinalização, tapume/.test(s.faz), s);
+  const m = await E(() => { const r = document.getElementById('previsto').getBoundingClientRect(), alvos = [...document.querySelectorAll('#previsto button:not(.nota):not(.faz),#previsto .tira')].map(b => b.getBoundingClientRect()), txt = [...document.querySelectorAll('#previsto *')].filter(e => e.offsetWidth && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())).map(e => parseFloat(getComputedStyle(e).fontSize));
+    return { h: r.height / innerHeight, cabe: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, alvo: Math.min(...alvos.map(a => Math.min(a.width, a.height))), letra: Math.min(...txt), px: r.height }; });
+  ok('o painel é baixo (até 28% da tela, também na altura que o 3D tem dentro do app)', m.h <= .28 && m.px <= .28 * 496 && m.cabe, m);
+  ok('alvos de 44 px e letra de 12,5 px ou mais', m.alvo >= 44 && m.letra >= 12.5, m);
+  await E(() => { window.__pause = false; }); await espera(() => !window.__rdo.voando, 20000); await E(() => { window.__pause = true; });
+  const cab = await E(() => { const c = window.__dbg.camera, V = window.__dbg.THREE.Vector3, P = document.getElementById('previsto').getBoundingClientRect().top, T = document.getElementById('titleblock').getBoundingClientRect().bottom; c.updateMatrixWorld(); const [x0, y0, z0, x1, y1, z1] = window.__mods.lista.find(e => e.def.id === 'escola').def.botao.cabe, r = [];
+    for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) { const q = new V(x, z, -y).project(c); r.push([(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]); } return { ok: r.every(q => q[0] >= 0 && q[0] <= innerWidth && q[1] >= T - 1 && q[1] <= P + 1), r, T, P }; });
+  ok('a obra inteira cabe entre o título e o painel', cab.ok, cab);
+  ok('o que o RDO lançou sai da cena, e as árvores da frente da obra também', !s.rdo && !s.fot && await pecas() < cheias, [s, cheias, await pecas()]);
+  await foto('inicio');
+
+  console.log('\n── as datas ──');
+  const vai = v => E(v => { const i = document.querySelector('#previsto input'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  await vai(999); s = await est(); ok('uma obra por vez, muros simultâneos: termina em 30/03/2027', s.data === '30/03/2027' && s.dia === 'fim' && /pronta, pelo previsto/.test(s.faz), s);
+  await E(() => document.querySelector('#previsto .cen button:last-child').click()); await vai(999); s = await est();
+  ok('uma equipe: termina em 01/06/2027', s.data === '01/06/2027' && await E(() => document.querySelector('#previsto .cen [aria-pressed=true]').textContent.includes('129 dias')), s);
+  await vai(0); s = await est(); ok('…e começa no mesmo 23/11/2026, dia 1 de 129', s.data === '23/11/2026' && s.dia === 'dia 1/129', s);
+  await E(() => document.querySelector('#previsto .cen button:first-child').click());
+
+  console.log('\n── a faixa ──');
+  const T = await E(() => { const r = document.querySelector('#previsto .tira').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }), px = (k, y = .5) => [T[0] + T[2] * k, T[1] + T[3] * y];
+  await p.mouse.move(...px(.02)); await p.mouse.down(); await p.mouse.move(...px(.3), { steps: 4 }); await p.mouse.move(...px(.5), { steps: 4 }); await p.mouse.up(); await pausa(200); s = await est();
+  ok('arrastar muda a data, as atividades e a obra', s.dia === 'dia 44/86' && s.escola === 43 && !/Sinalização/.test(s.faz), s);
+  // o fuste do muro D (frente "d", a última linha), pelo meio da barra dele
+  const alvo = await E(() => { const e = window.__mods.lista.find(e => e.def.id === 'escola').api.escola, P = e.plano(), a = P.B.A07, br = s => s.split('-').reverse().join('/'); return { k: (a.es + a.dur / 2) / P.total, y: (3 + (e.frentes.findIndex(f => f.id === a.frente) + .5) * 38 / e.frentes.length) / 44, nome: a.nome, de: br(P.dias[a.es]), ate: br(P.dias[a.ef - 1]) }; });
+  await p.mouse.click(...px(alvo.k, alvo.y)); await pausa(200); s = await est();
+  ok('tocar numa barra diz a atividade, o início e o fim', s.nota.includes(alvo.nome) && s.nota.includes(alvo.de) && s.nota.includes(alvo.ate), [s.nota, alvo]);
+  await foto('barra');
+  await E(() => document.querySelector('#previsto .nota').click()); ok('…e o balão some com um toque', !(await est()).nota);
+  await E(() => document.querySelector('#previsto .faz').click()); s = await est(); ok('tocar na linha do dia lista o que está em andamento, com as datas', (s.nota.match(/dias? út/g) || []).length === await E(() => window.__mods.lista.find(e => e.def.id === 'escola').api.escola.fazendo().length) && s.nota.length > 20, s.nota);
+  await E(() => document.querySelector('#previsto .play').click()); await espera(d => 0 || parseFloat(document.querySelector('#previsto input').value) > 0, 3000); const d0 = await E(() => +document.querySelector('#previsto input').value); await pausa(900);
+  const d1 = await E(() => +document.querySelector('#previsto input').value); await E(() => document.querySelector('#previsto .play').click()); const d2 = await E(() => +document.querySelector('#previsto input').value); await pausa(400);
+  ok('tocar anda e pausar para', d1 > d0 && d2 === await E(() => +document.querySelector('#previsto input').value), [d0, d1, d2]);
+
+  console.log('\n── a imagem e o vídeo ──');
+  await vai(60); s = await est(); await E(() => { window.__escrito = []; });
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), E(() => document.getElementById('shotBtn').click())]);
+  ok('a imagem capturada traz PREVISTO, a data e "não é o executado"', await E(d => window.__escrito.includes('PREVISTO') && window.__escrito.includes(d) && window.__escrito.some(t => /não é o executado/.test(t)), s.data), await E(() => window.__escrito));
+  const png = await dl.path(); if (FOTOS) fs.copyFileSync(png, path.join(FOTOS, 'tela_captura.png'));
+  const cor = await E(async b64 => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, Math.round(i.height * .8), i.width, Math.round(i.height * .2)).data; let az = 0; for (let k = 0; k < d.length; k += 4) if (d[k] === 37 && d[k + 1] === 99 && d[k + 2] === 184) az++; return az / (i.width * i.height); }, fs.readFileSync(png).toString('base64'));
+  ok('…no próprio arquivo, cujo nome também diz previsto', cor > .004 && /^escola-previsto-2027-\d\d-\d\d\.png$/.test(dl.suggestedFilename()), [cor, dl.suggestedFilename()]);
+  ok('com o previsto aberto, o vídeo é o do previsto', await E(() => /do previsto/.test(document.getElementById('gravBtn').textContent)));
+  if (await E(() => !!window.MediaRecorder)) {
+    await E(() => { window.__escrito = []; window.__pause = false; document.getElementById('gravBtn').click(); });
+    ok('cada quadro do vídeo traz PREVISTO e a data', await espera(() => window.__escrito.includes('PREVISTO') && window.__escrito.includes('23/11/2026'), 15000), await E(() => window.__escrito.slice(0, 6)));
+    await E(() => { window.__pause = true; document.querySelector('#previsto .play').click(); });
+    ok('parar no meio avisa que não há vídeo', await E(() => /só sai quando chega ao fim/.test(document.getElementById('toast').textContent)));
+  }
+
+  console.log('\n── fechar devolve ──');
+  const volta = async n => { await pausa(500); const s = await est(), q = await pecas(); ok(n, !s.on && s.escola === null && !s.deslocada && s.rdo && s.fot && q === cheias && /false$/.test(await msgs()) && await E(() => getComputedStyle(document.getElementById('views')).display !== 'none' && /da apresentação/.test(document.getElementById('gravBtn').textContent)), [s, q, cheias, await msgs()]); };
+  await E(() => document.querySelector('#previsto .x').click()); await volta('o × devolve a obra pronta, as árvores, as faixas do RDO, a câmera e a barra de vistas');
+  await E(() => { window.__escrito = []; }); await Promise.all([p.waitForEvent('download', { timeout: 30000 }), E(() => document.getElementById('shotBtn').click())]);
+  ok('…e a imagem de depois sai sem PREVISTO', await E(() => !window.__escrito.includes('PREVISTO')));
+  await abre(); await vai(30); await E(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))); await volta('Esc também');
+  await abre(); await vai(30); await manda({ tipo: 'fechar-previsto' }); await volta('o Voltar do app também');
+  await abre(); await manda({ tipo: 'ir', eixo: 'PD', m: 4500 }); await volta('"ir para a estaca" também');
+
+  console.log('\n── o previsto e a linha do RDO ──');
+  await abre(); await vai(30); await manda({ tipo: 'execucao', faixas: [], data: '2026-12-10' }); await pausa(400); s = await est();
+  ok('ligar a linha do RDO fecha o previsto, e a escola fica como antes da obra', !s.on && s.escola === 0 && s.rdo && await pecas() === cheias, s);
+  const n0 = await msgs(); await abre(); ok('abrir o previsto avisa o app, que solta a linha', /true$/.test(await msgs()) && await msgs() !== n0);
+  await manda({ tipo: 'execucao', faixas: [], data: null }); s = await est(); ok('…a data que sai não fecha o painel', s.on && !s.rdo, s);
+  await manda({ tipo: 'execucao', faixas: [], data: '2026-12-11' }); s = await est(); ok('…e a que entra de novo, fecha', !s.on, s);
+  // a apresentação com a linha do RDO ligada: o filme mostra a obra pronta
+  await abre(); await manda({ tipo: 'execucao', faixas: [], data: '2026-12-12' }); await E(() => { window.__apresVel = .01; }); await manda({ tipo: 'apresentar' });
+  await espera(() => document.documentElement.classList.contains('cine-on'), 20000); s = await est();
+  ok('a apresentação não traz o previsto, e mostra a obra pronta com os módulos já na cena', !s.on && s.escola === null && await E(() => window.__mods.lista.every(e => e.st === 'dentro')), s);
+  await E(() => { window.__goto([134, 190, 40], [131, 192, 10]); window.__mods.vigia(performance.now() + 1e6); }); ok('…que não saem no meio do voo', (await est()).st === 'dentro');
+  await manda({ tipo: 'parar-apresentacao' }); s = await est(); ok('…e no fim a escola volta à data da linha', s.escola === 0 || s.st === 'fora', s);
+  await manda({ tipo: 'execucao', faixas: [], data: null });
+
+  console.log('\n── camada e distância ──');
+  let n = 2e6; const vigia = () => E(n => window.__mods.vigia(performance.now() + n), n += 1e6);
+  await abre(); await vai(30); await E(() => document.getElementById('L_esc').click()); await vigia(); s = await est();
+  ok('desligar a camada fecha o painel e solta a escola', !s.on && s.paineis === 0 && s.st === 'fora' && s.rdo && !s.deslocada && await pecas() === cheias && /false$/.test(await msgs()), [s, await msgs()]);
+  ok('o botão liga a camada de novo e reabre', await abre() && (await est()).data === '23/11/2026' && await E(() => document.getElementById('L_esc').checked));
+  await E(() => window.__goto([700, 900, 40], [710, 920, 5])); await vigia(); s = await est(); ok('longe, a escola sai e leva o painel', !s.on && s.paineis === 0 && s.st === 'fora' && s.rdo, s);
+  ok('…e o botão traz de volta', await abre() && (await est()).escola === 0);
+  const ch = await E(() => window.__rdo.quadro().chamadas); ok('menos de 1.000 chamadas por quadro', ch < 1000, ch);
+
+  console.log('\n── outras telas ──');
+  for (const [nome, w, h, max] of [['app', 388, 496, .28], ['estreita', 360, 640, .28], ['deitado', 780, 340, .28], ['pc', 1280, 720, .28]]) {
+    await p.setViewportSize({ width: w, height: h }); await pausa(300); if (FOTOS) { await E(() => { document.querySelector('#previsto .x').click(); }); await abre(); await vai(60); await pausa(500); await E(() => { window.__pause = false; }); await espera(() => !window.__rdo.voando, 20000); await E(() => { window.__pause = true; }); }
+    const r = await E(() => { const P = document.getElementById('previsto').getBoundingClientRect(), f = [...document.querySelectorAll('#previsto .quando,#previsto .cen,#previsto .x,#previsto .play,#previsto .tira')].map(e => [e.getBoundingClientRect(), e.scrollWidth - e.clientWidth]); return { h: P.height / innerHeight, dentro: P.left >= 0 && P.right <= innerWidth && P.bottom <= innerHeight, corta: f.map(x => x[1]).join(), bate: f.some(([a], i) => f.some(([b], j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)) }; });
+    ok(`${nome} (${w}×${h}): baixo, inteiro na tela, nada cortado nem por cima`, r.h <= max && r.dentro && !/[2-9]|\d\d/.test(r.corta) && !r.bate, r); await foto(nome);
+  }
+  if (FOTOS) { await p.setViewportSize({ width: 412, height: 800 }); await E(() => document.documentElement.setAttribute('data-theme', 'dark')); await E(() => document.querySelector('#previsto .x').click()); await abre(); await vai(60); await E(() => { document.querySelector('#previsto .faz').click(); window.__pause = false; }); await espera(() => !window.__rdo.voando, 20000); await foto('escuro'); }
+  ok('nenhum erro de JS no visor', !erros.length, erros); await p.close();
+}
+
+async function app() {
+  console.log('\n── o app (tela.js), com um visor de mentira ──');
+  const H = require('./harness.js'), s = await H.abrir({ logar: { usuario: 'Leonardo', perfil: 'admin' } }), p = s.p, erros = []; p.on('pageerror', e => erros.push(e.message));
+  // o visor de mentira é um blob da mesma origem: o service worker do app passaria por cima de uma rota
+  await p.evaluate(() => { const u = URL.createObjectURL(new Blob(['<script>window.msgs=[];addEventListener("message",e=>msgs.push(e.data));window.diz=m=>parent.postMessage(Object.assign({m3d:1},m),location.origin);diz({tipo:"pronto"})</script>'], { type: 'text/html' })); window.m3dSrc = () => u; });
+  await s.ir('modelo3d'); await p.waitForFunction(() => M3D.pronto === true, null, { timeout: 15000 });
+  const f = p.frames().find(x => /^blob:/.test(x.url())), diz = async m => { await f.evaluate(m => diz(m), m); await p.waitForTimeout(120); }, ult = t => f.evaluate(t => msgs.filter(m => m.tipo === t).pop(), t);
+  await p.evaluate(() => { m3dFiltro('periodo', 'linha'); m3dTocar(); }); await diz({ tipo: 'previsto', on: true });
+  ok('o previsto abriu: a linha do tempo para e sai', await p.evaluate(() => !M3D.tocando && M3D.periodo === 'tudo') && (await ult('execucao')).data === null);
+  await p.evaluate(() => { m3dFiltro('periodo', 'dia'); }); ok('escolher um dia de RDO manda a data (é ela que fecha o previsto)', /^\d{4}-/.test((await ult('execucao')).data)); await diz({ tipo: 'previsto', on: true });
+  ok('…e o dia de RDO também sai quando o previsto abre', await p.evaluate(() => M3D.periodo === 'tudo'));
+  await p.evaluate(() => history.back()); await p.waitForTimeout(400);
+  ok('Voltar fecha o previsto e fica na tela', !!(await ult('fechar-previsto')) && await p.evaluate(() => STATE.currentPage === 'modelo3d' && !!document.getElementById('m3dFrame')));
+  await diz({ tipo: 'previsto', on: true }); await f.evaluate(() => { msgs.length = 0; }); await p.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))); await p.waitForTimeout(150);
+  ok('Esc com o foco no app também fecha', !!(await ult('fechar-previsto')));
+  await diz({ tipo: 'previsto', on: false }); await p.evaluate(() => history.back()); await p.waitForTimeout(600);
+  ok('sem o previsto, Voltar sai da tela como sempre', await p.evaluate(() => STATE.currentPage !== 'modelo3d'));
+  ok('nenhum erro de JS no app', !erros.length, erros); await s.fechar();
+}
+
+(async () => {
+  const srv = await new Promise(pronto => { const s0 = http.createServer((q, s) => { const f = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { s.writeHead(e ? 404 : 200, { 'content-type': TIPOS[f.split('.').pop()] || 'application/octet-stream' }); s.end(d || ''); }); }).listen(0, () => pronto(s0)); });
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  if (process.env.SO !== 'app') await visor(b, 'http://localhost:' + srv.address().port);
+  await b.close();
+  process.env.PORTA_TESTE = srv.address().port;   // o app sai deste mesmo servidor: a 8099 pode ser de outra cópia do repositório
+  if (process.env.SO !== 'visor') await app(); srv.close();
+  console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTUDO CERTO'); process.exit(falhas ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
