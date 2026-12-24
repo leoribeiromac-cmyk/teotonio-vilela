@@ -174,17 +174,19 @@ body.abrindo #prog,body.abrindo #compass,body.abrindo #mini,body.abrindo #readou
 @media (hover:hover){#views .chip:hover{filter:brightness(1.1)}}
 #ilusAviso{align-self:flex-start;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:500;color:#fff;background:rgba(14,18,20,.56);pointer-events:none}
 #hud:not(.collapsed) #ilusAviso{order:9}
-.so-dedo{display:none}
-@media (pointer:coarse){.so-dedo{display:revert}.so-mouse{display:none!important}}
+@media (max-width:760px),(pointer:coarse) and (max-height:500px){#hud:not(.collapsed) #ilusAviso{display:none}}
+@media (pointer:coarse){.so-mouse{display:none!important}}
+@media not all and (pointer:coarse){.so-dedo{display:none!important}}
 /* Telas médias (1366×768): a barra de vistas, centrada, entrava por baixo
    do painel do cursor (#readout, à direita) — "Planta", "Córrego" e "Aérea"
    ficavam cobertos e não recebiam o clique. Acima do celular, a barra se
    centra no espaço À ESQUERDA do painel. */
 @media (min-width:761px) and (min-height:501px),(min-width:761px) and (pointer:fine){
-  #views{left:16px;right:calc(16px + 292px);max-width:calc(100vw - 32px - 292px)}
+  #views{left:16px;right:calc(16px + 316px);max-width:calc(100vw - 32px - 316px)}
   body.dock-open #views{right:0;left:0;max-width:calc(100vw - 32px)}
   #views{flex-wrap:nowrap}
-  #views .chip{flex:1 1 98px;min-width:70px;max-width:112px}
+  #views .chip{flex:1 1 98px;min-width:66px;max-width:112px;font-size:12px;padding:0 6px 5px}
+  #views .chip[id^=modBtn],#views .chip[data-mod]{min-width:92px}
 }
 /* dedo: nada menor que 44 px; e na tela de 760 px para baixo, o 3D é a tela */
 @media (pointer:coarse){
@@ -209,7 +211,7 @@ body.abrindo #prog,body.abrindo #compass,body.abrindo #mini,body.abrindo #readou
   #hud:not(.collapsed) .trecho,#hud:not(.collapsed) #galBtn{margin-right:6px;width:auto}
   .tb-row{display:none!important}
   /* painel aberto: a barra de vistas e a ficha saem, e a lista ganha a tela */
-  body:has(#hud:not(.collapsed)) #views,body:has(#hud:not(.collapsed)) #info{display:none}
+  body:has(#hud:not(.collapsed)) #views,body:has(#hud:not(.collapsed)) #info,body:has(#hud:not(.collapsed)) #prog,body:has(#hud:not(.collapsed)) #loading .cx{display:none}
   /* ficha: folha que sobe do pé da tela, no lugar da barra de vistas */
   #info{top:auto;bottom:calc(10px + env(safe-area-inset-bottom,0px));right:10px;left:10px;width:auto;max-width:none;max-height:56%;border-radius:16px;padding:16px;font-size:15px}
   #info h3{font-size:20px}#info dl{font-size:15px}#info dd{font-size:14px}#info .src{font-size:13px}#info .disc{font-size:12px}
@@ -266,7 +268,7 @@ body.abrindo #prog,body.abrindo #compass,body.abrindo #mini,body.abrindo #readou
 .exp .it .eb{grid-row:1/span 2;grid-column:2;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:190px}
 .exp .it .eb .btn{padding:5px 9px;min-width:34px}
 .exp .it .enote{font-size:12px;color:var(--muted);text-align:right;max-width:150px}
-#dock{position:fixed;left:calc(16px + 340px + 12px);right:16px;bottom:calc(72px + env(safe-area-inset-bottom,0px));height:320px;z-index:4;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+#dock{position:fixed;left:calc(16px + 340px + 12px);right:16px;bottom:calc(100px + env(safe-area-inset-bottom,0px));height:320px;z-index:4;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
 #dock header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line)}
 #dock header h3{margin:0;font-size:16px;font-weight:700;margin-right:auto}
 #dock .cw{position:relative;min-height:0}
@@ -288,7 +290,10 @@ body.dock-open #readout,body.dock-open #compass,body.dock-open #mini{display:non
 @media (max-width:760px){#gal header{flex-wrap:wrap}#gal header b{flex:1 1 60%;min-width:0;order:-2}#gal #galX{order:-1}#gal header span{flex:1 1 100%;order:0}#gal #galS{margin-left:auto}}
 #toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:12;padding:8px 14px;font-size:14px;font-weight:600;max-width:calc(100vw - 32px)}
 @media (max-width:1100px){#secS{width:180px}}
-@media (max-width:760px),(pointer:coarse) and (max-height:500px){body.dock-open #views,body.dock-open #prog{display:none}#dock{left:10px;right:10px;height:min(300px,46%);bottom:calc(10px + env(safe-area-inset-bottom,0px))}#secClipRot{white-space:nowrap}#dock header{gap:6px;padding:6px 8px}#dock header h3,.vext{display:none}#secCtl{flex:1 1 auto;min-width:0}#secS{flex:1;width:auto;min-width:80px}#secLbl{min-width:0;font-size:12px}#dock .x{margin-left:auto}}
+@media (max-width:760px),(pointer:coarse) and (max-height:500px){body.dock-open #views,body.dock-open #prog{display:none}#dock{left:10px;right:10px;height:min(300px,46%);bottom:calc(10px + env(safe-area-inset-bottom,0px))}#dock header{gap:6px;padding:6px 8px}#dock header h3,.vext{display:none}#secCtl{flex:1 1 auto;min-width:0}#secS{flex:1;width:auto;min-width:80px}#secLbl{min-width:0;font-size:12px}#dock .x{position:absolute;right:2px;top:2px}#dock header{padding-right:48px}#dock[data-modo=sec] #secCtl{display:contents}#secS{flex:1 1 calc(100% - 130px)}#dock[data-modo=sec] .btn.sm{flex:0 0 44px}#secLbl{margin-right:auto}#dock .inp{padding:3px 4px}}
+
+/* celular deitado: a seção fica na metade direita, e a estaca aparece na esquerda */
+@media (min-width:600px) and (pointer:coarse) and (max-height:500px){#dock{left:auto;right:10px;width:52vw;top:10px;bottom:10px;height:auto}}
 
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 
@@ -387,17 +392,14 @@ html.cine-rec body > *:not(#stage){display:none!important}
      inteira da imagem, como a câmera do 3D mostra a cena). Feita por ferramentas/modelo3d-capas.mjs. */
   (function () {
     var Q = new URLSearchParams(location.search), obra = (Q.get('obra') || 'teotonio').replace(/[^a-z0-9-]/gi, '') || 'teotonio';
-    var q = Q.get('q'); try { q = q || localStorage.getItem('tv3d_qualidade'); } catch (e) {}
-    // o mesmo palpite do visor.js (WEAK / Q_ALTA): a Alta abre em outra vista
-    var fraco = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.deviceMemory && navigator.deviceMemory < 4) || Math.min(screen.width, screen.height) < 600;
-    var pasta = 'modelo3d/' + obra + '/capa/', deitada = (q ? q === 'alta' : !fraco) ? 'aerea-d' : 'geral-d';
+    var pasta = 'modelo3d/' + obra + '/capa/';
     window.__capa = { pasta: pasta, pedida: null };
     var L = document.getElementById('loading');
     if (Q.get('cine') === '1' || Q.get('capa') === '0') { return; }
     document.documentElement.style.setProperty('--capa-v', 'url("' + new URL(pasta + 'vistas.webp', location.href).href + '")');
     var p = document.createElement('picture'), s = document.createElement('source'), i = new Image();
     s.media = '(max-aspect-ratio: 849/1000)'; s.srcset = pasta + 'geral-r.webp'; i.alt = ''; i.fetchPriority = 'high'; i.decoding = 'async';
-    i.onload = function () { i.className = 'ok'; }; p.appendChild(s); p.appendChild(i); i.src = pasta + deitada + '.webp'; L.insertBefore(p, L.firstChild);
+    i.onload = function () { i.className = 'ok'; }; p.appendChild(s); p.appendChild(i); i.src = pasta + 'geral-d.webp'; L.insertBefore(p, L.firstChild);
     requestAnimationFrame(function () { L.style.setProperty('--p', .12); });
   })();
 </script>

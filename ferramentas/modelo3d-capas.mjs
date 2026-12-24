@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /* Refaz as imagens da ABERTURA do visor 3D e as miniaturas da barra de vistas.
 
-   Uso:   node ferramentas/modelo3d-capas.mjs modelo3d/teotonio [capas|vistas|alta]
+   Uso:   node ferramentas/modelo3d-capas.mjs modelo3d/teotonio [capas|vistas]
           (sem o segundo argumento faz tudo; precisa do playwright, com o Chromium dele)
           python3 ferramentas/modelo3d-listar.py modelo3d/teotonio      (depois)
 
    Sai em <modelo>/capa/:
      geral-r.webp   a primeira vista na tela em pé       (até 90 KB)
      geral-d.webp   a primeira vista na tela deitada     (até 90 KB)
-     aerea-d.webp   a primeira vista do modo Alta (só o computador baixa)
      vistas.webp    as miniaturas, uma tira só           (até 60 KB)
      vistas.json    a ordem e o nome de cada uma         (a barra nasce dele, antes do three.js)
 
@@ -17,7 +16,7 @@
    VERSAO_MODELO3D do sw.js.
 
    As imagens saem da PRÓPRIA página do visor, servida daqui do repositório: sem as fotos da obra, que
-   não moram nele. Num computador sem placa de vídeo leva uns 5 minutos. */
+   não moram nele. Num computador sem placa de vídeo leva de 3 a 8 minutos. */
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium, devices } = createRequire(process.env.PLAYWRIGHT_DE || import.meta.url)('playwright');
@@ -50,7 +49,6 @@ if (!so || so === 'capas') {
   let p = await abrir(676, 800, 'leve', 1.5); grava('geral-r.webp', await foto(p, 1014, 1200, 88)); await p.context().close();
   p = await abrir(1500, 680, 'leve', 1); grava('geral-d.webp', await foto(p, 1500, 680, 86)); await p.context().close();
 }
-if (!so || so === 'alta') { const p = await abrir(1500, 750, 'alta', 1); grava('aerea-d.webp', await foto(p, 1500, 750, 70)); await p.context().close(); }
 if (!so || so === 'vistas') {
   const L = 192, A = 112, p = await abrir(L * 2, A * 2, 'leve', 1.5), T = [];
   const v = await p.evaluate(() => [...document.querySelectorAll('#views .chip[data-view]')].map(b => [b.dataset.view, b.textContent, b.title]));
@@ -58,7 +56,7 @@ if (!so || so === 'vistas') {
   let mods = []; try { mods = JSON.parse(fs.readFileSync(path.join(RAIZ, pasta, 'modulos.json'), 'utf8')).filter(m => m.botao); } catch { }
   for (const m of mods) {
     await p.evaluate(() => document.querySelector('#views .chip[data-view=geral]').click()); await espera(p, 1300);
-    await p.evaluate(([a, c]) => window.__goto(a, c), [m.botao.pos, m.botao.alvo]); await p.waitForFunction(i => window.__mods.lista.find(e => e.def.id === i).st === 'dentro', m.id, { timeout: 60000 }).catch(() => { }); await espera(p, 2500);
+    await p.evaluate(([a, c]) => window.__goto(a, c), [m.botao.posEmPe || m.botao.pos, m.botao.alvoEmPe || m.botao.alvo]); await p.waitForFunction(i => window.__mods.lista.find(e => e.def.id === i).st === 'dentro', m.id, { timeout: 60000 }).catch(() => { }); await espera(p, 2500);
     v.splice(1, 0, ['mod:' + m.id, m.botao.nome, m.botao.nome]); T.splice(1, 0, (await foto(p, L, A))[0]);
   }
   grava('vistas.webp', await p.evaluate(async ([T, L, A]) => { const c = document.createElement('canvas'); c.width = L * T.length; c.height = A; const g = c.getContext('2d');

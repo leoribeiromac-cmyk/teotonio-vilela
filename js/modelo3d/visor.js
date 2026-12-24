@@ -825,6 +825,7 @@ function corteDaVista(k) {
   fatiaConfig(f ? FATIA_VISTA(f) : null);
 }
 // o bairro de longe é inventado e, do alto, parece levantamento: as duas vistas do alto dizem isso
+let vistaAberta = false;   // a primeira vista não corre a barra: ela nasce mostrando o Apresentar
 const DO_ALTO = new Set(['geral', 'planta']);
 function marcarVista(k) { for (const b of vbar.querySelectorAll('.chip')) if (b.id !== 'apresBtn' || k == null) b.setAttribute('aria-pressed', b.dataset.view === k && k != null); $('ilusAviso').hidden = !DO_ALTO.has(k) || !GRP.ent && !GRP.edi; }
 /* O botão marcado é a vista em que a câmera ESTÁ: quem girou, andou ou parou a apresentação no meio saiu dela.
@@ -838,7 +839,7 @@ function conferirVista() {
 }
 let _cv = 0; const conferirLogo = () => { clearTimeout(_cv); _cv = setTimeout(conferirVista, 450); };
 for (const ev of ['pointerup', 'wheel']) renderer.domElement.addEventListener(ev, conferirLogo, { passive: true });
-function pressView(k) { corteDaVista(k); vistaCam = null; marcarVista(k); if (k) marker.clear(); for (const b of vbar.querySelectorAll('.chip[data-view]')) { const on = b.dataset.view === k; if (on && vbar.scrollWidth > vbar.clientWidth) vbar.scrollTo({ left: b.offsetLeft - (vbar.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } }
+function pressView(k) { corteDaVista(k); vistaCam = null; marcarVista(k); if (k) marker.clear(); for (const b of vbar.querySelectorAll('.chip[data-view]')) { const on = b.dataset.view === k; if (on && vistaAberta && vbar.scrollWidth > vbar.clientWidth) vbar.scrollTo({ left: b.offsetLeft - (vbar.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } }
 /* A tela em pé vê uma fatia estreita da cena: cada vista tem a sua câmera para
    retrato e para paisagem (LUZ.VISTAS; sem ela, a do índice, recuada). */
 const emPe = () => stage.clientWidth < stage.clientHeight * .85;
@@ -1102,7 +1103,7 @@ function marcarEstaca(P, m, z, sub) {
   const cor = { color: 0xff7a1a, depthTest: false, fog: false, toneMapped: false };
   const anel = new THREE.Mesh(new THREE.RingGeometry(.75, 1.15, 40), new THREE.MeshBasicMaterial({ ...cor, side: THREE.DoubleSide })); anel.rotation.x = -Math.PI / 2; anel.position.copy(chao); anel.position.y += .06; anel.renderOrder = 10;
   const haste = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, alto, 8), new THREE.MeshBasicMaterial(cor)); haste.position.copy(chao); haste.position.y += alto / 2; haste.renderOrder = 10;
-  const t1 = `${P} ${estStr(m)}`, c = document.createElement('canvas'), g = c.getContext('2d'), f1 = '700 60px "Space Grotesk", Arial, sans-serif', f2 = '500 34px "Space Grotesk", Arial, sans-serif';
+  const t1 = `${P} ${estStr(m).replace(/,00$/, '')}`, c = document.createElement('canvas'), g = c.getContext('2d'), f1 = '700 60px "Space Grotesk", Arial, sans-serif', f2 = '500 34px "Space Grotesk", Arial, sans-serif';
   g.font = f1; let w = g.measureText(t1).width; g.font = f2; if (sub) w = Math.max(w, g.measureText(sub).width); c.width = Math.ceil(w + 74); c.height = sub ? 148 : 100;
   g.fillStyle = 'rgba(16,20,23,.92)'; g.beginPath(); g.roundRect(0, 0, c.width, c.height, 20); g.fill(); g.fillStyle = '#ff7a1a'; g.beginPath(); g.roundRect(20, 24, 9, c.height - 48, 4); g.fill();
   g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = f1; g.fillText(t1, 46, 71); if (sub) { g.fillStyle = '#d5dadc'; g.font = f2; g.fillText(sub, 46, 119); }
@@ -1304,7 +1305,7 @@ function drawSection(hoverT) {
   for (let i = 0; i < pts.length - 1; i++) { const q = pts[i], q2 = pts[i + 1]; const L = STRUCT[q.st]; if (!L) continue; let off = 0; for (const [, th, col] of L) { g.fillStyle = col; g.fillRect(X(q.t), Y(q.z - off), X(q2.t) - X(q.t) + .5, Math.max(1, th * sy)); off += th; } }
   g.lineWidth = 2.2; for (let i = 0; i < pts.length - 1; i++) { const q = pts[i], q2 = pts[i + 1]; if (!fin(q.z) || !fin(q2.z)) continue; g.strokeStyle = TOPCOL[q.st] || ink; g.beginPath(); g.moveTo(X(q.t), Y(q.z)); g.lineTo(X(q2.t), Y(q2.z)); g.stroke(); }
   g.setLineDash([6, 4]); g.strokeStyle = '#8a5a2b'; g.lineWidth = 1.6; g.beginPath(); let pen = false; for (const q of pts) { if (!fin(q.ng)) { pen = false; continue; } if (pen) g.lineTo(X(q.t), Y(q.ng)); else g.moveTo(X(q.t), Y(q.ng)); pen = true; } g.stroke(); g.setLineDash([]);
-  for (const q of pipes) { g.fillStyle = '#9aa0a0'; g.beginPath(); g.ellipse(X(q.t), Y(q.z), q.R * sx, q.R * sy, 0, 0, 7); g.fill(); g.fillStyle = '#1b1d1f'; g.beginPath(); g.ellipse(X(q.t), Y(q.z), q.r * sx, q.r * sy, 0, 0, 7); g.fill(); g.fillStyle = ink; g.font = '11px "JetBrains Mono", monospace'; g.fillText(`Ø${fmt(q.d, 2)}`, X(q.t), Y(q.z) - q.R * sy - 4); }
+  for (const q of pipes) { g.fillStyle = '#9aa0a0'; g.beginPath(); g.ellipse(X(q.t), Y(q.z), q.R * sx, Math.max(0, q.R * sy), 0, 0, 7); g.fill(); g.fillStyle = '#1b1d1f'; g.beginPath(); g.ellipse(X(q.t), Y(q.z), q.r * sx, Math.max(0, q.r * sy), 0, 0, 7); g.fill(); g.fillStyle = ink; g.font = '11px "JetBrains Mono", monospace'; g.fillText(`Ø${fmt(q.d, 2)}`, X(q.t), Y(q.z) - q.R * sy - 4); }
   g.strokeStyle = css('--accent'); g.lineWidth = 1; g.setLineDash([3, 3]); LB.sort((a, b) => a[0] - b[0]);
   LB.forEach(([t, lab, z], i) => { g.beginPath(); g.moveTo(X(t), 38); g.lineTo(X(t), H - padB); g.stroke(); g.fillStyle = css('--accent'); g.font = '600 11px "JetBrains Mono", monospace';
     g.textAlign = LB.length < 2 ? 'center' : i === 0 ? 'right' : 'left'; g.fillText(`${lab} ${fmt(z + Z0)}`, X(t) + (LB.length < 2 ? 0 : i === 0 ? -4 : 4), 34); }); g.setLineDash([]);
@@ -1344,7 +1345,7 @@ function drawProfile(hoverM) {
   dc._map = { lo, sx, padL };
 }
 function openDock(mode) {
-  dockMode = mode; dock.hidden = false; document.body.classList.add('dock-open');
+  dockMode = mode; dock.dataset.modo = mode; dock.hidden = false; document.body.classList.add('dock-open');
   $('dockT').textContent = mode === 'sec' ? 'Seção transversal' : 'Perfil longitudinal'; $('secCtl').hidden = mode !== 'sec'; $('perfCtl').hidden = mode !== 'perf';
   if (mode === 'sec') { if (secM == null) secM = tgtStationPD(); $('secS').value = secM; applyClip($('secClip').checked); drawSection(); } else { planeMesh.visible = false; applyClip(false); drawProfile(); }
 }
@@ -1353,10 +1354,10 @@ let secSegue = false;
 function secMostrar(voar) {
   const A = ALN.PD; if (!A || secM == null) return; const p = A.pos(secM), d = A.dir(secM), r = [d[1], -d[0]]; let z = A.z(secM); if (!fin(z)) z = groundZs(p[0], p[1])[0];
   marcarEstaca('PD', secM, z, 'seção transversal'); if (!secSegue) return;
-  const baixo = telaDeCelular() ? 7 : 3, pos = V(p[0] - d[0] * 34 - r[0] * 9, p[1] - d[1] * 34 - r[1] * 9, z + 20), alvo = V(p[0], p[1], z - baixo);
+  const baixo = telaDeCelular() ? 7 : 6, pos = V(p[0] - d[0] * 34 - r[0] * 9, p[1] - d[1] * 34 - r[1] * 9, z + 20), deit = telaDeCelular() && !emPe(), alvo = deit ? V(p[0] + r[0] * 17, p[1] + r[1] * 17, z - 1) : V(p[0], p[1], z - baixo);
   if (voar) { marcarVista(null); flyTo(pos, alvo); if (ABRE) ABRE.destino('a seção'); } else { tween = null; camera.position.copy(pos); controls.target.copy(alvo); controls.update(); }
 }
-$('oSec').onclick = () => { if (corteLigado) pressView(null); fecharPainel(); openDock('sec'); const P = ALN.PD && ALN.PD.pos(secM); secSegue = telaDeCelular() || !!P && camera.position.distanceTo(V(P[0], P[1], 5)) > 140; secMostrar(true); secSegue = telaDeCelular(); };
+$('oSec').onclick = () => { if (corteLigado) pressView(null); fecharPainel(); openDock('sec'); const P = ALN.PD && ALN.PD.pos(secM); secSegue = !!P; secMostrar(true); secSegue = telaDeCelular(); };
 $('oPerf').onclick = () => { fecharPainel(); openDock('perf'); };
 $('dockX').onclick = () => { marker.clear(); secSegue = false; dock.hidden = true; dockMode = null; planeMesh.visible = false; applyClip(false); document.body.classList.remove('dock-open'); };
 $('secS').addEventListener('input', () => { secM = +$('secS').value; drawSection(); secMostrar(false); }); $('secSide').addEventListener('change', () => drawSection()); $('vex').addEventListener('change', () => dockMode === 'sec' ? drawSection() : drawProfile());
@@ -1782,9 +1783,9 @@ ABRE = ABERTURA.criarAbertura({ $, N: TILES.length, invalidar, quadros: () => qu
   resto: () => (window.__edifDone || window.__hqDone ? 0 : .4) + (medidoPronto() ? 0 : .4) + (texAndando ? .2 : 0),
   perto: () => { const f = [controls.target.x, -controls.target.z], alto = camera.position.distanceTo(controls.target) > 260; return !tween && TILES.every(t => t.st === 'ok' || t.st === 'fail' || !alto && tileDist(t, f) > 150) && (alto || !texAndando); },
   aoAbrir: () => { ABRE = null; soltosEsperam(); if (apresEspera) { const a = apresEspera; apresEspera = null; apresentar(a); } } });
-/* Passou do limite e ainda falta trecho: árvore, carro e pessoa de onde não há chão esperam por ele. */
+/* Passou do limite e ainda falta trecho: árvore, carro, poste e placa de onde não há chão esperam por ele. */
 function soltosEsperam() {
-  if (window.__allTiles || !TILES.length) return; const L = ['ilus', 'pai', 'exi'].filter(id => GRP[id] && GRP[id].visible); L.forEach(id => { GRP[id].visible = false; }); invalidarSombra();
+  if (window.__allTiles || !TILES.length) return; const L = ['ilus', 'pai', 'exi', 'ilu', 'siv', 'est'].filter(id => GRP[id] && GRP[id].visible); L.forEach(id => { GRP[id].visible = false; }); invalidarSombra();
   tilesDone.then(() => { L.forEach(id => { const c = $('L_' + id); GRP[id].visible = !c || c.checked; }); invalidarSombra(); invalidar(3); });
 }
 let apresEspera = null;
@@ -2174,6 +2175,7 @@ renderer.setAnimationLoop(() => {
   if (aguaNoQuadro(now) && now - ultimoQuadro > 33) { SOLID.agua.normalMap.offset.set((now * 1.2e-5) % 1, (now * 0.8e-5) % 1); invalidar(1); }
   if (carregando && now - ultimoQuadro > 250) invalidar(1);
   MODS.vigia(now);
+  if (ABRE && !ABRE.quase) return;   // com a imagem da abertura na frente, desenhar só atrasava a chegada dos trechos
   if (sujo <= 0) { quadroAnterior = false; return; }
   sujo--; ultimoQuadro = now;
   prepararQuadro(now);
@@ -2187,10 +2189,11 @@ renderer.setAnimationLoop(() => {
 });
 const FT = { t: [], n: 0, last: 0 };
 setSun(true);
-const firstView = Q_ALTA && VIEWS.aerea && !emPe() ? 'aerea' : VIEWS.geral ? 'geral' : Object.keys(VIEWS)[0];
+// a Alta abria na aérea, sobre os blocos do bairro inventado; com o entorno medido, a geral é a melhor primeira vista dos dois modos (e a imagem da abertura é uma só)
+const firstView = VIEWS.geral ? 'geral' : Object.keys(VIEWS)[0];
 { // o toque dado enquanto o visor ainda baixava: é por aquela vista que ele abre
   const quer = ABRE && ABRE.pedida, mod = /^mod:(.+)/.exec(quer || '');
-  goView(VIEWS[quer] ? quer : firstView, true); updSun(true);
+  vistaAberta = !!VIEWS[quer] && quer !== firstView; goView(VIEWS[quer] ? quer : firstView, true); updSun(true); vistaAberta = true;
   if (VIEWS[quer] && quer !== firstView) ABRE.destino(VIEWS[quer].nome, quer);
   else if (quer === '*') apresentar(); else if (mod && $('modBtn_' + mod[1])) $('modBtn_' + mod[1]).click();
 }

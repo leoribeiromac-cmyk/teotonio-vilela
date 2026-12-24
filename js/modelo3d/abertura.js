@@ -28,10 +28,10 @@ const NOME = { corte: 'Corte da pista' };   // na barra o nome é curto; o intei
 export function barraDeVistas(barra, vistas, irPara) {
   const antes = new Map([...barra.querySelectorAll('.chip[data-view]')].map(b => [b.dataset.view, b]));
   for (const [k, v] of Object.entries(vistas)) {
-    let b = antes.get(k); antes.delete(k);
+    let b = antes.get(k); antes.delete(k); const nova = !b;
     if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.view = k; }
     b.textContent = NOME[k] || v.nome; b.title = v.nome; if (!b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', 'false');
-    b.onclick = () => irPara(k); barra.appendChild(b);
+    b.onclick = () => irPara(k); if (nova) barra.appendChild(b);
   }
   for (const b of antes.values()) b.remove();   // vista que o modelo não tem mais
   // o botão de um módulo (a escola) toma o lugar que já estava guardado para ele
@@ -57,11 +57,11 @@ export function criarAbertura(C) {   // C: { $, N, trechos(), perto(), resto(), 
     const pronto = outro ? C.perto() : feitos >= C.N && !falta;
     if (!pronto) { prontoEm = 0; if (agora > LIMITE && feitos) abrir(false); return; }
     if (!prontoEm) { prontoEm = agora; q0 = C.quadros(); C.invalidar(4); return; }
-    if (C.quadros() - q0 >= 2 || agora - prontoEm > 1500) abrir(feitos >= C.N && !falta);
+    if (C.quadros() - q0 >= 2 || agora - prontoEm > 4000) abrir(feitos >= C.N && !falta);
   }
   if (!fora) { document.body.classList.add('abrindo'); relogio = setInterval(confere, 250); }
   return {
-    get on() { return !fora; }, abrir, confere,
+    get on() { return !fora; }, get quase() { return !!prontoEm; }, abrir, confere,
     /** a câmera vai para outro lugar antes de o 3D aparecer: a imagem da abertura deixa de valer */
     destino(nome, k) {
       if (fora) return; outro = true; prontoEm = 0;
