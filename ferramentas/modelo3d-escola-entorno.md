@@ -45,6 +45,9 @@ No trecho norte, entre as estacas 232 e 239, a pista de projeto fica 0,25 a 0,88
 
 ## Privacidade dos atlas
 
-`ferramentas/modelo3d-privacidade.py <pasta entorno-real>` escurece e borra os interiores que ainda
-apareciam. As caixas valem para UMA versão de cada atlas (md5): versão nova pede olhar de novo, ampliado.
-Conferidos ampliados na versão 1798119955-ef6b: nenhuma pessoa, rosto, placa de carro ou telefone.
+A limpeza é feita na ORIGEM (o pacote do entorno), não aqui. Só a versão 1798126065-54e1 ou mais nova
+serve: as anteriores tinham interior legível e, no trecho norte, um provável vulto. As versões trocam o
+arranjo dos atlas, então imagem e json vêm sempre juntos. Cada versão nova é olhada de novo, ampliada.
+Conferidas na 1798126065-54e1 as folhas da parte sul (casas0 a casas4, esc0, esc1, chao0, chao_perto0 a 2,
+folhas4): nenhuma pessoa, rosto, placa de carro ou telefone; portas e vitrines tapadas. Continuam legíveis
+nomes de comércio, o nome da escola e os números 471 e 473.
