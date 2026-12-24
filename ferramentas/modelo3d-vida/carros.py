@@ -221,5 +221,5 @@ def carro(k,at,q=0):
         g.quad([b1,yb,zi],[b1,yb,-zi],[b1,yt+.006,-zi],[b1,yt+.006,zi],'metal',K,dois=True); g.quad([b0+.03,yb,zi],[b0+.03,yb,-zi],[b0+.03,yt+.006,-zi],[b0+.03,yt+.006,zi],'metal',K,dois=True)
     return g
 if __name__=='__main__':
-    import sys,time; at=Atlas(2048); C={k:Carro(k) for k in CAR}; [pinta(C[k],at) for k in CAR]; rodas_pintadas(at); at.monta(); at.im.save('/tmp/claude-0/s/899494888693/scratchpad/of/vida_tmp/atlas.png'); print(at.im.size)
+    import sys,time; at=Atlas(2048); C={k:Carro(k) for k in CAR}; [pinta(C[k],at) for k in CAR]; rodas_pintadas(at); at.monta(); at.im.save('atlas.png'); print(at.im.size)
     for k in CAR: print(k,[carro(k,at,q).nt for q in(0,1,2)])
