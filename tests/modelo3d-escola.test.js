@@ -47,6 +47,6 @@ const modulo = f => import('data:text/javascript;base64,' + fs.readFileSync(path
   console.log('\nENTORNO MEDIDO');
   const R = JSON.parse(fs.readFileSync(path.join(DIR, 'entorno-real/real.json'), 'utf8'));
   ok('a avenida do entorno não veio', !R.blocos.some(b => b.ca === 'avenida'));
-  ok('todo bloco de foto tem cor para quando a imagem falta', R.blocos.filter(b => R.materiais[b.m].tipo === 'foto' && !R.materiais[b.m].recorte).every(b => b.cf), R.blocos.filter(b => R.materiais[b.m].tipo === 'foto' && !R.materiais[b.m].recorte && !b.cf).length);
+  ok('todo bloco de foto tem cor para quando a imagem falta', R.blocos.filter(b => R.materiais[b.m].tipo === 'foto' && !R.materiais[b.m].recorte).every(b => b.cf || b.cv), R.blocos.filter(b => R.materiais[b.m].tipo === 'foto' && !R.materiais[b.m].recorte && !b.cf && !b.cv).length);
   console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTUDO CERTO'); process.exit(falhas ? 1 : 0);
 })();

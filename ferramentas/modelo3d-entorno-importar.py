@@ -21,6 +21,7 @@ import numpy as np
 from PIL import Image
 
 FORA = {'avenida'}
+DESENHADA = {'folhas4'}           # a folhagem é desenhada no aparelho (atlasFolhas): a imagem dela não vem
 SO_VOO = 3                      # etapa 3 = o chão do dia do voo
 
 
@@ -30,7 +31,8 @@ BASTIDOR = re.compile(r'(?<!SEM )foto|voo|retirad|situação|v24_|dedução|refe
 def abre(p):
     b = p.read_bytes()
     if p.suffix == '.json':
-        b = base64.b64decode(json.loads(b)['b64'])
+        d = json.loads(b)                                               # base 85 (RFC 1924) desde a rodada 6; base 64 antes
+        b = base64.b85decode(d['b85']) if 'b85' in d else base64.b64decode(d['b64'])
     return gzip.decompress(b) if b[:2] == b'\x1f\x8b' else b
 
 
@@ -154,10 +156,13 @@ def pacote(de, para, raiz):
     M = json.loads((de / 'real.json').read_text())
     fica = [i for i, a in enumerate(M['arquivos']) if a['ca'] not in FORA and a.get('e') != SO_VOO]
     novo = {v: i for i, v in enumerate(fica)}
-    blocos = [b for b in M['blocos'] if b['a'] in novo]
+    blocos = [b for b in M['blocos'] if b['a'] in novo and b['m'] != 'folha_lisa']      # folhas largas da mata, ilustrativas: de perto eram triângulos verdes lisos
     vivos = {M['materiais'][b['m']].get('im') for b in blocos} - {None}
     ims, bufs, n = {}, {}, 0
-    for i in vivos:
+    for k, m in M['materiais'].items():                                 # massa de mata: volume cheio vestido com a foto da folhagem; aqui a folha dela é desenhada
+        if m.get('im') in DESENHADA and not m.get('recorte'):
+            m.update(tipo='cor', mato=True, cor='#333f1c', ganho=1.02, sat=1, assada=.3); m.pop('im')
+    for i in vivos - DESENHADA:
         d = M['imagens'][i]
         p = (de / d['f']).resolve()
         if not p.exists():
@@ -181,17 +186,24 @@ def pacote(de, para, raiz):
     M['materiais'] = {k: v for k, v in M['materiais'].items() if any(b['m'] == k for b in blocos)}
     M['imagens'] = {k: v for k, v in M['imagens'].items() if k in vivos}
     for k in ('fotos', 'vistas'): M.pop(k, None)
-    lista = [a['f'] for a in M['arquivos']]
+    origem = {}
+    for a in M['arquivos']:                                             # geometria em gzip puro (.bin): um quarto menor que o texto
+        origem[str(pathlib.PurePath(a['f']).with_suffix('.bin'))] = a['f']; a['f'] = str(pathlib.PurePath(a['f']).with_suffix('.bin'))
+    lista = []
     for x in ('fichas', 'contato'):
         if M.get(x): lista.append(M[x]['f'])
-    fotos = [f for d in M['imagens'].values() for f in [d['f']] + ([d['p']['f']] if d.get('p') else [])]
+    fotos = [f for k, d in M['imagens'].items() if k not in DESENHADA for f in [d['f']] + ([d['p']['f']] if d.get('p') else [])]
     if 'regioes' in M:
         M['regioes'] = [r for r in M['regioes'] if (de / r['pasta'] / 'real.json').exists()]
     para.mkdir(parents=True, exist_ok=True)
+    for a in M['arquivos']:
+        (para / a['f']).parent.mkdir(parents=True, exist_ok=True)
+        (para / a['f']).write_bytes(gzip.compress(abre(de / origem[a['f']]), 9, mtime=0)); a['b'] = (para / a['f']).stat().st_size
     for f in lista + fotos:
         s = de / f
         if '..' in f: continue                                          # imagem emprestada do pacote principal
         (para / f).parent.mkdir(parents=True, exist_ok=True)
+        if (para / f).is_symlink(): (para / f).unlink()                 # cópia de trabalho com atalho: nunca escrever no original
         shutil.copyfile(s, para / f)
     if M.get('fichas'):                                                 # a ficha leva a medida e o que é estimado; bastidor (que foto, que data, que voo) fica na origem
         q = para / M['fichas']['f']; F = json.loads(q.read_text())
@@ -204,7 +216,7 @@ def pacote(de, para, raiz):
         q.write_text(json.dumps(F, ensure_ascii=False, separators=(',', ':'))); M['fichas']['b'] = q.stat().st_size
     for e in M['elementos']: e['nome'] = re.sub(r'\s*\((contorno )?(OSM )?w\d+\)|\bw\d{6,}\b', '', e['nome']).replace('Barraco de telhado', 'Cobertura de telhado').replace('Barraco sob árvore, em parte ruína', 'Construção sob árvore').strip()
     (para / 'real.json').write_text(json.dumps(M, ensure_ascii=False, separators=(',', ':')))
-    print(f'{para}: {len(blocos)} blocos, {n} pedaços com cor lisa, {len(lista)} arquivos de dados, {len(fotos)} imagens (fora do git)')
+    print(f'{para}: {len(blocos)} blocos, {n} pedaços com cor lisa, {len(M['arquivos'])} arquivos de geometria, {len(fotos)} imagens (fora do git)')
     for r in M.get('regioes', []): pacote(de / r['pasta'], para / r['pasta'], raiz)
 
 

@@ -38,8 +38,7 @@ async function baixar(url, sinal, soma) {
   for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); n += value.length; soma(value.length); }
   const b = new Uint8Array(n); let o = 0; for (const p of L) { b.set(p, o); o += p.length; } return b;
 }
-async function abrir(b, f) {
-  if (f.endsWith('.json')) { const s = atob(JSON.parse(new TextDecoder().decode(b)).b64); b = Uint8Array.from(s, c => c.charCodeAt(0)); }
+async function abrir(b) {                                              // gzip puro: o importador já desfaz o texto (base 64 ou 85) do pacote
   if (b[0] !== 0x1f || b[1] !== 0x8b) return b;                       // o servidor já descompactou
   return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
@@ -97,7 +96,11 @@ function vestir(m, U, o = {}) {
         ${o.mascara ? o.mascara.glsl : ''}
         uniform sampler2D uGrao, uCont; uniform vec4 uPiso, uContC, uContV; uniform float uGraoK;
         #endif`)
-      .replace('#include <color_fragment>', `#include <color_fragment>${o.mascara && o.pisoV ? '\nif (temChao(mEsc, cEsc, vMundo)) discard;' : ''}
+      .replace('#include <color_fragment>', `#include <color_fragment>${o.mascara && o.pisoV ? `
+        if (temChao(mEsc, cEsc, vMundo)) {                             // o chão da escola prevista manda; mas o barranco em pé na beira dela fica: é ele que fecha o degrau até o chão de baixo
+          vec3 nB = normalize(cross(dFdx(vMundo), dFdy(vMundo))); vec3 bB = vec3(nB.x, 0., nB.z) * 1.5 / max(length(nB.xz), .01);
+          if (abs(nB.y) > .75 || temChao(mEsc, cEsc, vMundo + bB) && temChao(mEsc, cEsc, vMundo - bB)) discard;
+        }` : ''}
         #if defined(REPETE) && defined(USE_MAP)
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * textureLod(map, vMapUv, 12.).rgb, smoothstep(6., 60., distance(vMundo, cameraPosition)) * .9);   // de longe, a cor média: o desenho da textura repetida não forma grade
         #endif
@@ -179,7 +182,7 @@ function vestir(m, U, o = {}) {
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vCorE.a; reflectedLight.indirectSpecular *= vCorE.a * vCorE.a;');
   };
   if (o.folha) m.defines = { ...m.defines, FOLHA: 1 }; if (o.casca) m.defines = { ...m.defines, CASCA: 1 }; if (o.mato || o.miolo) m.defines = { ...m.defines, MATO: 1 }; if (o.paredeK) m.defines = { ...m.defines, PAREDE: 1 }; if (o.carta) m.defines = { ...m.defines, CARTA: 1 }; if (o.pisoV) m.defines = { ...m.defines, PISO: 1 }; if (o.tipo === 'repete') m.defines = { ...m.defines, REPETE: 1 };
-  m.customProgramCacheKey = () => 'entorno-real-6' + (m.map ? 'f' : '');
+  m.customProgramCacheKey = () => 'entorno-real-7' + (m.map ? 'f' : '');
   return m;
 }
 
@@ -333,7 +336,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   // sem a imagem (o repositório público não a tem) o leitor segue com a cor lisa; a primeira que falta poupa os outros pedidos
   const trazImagem = async (f, tipo, k) => { if ((com.falta || opcoes.semFoto) && !/contato/.test(f)) return semImagem(f); let b; try { b = await insiste(base + f, k); } catch (e) { if (/\((404|403)\)$/.test(e.message)) return semImagem(f); throw e; } const url = URL.createObjectURL(new Blob([b], { type: 'image/webp' })), img = new Image(); img.src = url; try { await img.decode(); } finally { URL.revokeObjectURL(url); }
     const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = opcoes.anisotropia || 4; if (tipo === 'repete') t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
-  const arquivo = async (i, k) => { bufs[i] ??= await abrir(await insiste(base + arqs[i].f, k), arqs[i].f); };
+  const arquivo = async (i, k) => { bufs[i] ??= await abrir(await insiste(base + arqs[i].f, k)); };
   // o texto das fichas (medidas, erro, fontes) e o mapa de contato vêm em arquivos à parte; sem `etapas`, já na carga
   const textos = async k => { if (!man.fichas || man.fichas.ok) return; const F = JSON.parse(new TextDecoder().decode(await insiste(base + man.fichas.f, k))); for (const i in F) { const e = man.elementos[i], { conf, ...x } = F[i]; Object.assign(e, x); if (conf) Object.assign(e.conf, conf); } man.fichas.ok = true; };
   const contato = async k => { if (!man.contato || !opcoes.contato && !opcoes.detalheChao) return; const c = man.contato, m = await imagem(c.f, 'atlas', k); if (!m) return; m.colorSpace = THREE.NoColorSpace; m.generateMipmaps = true; U.uCont.value = m; U.uContC.value.set(c.x + DES.x, c.z + DES.z, c.l, c.a); invalidar(); };
