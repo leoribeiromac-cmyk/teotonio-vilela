@@ -313,7 +313,7 @@ export function criarMovimento({ gente, botao, camera, sol, ligada, invalidar, s
   /* chamada a cada volta do laço, antes de decidir se há quadro */
   function vigia(now, cine) {
     if (!gente) return; const p = camera.position;
-    if (!ligada()) { if (perto) { perto = false; pinta(); } para(); return; }
+    if (!ligada()) { ultPos = null; if (perto) { perto = false; pinta(); } para(); return; }
     if (!ultPos || ultPos.distanceToSquared(p) > .25) { ultPos = p.clone(); const [d, h] = gente.perto(p), k = perto ? 1.35 : 1, q = d < 60 * k && h < 14 * k; if (q !== perto) { perto = q; pinta(); } }
     if (!quer || !perto && !cine) { para(); return; }
     if (ult && now - ult < 32) return; const dt = ult ? Math.min(.12, (now - ult) / 1000) : .033; ult = now;
