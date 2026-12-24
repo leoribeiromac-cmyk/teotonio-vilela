@@ -669,10 +669,15 @@ function cobre(g, ctx, des) {
     const tem = (x, z) => { const i = Math.floor((x - des.x - x0) / L), j = Math.floor((z1 - (z - des.z)) / L); return i >= 0 && j >= 0 && i < W && j < H && a[j * W + i] > 0; };
     const desfaz = [ctx.mascara('Ent', tex, [x0 + des.x, z1 + des.z, W * L, H * L]), () => tex.dispose()];
     desfaz.push(ctx.semInstancias(['edi', 'ent', 'ilus'], tem));
-    {                                                                                          // casas de OSM juntas numa malha: some a casa que tem chão medido embaixo (corpo e esquadrias juntos: a conta é da casa, não da malha)
-      const L = [], q = new Map(); GRP.edi?.traverse(o => { if (o.isMesh && o.userData.faceB) L.push(o); });
-      for (const o of L) { const P = o.geometry.attributes.position, F = o.userData.faceB; for (let f = 0; f < F.length; f++) for (let k = 0; k < 3; k++) { const s = q.get(F[f]) || q.set(F[f], [0, 0]).get(F[f]); s[1]++; if (tem(P.getX(f * 3 + k), P.getZ(f * 3 + k))) s[0]++; } }
-      for (const o of L) { const P = o.geometry.attributes.position, F = o.userData.faceB, copia = P.array.slice(); let n = 0; for (let f = 0; f < F.length; f++) { const s = q.get(F[f]); if (s[0] > s[1] * .35) { n++; for (let k = 3; k < 9; k++) P.array[f * 9 + k] = P.array[f * 9 + k % 3]; } } if (n) { P.needsUpdate = true; desfaz.push(() => { P.array.set(copia); P.needsUpdate = true; }); } }
+    // casas do OSM (provisórias): sai a que tem chão medido embaixo e a que divide o lugar com uma casa medida (senão as duas aparecem encaixadas). A conta é pela área do
+    // telhado e é da casa inteira: corpo e esquadrias, que são malhas diferentes, saem juntos
+    {
+      const c = new Uint8Array(W * H), els = g.userData.api.elementos; g.traverse(o => { const E = o.isMesh && o.geometry.index && o.geometry.attributes.aEl; if (!E || o.userData.fantasma) return; const I = o.geometry.index.array, n = Math.min(I.length, o.geometry.drawRange.count), L = []; for (let i = 0; i < n; i += 3) if (els[E.getX(I[i])]?.tipo === 'edificacao') L.push(I[i], I[i + 1], I[i + 2]); if (L.length) pinta(o.geometry.attributes.position, L, o.matrix, c); });
+      const casa = (x, z) => { const i = Math.floor((x - des.x - x0) / L), j = Math.floor((z1 - (z - des.z)) / L); return i >= 0 && j >= 0 && i < W && j < H && c[j * W + i] > 0; };
+      const M = [], q = new Map(); GRP.edi?.traverse(o => { if (o.isMesh && o.userData.faceB) M.push(o); });
+      for (const o of M) { const P = o.geometry.attributes.position.array, F = o.userData.faceB; for (let f = 0, i = 0; f < F.length; f++, i += 9) { const ux = P[i + 3] - P[i], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vz = P[i + 8] - P[i + 2], A = Math.abs(ux * vz - uz * vx) / 2; if (A < .3) continue;
+        const s = q.get(F[f]) || q.set(F[f], [0, 0, 0]).get(F[f]), n = Math.min(400, Math.ceil(A / 3)); for (let k = 0; k < n; k++) { let a = (k * .7548777 + .37) % 1, b = (k * .5698403 + .61) % 1; if (a + b > 1) { a = 1 - a; b = 1 - b; } const x = P[i] + ux * a + vx * b, z = P[i + 2] + uz * a + vz * b, d = casa(x, z); s[0] += A / n; if (d) s[2] += A / n; if (d || tem(x, z)) s[1] += A / n; } } }
+      for (const o of M) { const P = o.geometry.attributes.position, F = o.userData.faceB, copia = P.array.slice(); let n = 0; for (let f = 0; f < F.length; f++) { const s = q.get(F[f]); if (s && (s[1] > s[0] * .35 || s[2] > s[0] * .1)) { n++; for (let k = 3; k < 9; k++) P.array[f * 9 + k] = P.array[f * 9 + k % 3]; } } if (n) { P.needsUpdate = true; desfaz.push(() => { P.array.set(copia); P.needsUpdate = true; }); } }
     }
     // a parede de solo que fecha a borda do modelo (laranja) sobra no meio do chão medido: sai onde ele existe
     GRP.ter?.traverse(o => {

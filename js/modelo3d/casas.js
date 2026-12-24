@@ -302,7 +302,7 @@ export function criarEdificacoes({ THREE, E, alta, rua, addInst }) {
             fachada(V, K, W, beira ? (grande && H > 5.5 && r() < .55 ? 'galpao' : 'loja') : 'casa', b.id + l.i + '|' + j, di, { peitoril: true });
             if (L > 3) { caixa(K, W, 0, H - .16, L, .2, -.17, .12, CIMENTO, di); caixa(K, W, 0, 0, .2, H - .16, 0, .07, cor.map(x => x * .62), di); if (H > 5.4 && r() < .7) caixa(K, W, .05, 3.0, L - .1, .14, 0, r() < .5 ? .95 : .3, CIMENTO, di); }
             if (r() < .6) caixa(K, W, L - .32, .1, .11, H - .5, 0, .11, [.75, .74, .7], di); }
-        } else { const q = r(), tipo = cru || q < .3 ? (q < .16 ? 2 : 1) : 0, cor = tipo === 2 ? BAIANO : tipo ? BLOCO : cor0.map(x => x * .9); sobe(l.a, l.c, b.z0, zt, cor, tipo, r()); if (l.L > 1.8) fachada(V, K, W0(0, l.L), 'lado', b.id + l.i, di, { pinta: beira ? .55 : .1, peitoril: true }); }
+        } else { const q = r(), tipo = cru || q < .3 ? (q < .16 ? 2 : 1) : 0, cor = tipo === 2 ? BAIANO : tipo ? BLOCO : cor0.map(x => x * .9); sobe(l.a, l.c, b.z0, zt, cor, tipo, r()); if (l.L > 1.8) fachada(V, K, W0(0, l.L), 'lado', b.id + l.i, di, { pinta: beira ? .55 : .1, peitoril: alta }); }
         sobe(l.c, l.a, zTelha - .1, zt, CIMENTO, 0, .1, -.15, l.N);   // a face de dentro da platibanda e a tampa dela
         if (!fr) caixa(K, W0(0, l.L), 0, H - .02, l.L, .05, -.17, .05, CIMENTO, di);
       }
