@@ -132,8 +132,8 @@ const RECEITA = {
     float bo = d2 - d1; vec4 n = texture2D(cN, q * .21), g = texture2D(cG, q * .31); float h = h12(id + 7.), w = fwidth(q.x) + fwidth(q.y), pe = smoothstep(.05, .13 + w, bo); vec3 pd = mix(vec3(.085, .082, .076), vec3(.215, .200, .172), h) * mix(vec3(1.), vec3(1.14, .98, .80), h12(id + 3.)); pd *= .62 + .62 * g.b + .3 * (n.g - .5); vec3 ma = vec3(.205, .195, .175) * (.75 + .5 * n.r);
     c = mix(ma * (.55 + .45 * smoothstep(.0, .05, bo)), pd, pe); chN = (r1 * -1.0 * smoothstep(.45, .1, bo) * .9 + (g.rg - .5) * .8) * pe * clamp(1.5 - w * 3., 0., 1.); c = mix(c, vec3(.040, .055, .024), .55 * smoothstep(.55, .80, n.b)); chR = .92;`,
   /* solo à vista: laterita em camadas, com torrão, raiz e veio claro */
-  solo: `vec3 N = nmundo(); vec2 q = parede(N); vec4 a = texture2D(cN, vec2(q.x / 17., q.y / 3.1)), b = texture2D(cN, q / 1.9 + .3), g = grao(q * .55, a.a); float t = clamp(texture2D(cN, vec2(q.x / 61. + .2, (q.y + (a.r - .5) * .9) / 4.7)).g * 1.5 - .25, 0., 1.); c = mix(vec3(.205, .082, .040), vec3(.300, .150, .076), t); c = mix(c, vec3(.165, .064, .034), .45 * smoothstep(.40, .75, b.r)); c *= .52 + .95 * g.b; c *= 1. + .30 * (b.g - .5) + .30 * (a.g - .5);
-    if (abs(N.y) < .7) { float su = texture2D(cN, vec2(q.x * .55, q.y * .06)).b; c *= 1. - .16 * smoothstep(.52, .80, su); chN.x += (su - .5) * .3; } chN = (g.rg - .5) * 1.5 + (b.rg - .5) * .5; chR = .97; if (N.y > .93) { vec4 k1, k2; c = concreto(vW.xz, .17, k1, k2); }`,
+  solo: `vec3 N = nmundo(); vec2 q = parede(N); vec4 a = texture2D(cN, vec2(q.x / 17., q.y / 3.1)), b = texture2D(cN, q / 1.9 + .3), g = grao(q * .55, a.a), pl = pele(q * .8, b.a); float t = clamp(texture2D(cN, vec2(q.x / 61. + .2, (q.y + (a.r - .5) * .9) / 4.7)).g * 1.5 - .25, 0., 1.); c = mix(vec3(.205, .082, .040), vec3(.300, .150, .076), t); c = mix(c, vec3(.165, .064, .034), .45 * smoothstep(.40, .75, b.r)); c *= (.80 + .34 * g.b) * (.62 + .76 * pl.b); c *= 1. + .30 * (b.g - .5) + .30 * (a.g - .5);
+    if (abs(N.y) < .7) { float su = texture2D(cN, vec2(q.x * .55, q.y * .06)).b; c *= 1. - .16 * smoothstep(.52, .80, su); chN.x += (su - .5) * .3; } chN = (g.rg - .5) * .55 + (pl.rg - .5) * 1.3; chR = .97; if (N.y > .93) { vec4 k1, k2; c = concreto(vW.xz, .17, k1, k2); }`,
   humus: `vec2 q = parede(nmundo()); vec4 b = texture2D(cN, q / 1.3), g = grao(q * .7, b.a); c = vec3(.050, .034, .021) * (.55 + .95 * g.b) * (1. + .5 * (b.r - .5)); chN = (g.rg - .5) * 1.5; chR = .98;`,
   /* camadas do pavimento na face do corte: y do atributo = profundidade dentro da camada (m) */
   c_cbuq: `vec2 q = parede(nmundo()); vec4 g = grao(q * 1.05, .2), n = texture2D(cN, q / 1.7); c = vec3(.040, .039, .037) * (.35 + 1.75 * g.b) * (1. + .3 * (n.r - .5)); c = mix(c, vec3(.011), .85 * linha(perto(vC.y, .04), .0022)); chN = (g.rg - .5) * 1.3; chR = .8;`,
@@ -168,7 +168,7 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
 
   /* Veste o material com a receita. A cópia (varredura do cinema, seção) leva a roupa junto:
      o clone() do three.js não copia o onBeforeCompile. */
-  const TINTA = nome => !alta || /ciclovia|tatil|solo|humus|c_subl|c_bgs|agua|pintura/.test(nome) ? '' : nome === 'asfalto' ? 'c *= vec3(.80, .90, 1.05);' : 'c *= vec3(.86, .95, 1.07);';   // a luz da Alta é mais quente que a do Leve: sem isto o cinza virava bege
+  const TINTA = nome => !alta ? '' : nome === 'ciclovia' ? 'c *= vec3(.62, .84, .90);' : /tatil|solo|humus|c_subl|c_bgs|agua|pintura/.test(nome) ? '' : nome === 'asfalto' ? 'c *= vec3(.80, .90, 1.05);' : 'c *= vec3(.70, .785, .90); chN *= .62;';   // a luz da Alta é mais quente que a do Leve: sem isto o cinza virava bege
   function veste(m, nome, { forca = 1 } = {}) {
     if (!RECEITA[nome]) return m;
     for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'aoMap']) if (nome !== 'agua') m[k] = null;
@@ -195,7 +195,7 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
       ob.call(m, sh, r); Object.assign(sh.uniforms, { cG2: U.cG, cN2: U.cN });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vChT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvChT = (modelMatrix * vec4(transformed, 1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vChT; uniform sampler2D cG2, cN2;')
-        .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 gn = normalize((vec4(vNormal, 0.) * viewMatrix).xyz); vec4 a = texture2D(cN2, vChT.xz / 13.), b = texture2D(cN2, vChT.xz / 2.1 + .3), g = texture2D(cG2, vChT.xz * .5); float k = smoothstep(.80, .60, gn.y + (a.r - .5) * .22 + (b.g - .5) * .16); vec3 s = mix(vec3(.200, .084, .042), vec3(.285, .145, .078), a.g) * (.60 + .8 * g.b) * (1. + .4 * (b.r - .5)); diffuseColor.rgb = mix(diffuseColor.rgb, s, k * .92); }`);
+        .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 gn = normalize((vec4(vNormal, 0.) * viewMatrix).xyz); vec4 a = texture2D(cN2, vChT.xz / 13.), b = texture2D(cN2, vChT.xz / 2.1 + .3), g = texture2D(cG2, vChT.xz * .5); float k = smoothstep(.80, .60, gn.y + (a.r - .5) * .22 + (b.g - .5) * .16); vec3 s = mix(vec3(.200, .084, .042), vec3(.285, .145, .078), a.g) * (.78 + .4 * g.b) * (1. + .5 * (b.r - .5)); diffuseColor.rgb = mix(diffuseColor.rgb, s, k * .92); }`);
     };
     m.customProgramCacheKey = () => (ck ? ck.call(m) : '') + '|solo'; m.needsUpdate = true; return m;
   }
