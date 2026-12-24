@@ -224,12 +224,12 @@ export function criarLonge(THREE, { saias, z, az = 0, alta = false, CID, ar, med
   for (const [a, b] of beira) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; let nx = dy / L, ny = -dx / L; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
     const f1 = Number.isFinite(z(mx + nx * .6, my + ny * .6)), f2 = Number.isFinite(z(mx - nx * .6, my - ny * .6)); if (f1 && f2) continue; if (f1) { nx = -nx; ny = -ny; }
     for (const q of [a, b]) { const k = K(q), v = nor.get(k) || { q, x: 0, y: 0, i: null }; v.x += nx * L; v.y += ny * L; nor.set(k, v); } }
-  const FILAS = [0, 4, 14, 34];
+  const FILAS = [0, 8, 34];
   for (const v of nor.values()) { const L = Math.hypot(v.x, v.y) || 1, nx = v.x / L, ny = v.y / L;
     v.i = FILAS.map((d, j) => { const x = v.q[0] + nx * d, y = v.q[1] + ny * d; if (!j) return poe(x, y, v.q[2], 0, 1); const [h, dd] = H(x, y), dentro = z(x, y); let hz = v.q[2] + (h - v.q[2]) * suave(0, 26, d) - .02 * j; if (Number.isFinite(dentro)) hz = Math.min(hz, dentro - 1.2); else if (dd < d * .55) hz -= .4; return poe(x, y, hz, d, 1 - suave(16, 60, dd)); }); }
   for (const [a, b] of beira) { const A = nor.get(K(a)), B = nor.get(K(b)); if (!A || !B) continue; for (let j = 0; j < FILAS.length - 1; j++) idx.push(A.i[j], B.i[j], A.i[j + 1], B.i[j], B.i[j + 1], A.i[j + 1]); }
   // 2) a malha: 12 m perto da obra, abrindo até 3,4 km
-  const linhas = (a0, a1) => { const v = []; for (let u = a0 - 130; u <= a1 + 130; u += 15) v.push(u); let p = 17; let l = v[0], h = v[v.length - 1]; const M = (a0 + a1) / 2; while (h - M < 3400) { p *= 1.2; h += p; l -= p; v.push(h); v.unshift(l); } return v; };
+  const linhas = (a0, a1) => { const v = []; for (let u = a0 - 130; u <= a1 + 130; u += 16) v.push(u); let p = 18; let l = v[0], h = v[v.length - 1]; const M = (a0 + a1) / 2; while (h - M < 3400) { p *= 1.27; h += p; l -= p; v.push(h); v.unshift(l); } return v; };
   const X = linhas(x0, x1), Y = linhas(y0, y1); if (medido) { X.push(md[0], md[0] + .31, md[2] - .31, md[2]); Y.push(md[1], md[1] + .31, md[3] - .31, md[3]); X.sort((a, b) => a - b); Y.sort((a, b) => a - b); }
   const b0 = pos.length / 3;
   for (const y of Y) for (const x of X) { const [h, d] = H(x, y), dentro = z(x, y); let hz = h; if (Number.isFinite(dentro)) hz = Math.min(h, dentro) - 7; else hz -= 1.6 * (1 - suave(16, 36, d)); poe(x, y, hz, d, Number.isFinite(dentro) && d > 13 ? -1 : 1 - suave(16, 60, d)); }
@@ -251,7 +251,7 @@ export function criarLonge(THREE, { saias, z, az = 0, alta = false, CID, ar, med
   // 3) o que tem altura: casas e copas (cidade.js); junto da avenida, algumas árvores da peça do verde (arvores), que o visor planta
   const livre = (x, y) => !mundo.ocupado(x, y) && !noMedido(x, y, -6);
   const volumes = CID.levantar(THREE, { plano, ar: mundo, H: (x, y) => { const m = z(x, y); return Number.isFinite(m) ? m : H(x, y)[0]; }, livre, eixo, copaTex: tM, alta });
-  const arv = []; for (let i = 0; i < 9000 && arv.length < (alta ? 420 : 150); i++) { const a = rnd() * 6.283, d = 12 + rnd() * 60, q = am[(rnd() * am.length) | 0], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (mundo.classe(x, y) === 1 || !livre(x, y) || Number.isFinite(z(x, y))) continue; arv.push({ sp: rnd() < .6 ? '_exist' : '_gen', p: [x, y, H(x, y)[0] - .1], H: 6 + rnd() * 5, cr: 2.6 + rnd() * 2, rot: rnd() * 6.28 }); }
+  const arv = []; for (let i = 0; i < 9000 && arv.length < (alta ? 420 : 40); i++) { const a = rnd() * 6.283, d = 10 + rnd() * 45, q = am[(rnd() * am.length) | 0], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (mundo.classe(x, y) === 1 || !livre(x, y) || Number.isFinite(z(x, y))) continue; arv.push({ sp: rnd() < .6 ? '_exist' : '_gen', p: [x, y, H(x, y)[0] - .1], H: 6 + rnd() * 5, cr: 2.6 + rnd() * 2, rot: rnd() * 6.28 }); }
   return { chao, volumes, unis, arvores: arv, info: { disc: 'Ilustrativo', t: 'Arredores (ilustrativo)', rows: [['Observação', 'ruas, lotes, casas e copas desenhados só para dar contexto — não é levantamento nem projeto'], ['Relevo e ocupação', ar ? 'supostos: onde é bairro, mata ou campo segue o entorno do modelo' : 'supostos, a partir da borda do modelo']], src: 'modelo' } };
 }
 

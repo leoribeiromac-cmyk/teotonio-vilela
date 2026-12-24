@@ -844,7 +844,7 @@ const TRECHOS = (M.trechos || []).filter(t => t && t.pos && t.tgt);
   ts.addEventListener('change', () => { const t = TRECHOS[+ts.value]; if (ts.value === '' || !t) return; pressView(null); flyTo(V(...t.pos), V(...t.tgt)); }); }
 
 // ---------- picking + readout
-const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
+const ray = new THREE.Raycaster(); ray.layers.enable(1); const ndc = new THREE.Vector2();
 const info = $('info');
 function infoOf(o, iid) { if (o.userData.infos) return iid != null ? o.userData.infos[iid] : null; let x = o; while (x && !x.userData.info) x = x.parent; return x ? x.userData.info : null; }
 function showInfo(I) {
@@ -2088,8 +2088,17 @@ if (PARAMS.get('cine') === '1') {
     return true;
   };
 }
+/* Miudeza: de longe, com a pista opaca, o tubo enterrado e a pessoa de 4 px não aparecem, mas custavam 90 mil
+   triângulos por quadro. Vão para a faixa 1 das `layers`, que a câmera só enxerga de perto (o toque e a busca, sempre). */
+let miudo = [], miudoVer = -1, miudoOn = null;
+function miudeza() {
+  if (miudoVer !== tileVer) { miudoVer = tileVer; miudo = []; for (const id of ['dre', 'ilus']) GRP[id]?.traverse(o => { if (o.isMesh && (/^dre:mob_tubo/.test(o.name) || o.material.name === 'roupa')) { o.layers.set(1); miudo.push(o); } }); }
+  const on = camera.position.y < 130 || camera.position.distanceTo(controls.target) < 380 || +$('opac').value < 100 || !!corteLigado || !!renderer.clippingPlanes.length;
+  if (on !== miudoOn) { miudoOn = on; camera.layers[on ? 'enable' : 'disable'](1); if (on) invalidarSombra(); }
+}
 // tudo o que o laço faz antes de desenhar um quadro (o gravador chama o mesmo)
 function prepararQuadro(now) {
+  miudeza();
   sky.position.copy(camera.position); updSun();
   if (GENTE && GRP.ilus.visible) GENTE.dividir(camera);
   camera.getWorldDirection(_d); const bearing = Math.atan2(_d.x, -_d.z); needle.setAttribute('transform', `rotate(${-bearing * 180 / Math.PI})`);

@@ -66,9 +66,9 @@ export function planejar(az) {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = (i + .5 + (r() - .5) * .75) * P / 4, y = (j + .5 + (r() - .5) * .75) * P / 4; if (sitios.some(s => Math.hypot(mod(s[0] - x + P / 2) - P / 2, mod(s[1] - y + P / 2) - P / 2) < 190)) continue; sitios.push([x, y, r() * Math.PI]); }
   sitios.forEach(([sx, sy, a], n) => {
     let D = [[sx - 480, sy - 480], [sx + 480, sy - 480], [sx + 480, sy + 480], [sx - 480, sy + 480]];
-    sitios.forEach(([tx, ty], m) => { for (const ox of [-P, 0, P]) for (const oy of [-P, 0, P]) { if (m === n && !ox && !oy) continue; const dx = tx + ox - sx, dy = ty + oy - sy, d = Math.hypot(dx, dy); if (d < 960 && D.length) D = cortar(D, dx / d, dy / d, (sx * dx + sy * dy) / d + d / 2 - 6.5); } });
+    sitios.forEach(([tx, ty], m) => { for (const ox of [-P, 0, P]) for (const oy of [-P, 0, P]) { if (m === n && !ox && !oy) continue; const dx = tx + ox - sx, dy = ty + oy - sy, d = Math.hypot(dx, dy); if (d < 960 && D.length) D = cortar(D, dx / d, dy / d, (sx * dx + sy * dy) / d + d / 2 - 5); } });
     const ca = Math.cos(a), sa = Math.sin(a), M = (u, v) => [sx + u * ca - v * sa, sy + u * sa + v * ca], dentro = p => { let s = 0; for (let i = 0; i < D.length; i++) { const A = D[i], B = D[(i + 1) % D.length], c = (B[0] - A[0]) * (p[1] - A[1]) - (B[1] - A[1]) * (p[0] - A[0]); if (c < 0) return false; } return true; };
-    for (let v = -470; v < 470;) { const hq = 40 + r() * 14;
+    for (let v = -470; v < 470;) { const hq = 36 + r() * 13;
       for (let u = -470 + r() * 40; u < 470;) { const wq = 62 + r() * 74; let Q = [M(u, v), M(u + wq, v), M(u + wq, v + hq), M(u, v + hq)]; for (let i = 0; i < D.length && Q.length; i++) { const A = D[i], B = D[(i + 1) % D.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; Q = cortar(Q, (B[1] - A[1]) / L, -(B[0] - A[0]) / L, ((B[1] - A[1]) * A[0] - (B[0] - A[0]) * A[1]) / L); }
         if (Q.length > 2 && area(Q) > 420) {
           const uso = r(); quadras.push(Q);
@@ -78,7 +78,7 @@ export function planejar(az) {
             const q = [M(x, y0), M(x + l2, y0), M(x + l2, y0 + s * fd), M(x, y0 + s * fd)]; if (!q.every(dentro)) { x += l; continue; }
             const vazio = r() < .055; lotes.push({ q, tom: r(), piso: vazio ? 0 : r() < .62 ? 1 : 0 });
             if (!vazio) {
-              const k = r(), tipo = grande ? 2 : k < .47 ? 0 : k < .90 ? 1 : 2, rec = grande ? 1 + r() * 4 : r() < .45 ? r() * .8 : 2 + r() * 3.5, pf = Math.min(fd - rec - .5, grande ? 16 : 7 + r() * 8.5), and = tipo === 2 ? 1 : r() < (tipo === 1 ? .62 : .28) ? 2 : 1;
+              const k = r(), tipo = grande ? 2 : k < .56 ? 0 : k < .88 ? 1 : 2, rec = grande ? 1 + r() * 4 : r() < .55 ? r() * .8 : 1.5 + r() * 3, pf = Math.min(fd - rec - .5, grande ? 16 : 8 + r() * 8), and = tipo === 2 ? 1 : r() < (tipo === 1 ? .62 : .28) ? 2 : 1;
               const h = (grande ? 5.2 + r() * 2 : and * 2.85 + (tipo === 1 && r() < .16 ? 2.7 : 0) + r() * .35), c = M(x + l2 / 2, y0 + s * (rec + pf / 2));
               casas.push({ x: c[0], y: c[1], a: a + (lado ? Math.PI : 0), l: l2 - (r() < .7 ? .12 : .9), p: pf, h, tipo, cor: r(), tel: r(), s: r() });
               // edícula ou puxadinho no fundo do lote
@@ -88,8 +88,8 @@ export function planejar(az) {
             if (r() < .10) { const e = M(x, y0 - s * .9); verdes.push([e[0], e[1], 1.4 + r() * 1.3]); }
             x += l; }
         }
-        u += wq + 7.5 + (r() < .12 ? 5 : 0); }
-      v += hq + 8; }
+        u += wq + 6 + (r() < .12 ? 5 : 0); }
+      v += hq + 6.4; }
   });
   for (const c of casas) { const [x, y] = onda(c.x, c.y), [x2, y2] = onda(c.x + Math.cos(c.a), c.y + Math.sin(c.a)); c.a = Math.atan2(y2 - y, x2 - x); c.x = x; c.y = y; }
   for (const t of verdes) { const q = onda(t[0], t[1]); t[0] = q[0]; t[1] = q[1]; }
@@ -99,7 +99,7 @@ export function planejar(az) {
 /* as cores (lineares) de parede e de telhado que uma casa sorteia */
 const PAREDE = ['#e6e0d2', '#d8c9a8', '#cfa98a', '#b9b6ae', '#a9a59b', '#c9d0cc', '#b5714f', '#d6b36a', '#9fb1a4', '#8f9aa3', '#e9e6e0', '#a86a4e', '#c4beb0', '#b0a48f'];
 const CERAM = ['#8a4a32', '#7a3f2b', '#99583b', '#6b3b2b', '#a36a49', '#7f5140'], FIBRO = ['#8b8a85', '#76756f', '#9c9b94', '#686964', '#a7a59c'], ZINCO = ['#a9b0b4', '#8f979b', '#b9bcbb', '#6f8496', '#8c5a49'], LAJE = ['#8e8b83', '#7b7973', '#a19d93', '#6c6b66', '#94897a'];
-const telhadoDe = c => { const L = c.tipo === 0 ? (c.tel < .66 ? CERAM : FIBRO) : c.tipo === 1 ? LAJE : ZINCO, k = c.tel * 97.3 % 1; return L[k * L.length | 0]; };
+const telhadoDe = c => { const L = c.tipo === 0 ? (c.tel < .74 ? CERAM : FIBRO) : c.tipo === 1 ? LAJE : ZINCO, k = c.tel * 97.3 % 1; return L[k * L.length | 0]; };
 
 /* a planta em duas imagens: MASCARA (R asfalto, G calçada e quintal cimentado, B tom do lote; o traço é afiado no
    material, então serve de perto) e COR (como a foto do alto veria, com telhado e sombra; serve de longe) */
@@ -149,11 +149,11 @@ export const GLSL = `
     if (bai > .01) {
       vec2 q = p / ${f(P)}; vec4 m = texture2D(uPlM, q); vec2 w = max(fwidth(q) * ${f(P)} * .55, vec2(.12)); float e = clamp(max(w.x, w.y) * .55, .10, .5);
       float rua = smoothstep(.5 - e, .5 + e, m.r), cim = smoothstep(.5 - e, .5 + e, m.g) * (1. - rua), t = m.b;
-      vec3 asf = mix(vec3(.064, .064, .066), vec3(.115, .112, .106), n2 * .55 + n3 * .3 + n4 * .15 * perto); asf *= mix(1., .74, smoothstep(.62, .66, ciN(p * .19 + 60.)) * .8);
+      vec3 asf = mix(vec3(.072, .068, .063), vec3(.128, .119, .106), n2 * .55 + n3 * .3 + n4 * .15 * perto); asf *= mix(1., .74, smoothstep(.62, .66, ciN(p * .19 + 60.)) * .8);
       vec3 pis = mix(mix(vec3(.30, .285, .255), vec3(.205, .195, .178), fract(t * 7.3)), vec3(.24, .155, .115), step(.82, fract(t * 13.7)) * .7) * (.72 + .36 * n3 + .20 * mix(.5, n4, perto));
       vec3 qui = t < .10 ? terra : mix(mix(verde, seco, fract(t * 5.1) * .75), terra, step(.70, fract(t * 9.7)) * .75) * (.75 + .5 * n3);
       vec3 b = mix(mix(qui, pis, cim), asf, rua); b = mix(b, terra * .8, smoothstep(.25, .5, m.r) * (1. - rua) * .35 * perto);   /* barro na sarjeta */
-      vec3 l = texture2D(uPlC, q).rgb * .86; b = mix(b, l, smoothstep(760., 940., length(p))); c = mix(c, b, bai);
+      vec3 l = texture2D(uPlC, q).rgb * .86; b = mix(b, l, smoothstep(700., 900., length(p))); c = mix(c, b, bai);
     }
     if (mata > .01) { vec3 a = texture2D(uCopa, p / 64.).rgb, b = texture2D(uCopa, p / 211. + .3).rgb; vec3 ma = mix(a, b, .4) * mix(vec3(.55, .60, .50), vec3(.95, .92, .62), n1 * .6 + n2 * .4); c = mix(c, ma * .80, mata); }
     return vec4(c, mata);
@@ -169,7 +169,7 @@ function caixa(topo) {   // paredes de uma caixa unitária (x −½..½, z −½
   return { P0, N, A, U, I };
 }
 function matCasa(THREE) {
-  const m = new THREE.MeshStandardMaterial({ roughness: .92, side: THREE.DoubleSide }); m.name = 'cidade';
+  const m = new THREE.MeshStandardMaterial({ roughness: .92, side: THREE.FrontSide }); m.name = 'cidade';
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aP; attribute vec2 aU; attribute vec4 aTel; varying float vP, vS; varying vec2 vM; varying vec3 vTel, vMu; varying float vHu;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 eE = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vP = aP; vS = aTel.a; vTel = aTel.rgb; float ei = aU.y > 1.5 ? aU.y - 2. : aU.y; vM = vec2((aU.x - .5) * (ei > .5 ? eE.z : eE.x), position.y * eE.y - 2.); vHu = eE.y - 2.; vMu = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz;');
@@ -177,7 +177,7 @@ function matCasa(THREE) {
       varying float vP, vS, vHu; varying vec2 vM; varying vec3 vTel, vMu; float caG = .92;
       float caH(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float caN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(caH(i), caH(i + vec2(1, 0)), f.x), mix(caH(i + vec2(0, 1)), caH(i + vec2(1, 1)), f.x), f.y); }`)
-      .replace('#include <color_fragment>', `
+      .replace('#include <color_fragment>', `#include <color_fragment>
       { float dC = distance(vMu, cameraPosition), su = caN(vMu.xz * .7 + vMu.y * .5) * .6 + caN(vMu.xz * 2.7 + 5.) * .4;
         if (vP > .5) {   /* telhado: fiada e onda perto; mancha de limo e placa trocada em qualquer distância */
           diffuseColor.rgb = vTel; float ce = smoothstep(1.25, 1.6, vTel.r / max(vTel.b, .01)), u = vM.x, a = 1. - smoothstep(.25, .6, fwidth(u) / .24);
@@ -195,7 +195,7 @@ function matCasa(THREE) {
 }
 function copa(THREE, lobos, lados, sem) {   // meia bola amassada por lobo, sem fundo: só o que se vê de cima e de lado
   const r = sorte(sem), Q = [], N = [], C = [], I = [], R = ruido(sem + 1);
-  for (const [ox, oy, oz, s] of lobos) { const b = Q.length / 3, F = [[.98, -.30], [.72, .46]]; F.forEach(([q, y], k) => { for (let j = 0; j < lados; j++) { const a = (j + k * .5) / lados * TAU, m = s * (.80 + .42 * R(Math.cos(a) * 1.7 + ox * 3 + 9, Math.sin(a) * 1.7 + y * 2 + oz * 3 + 9)); Q.push(ox + Math.cos(a) * q * m, oy + y * m * .86, oz + Math.sin(a) * q * m); const l = Math.hypot(q, y + .25); N.push(Math.cos(a) * q / l, (y + .25) / l, Math.sin(a) * q / l); C.push(k ? .92 : .34); } });
+  for (const [ox, oy, oz, s] of lobos) { const b = Q.length / 3, F = [[.98, -.30], [.72, .46]]; F.forEach(([q, y], k) => { for (let j = 0; j < lados; j++) { const a = (j + k * .5) / lados * TAU, m = s * (.62 + .72 * R(Math.cos(a) * 1.7 + ox * 3 + 9, Math.sin(a) * 1.7 + y * 2 + oz * 3 + 9)); Q.push(ox + Math.cos(a) * q * m, oy + y * m * .86, oz + Math.sin(a) * q * m); const l = Math.hypot(q, y + .25); N.push(Math.cos(a) * q / l, (y + .25) / l, Math.sin(a) * q / l); C.push(k ? .92 : .34); } });
     Q.push(ox + (r() - .5) * .2 * s, oy + s * .86, oz + (r() - .5) * .2 * s); N.push(0, 1, 0); C.push(1.08); for (let j = 0; j < lados; j++) { const a = b + j, c = b + (j + 1) % lados, d = a + lados, e = c + lados; I.push(a, d, c, c, d, e); } for (let j = 0; j < lados; j++) I.push(b + lados + j, b + 2 * lados, b + lados + (j + 1) % lados); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Q, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aO', new THREE.Float32BufferAttribute(C, 1)); g.setIndex(I); return g;
 }
@@ -204,40 +204,45 @@ function matCopa(THREE, folha) {
   m.onBeforeCompile = s => { s.uniforms.uCopa = { value: folha };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aO; varying float vO; varying vec3 vMu;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = aO; vMu = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vO; varying vec3 vMu; uniform sampler2D uCopa;').replace('#include <color_fragment>', `#include <color_fragment>
-      { vec2 a = vMu.xz * .115 + vMu.y * vec2(.03, .05), b = vec2(vMu.x + vMu.z, vMu.y * 1.3) * .13; float d = distance(vMu, cameraPosition); float g = texture2D(uCopa, a).g, h = texture2D(uCopa, b + .4).g, k = texture2D(uCopa, a * 3.1).g; float t = g * .5 + h * .3 + k * .2; diffuseColor.rgb *= vO * (.28 + 4.6 * t); }`)
+      { float d = distance(vMu, cameraPosition), pe = 1. - smoothstep(320., 950., d); vec3 w = abs(normalize(cross(dFdx(vMu), dFdy(vMu)))); vec2 b = w.y > .5 ? vMu.xz : w.x > w.z ? vMu.zy + vMu.x * .3 : vMu.xy + vMu.z * .3;
+        float g = texture2D(uCopa, vMu.xz * .115).g, h = texture2D(uCopa, b * .13 + .4).g, k = texture2D(uCopa, b * .27).g, l = texture2D(uCopa, b * .71 + .7).g;
+        float t = g * .34 + h * .20 + mix(g, k * .6 + l * .4, pe) * .46; if (pe > .02 && abs(dot(normalize(vNormal), normalize(vViewPosition))) < pe * (.06 + .34 * smoothstep(.035, .10, l) + .26 * smoothstep(.035, .10, k))) discard;
+        float gr = texture2D(uCopa, vMu.xz * .037 + .2).g, tufo = smoothstep(.030, .085, g * .55 + h * .45);   // tufo de folha contra o vão escuro entre um e outro; e a cor muda de árvore em árvore
+        diffuseColor.rgb *= mix(vO * vO, 1., .06) * (.05 + 62. * t * t + .62 * tufo); diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.72, .84, .62), diffuseColor.rgb * vec3(1.34, 1.06, .42), smoothstep(.03, .10, gr)); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { float a = texture2D(uCopa, vMu.xz * .115 + vMu.y * vec2(.03, .05)).g, b = texture2D(uCopa, (vMu.xz + vec2(.7, 0.)) * .115 + vMu.y * vec2(.03, .05)).g, c = texture2D(uCopa, (vMu.xz + vec2(0., .7)) * .115 + vMu.y * vec2(.03, .05)).g; normal = normalize(normal + (viewMatrix * vec4(a - b, 0., a - c, 0.)).xyz * 5.); }`); };
-  m.customProgramCacheKey = () => 'cidade_copa2'; return m;
+      { float a = texture2D(uCopa, vMu.xz * .115).g, b = texture2D(uCopa, (vMu.xz + vec2(.7, 0.)) * .115).g, c = texture2D(uCopa, (vMu.xz + vec2(0., .7)) * .115).g; normal = normalize(normal * .8 + (viewMatrix * vec4(0., .35, 0., 0.)).xyz + (viewMatrix * vec4(a - b, 0., a - c, 0.)).xyz * 12.); }`); };
+  m.customProgramCacheKey = () => 'cidade_copa3'; return m;
 }
 
 /* plano: de planejar(); ar: arredor; H(x, y): cota do chão; livre(x, y): nada do modelo ali; eixo: pontos da avenida.
    Devolve as malhas (InstancedMesh), já em setores. */
 export function levantar(THREE, { plano, ar, H, livre, eixo, copaTex, alta }) {
-  const out = [], O = new THREE.Object3D(), cor = new THREE.Color(), r = sorte(77), RC = alta ? 1250 : 940, dist = (x, y) => { let d = 1e18; for (const e of eixo) d = Math.min(d, (e[0] - x) ** 2 + (e[1] - y) ** 2); return Math.sqrt(d); };
+  const out = [], O = new THREE.Object3D(), cor = new THREE.Color(), r = sorte(77), RC = alta ? 1250 : 860, dist = (x, y) => { let d = 1e18; for (const e of eixo) d = Math.min(d, (e[0] - x) ** 2 + (e[1] - y) ** 2); return Math.sqrt(d); };
   const cx = eixo.reduce((s, e) => s + e[0], 0) / eixo.length, cy = eixo.reduce((s, e) => s + e[1], 0) / eixo.length, setor = (x, y) => (x > cx ? 1 : 0) + (y > cy ? 2 : 0), nada = (x, y) => ar.classe(x, y) === BAIRRO && livre(x, y);
   // 1) casas
   const G = ['aguas', 'laje', 'galpao'].map(caixa), LC = G.map(() => [[], [], [], []]), cantos = [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]];
-  for (const c of plano.casas) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
-    const x = c.x + i * P, y = c.y + j * P; if (Math.hypot(x - cx, y - cy) > RC + 420) continue; const d = dist(x, y); if (d > RC || !nada(x, y)) continue; const ca = Math.cos(c.a), sa = Math.sin(c.a), K = cantos.map(([u, v]) => [x + u * c.l * ca - v * c.p * sa, y + u * c.l * sa + v * c.p * ca]); if (!K.every(k => nada(k[0], k[1]))) continue;
-    const z = K.map(k => H(k[0], k[1])), z0 = Math.min(...z), z1 = Math.max(...z); if (z1 - z0 > 5) continue; LC[c.tipo][setor(x, y)].push([x, y, z0 * .3 + z1 * .7, c, d]); }
+  // a casa que bate em alguma coisa do modelo tenta uma versão menor antes de deixar o lote vazio
+  for (const c0 of plano.casas) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const e of [1, .62, .4]) { const c = e < 1 ? { ...c0, l: Math.max(4.2, c0.l * e), p: Math.max(4.5, c0.p * e) } : c0;
+    const x = c.x + i * P, y = c.y + j * P; if (Math.hypot(x - cx, y - cy) > RC + 420) continue; const d = dist(x, y); if (d > RC - 70 || !nada(x, y)) continue; const ca = Math.cos(c.a), sa = Math.sin(c.a), K = cantos.map(([u, v]) => [x + u * c.l * ca - v * c.p * sa, y + u * c.l * sa + v * c.p * ca]); if (!K.every(k => nada(k[0], k[1]))) continue;
+    const z = K.map(k => H(k[0], k[1])), z0 = Math.min(...z), z1 = Math.max(...z); if (z1 - z0 > 5) continue; LC[c.tipo][setor(x, y)].push([x, y, z0 * .3 + z1 * .7, c, d]); break; }
   const mC = matCasa(THREE), tel = new THREE.Color();
   G.forEach((g, t) => LC[t].forEach(L => { if (!L.length) return; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(g.P0, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(g.N, 3)); q.setAttribute('aP', new THREE.Float32BufferAttribute(g.A, 1)); q.setAttribute('aU', new THREE.Float32BufferAttribute(g.U, 2)); q.setIndex(g.I);
     const T = new Float32Array(L.length * 4), im = new THREE.InstancedMesh(q, mC, L.length); q.setAttribute('aTel', new THREE.InstancedBufferAttribute(T, 4));
-    L.forEach(([x, y, z, c], i) => { O.position.set(x, z - 2, -y); O.rotation.set(0, c.a, 0); O.scale.set(c.l, c.h + 2, c.p); O.updateMatrix(); im.setMatrixAt(i, O.matrix); const crua = c.cor > .80; im.setColorAt(i, cor.set(crua ? (c.cor > .9 ? '#9c5a3e' : '#8d8a82') : PAREDE[c.cor / .8 * PAREDE.length | 0]).multiplyScalar(.78 + c.s * .2)); tel.set(telhadoDe(c)).multiplyScalar(.85 + c.s * .4); T.set([tel.r, tel.g, tel.b, c.s], i * 4); });
+    L.forEach(([x, y, z, c], i) => { O.position.set(x, z - 2, -y); O.rotation.set(0, c.a, 0); O.scale.set(c.l, c.h + 2, c.p); O.updateMatrix(); im.setMatrixAt(i, O.matrix); const crua = c.cor > .80; im.setColorAt(i, cor.set(crua ? (c.cor > .9 ? '#9c5a3e' : '#8d8a82') : PAREDE[c.cor / .8 * PAREDE.length | 0]).multiplyScalar(.62 + c.s * .26)); tel.set(telhadoDe(c)).multiplyScalar(c.tipo === 1 ? .48 + c.s * .3 : .72 + c.s * .4); T.set([tel.r, tel.g, tel.b, c.s], i * 4); });
     im.name = 'cidade'; im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); out.push(im); }));
   // 2) caixas-d'água das lajes mais perto
   const tq = []; LC[1].flat().forEach(([x, y, z, c, d]) => { if (d < 330 && c.s < .55 && c.h > 2.8) tq.push([x + Math.cos(c.a) * c.l * .22, y + Math.sin(c.a) * c.l * .22, z + c.h - .15, c.s]); });
   if (tq.length) { const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(.62, .52, 1.05, 7).translate(0, .5, 0), new THREE.MeshStandardMaterial({ roughness: .6 }), tq.length); tq.forEach((t, i) => { O.position.set(t[0], t[2], -t[1]); O.rotation.set(0, 0, 0); O.scale.setScalar(1); O.updateMatrix(); im.setMatrixAt(i, O.matrix); im.setColorAt(i, cor.set(t[3] < .38 ? '#2f5f9e' : '#a9a69c')); }); im.name = 'cidade'; im.castShadow = true; im.computeBoundingSphere(); out.push(im); }
   // 3) mata: perto da avenida, copa por copa; adiante, punhados que cobrem um quarteirão
-  const cp = [[], [], [], []], pn = [[], [], [], []], R = ruido(5), meio = alta ? 460 : 300, tom = (x, y) => R(x / 60 + 3, y / 60), limX = [cx - RC - 420, cx + RC + 420], limY = [cy - RC - 420, cy + RC + 420];
+  const cp = [[], [], [], []], pn = [[], [], [], []], R = ruido(5), meio = alta ? 460 : 235, tom = (x, y) => R(x / 60 + 3, y / 60), limX = [cx - RC - 420, cx + RC + 420], limY = [cy - RC - 420, cy + RC + 420];
   const semeia = (passo, f2) => { for (let y = limY[0]; y < limY[1]; y += passo) for (let x = limX[0]; x < limX[1]; x += passo) { const X = x + (r() - .5) * passo * .95, Y = y + (r() - .5) * passo * .95, q = r(), s = r(); if (ar.classe(X, Y) !== MATA && !(ar.classe(X, Y) === CAMPO && q < .06 && passo < 12)) continue; if (Math.hypot(X - cx, Y - cy) > RC + 420) continue; f2(X, Y, dist(X, Y), q, s); } };
-  semeia(8.2, (x, y, d, q, s) => { if (d > meio || ar.ocupado(x, y)) return; const R0 = 3.9 + q * q * 3.4; cp[setor(x, y)].push([x, y, H(x, y), R0, 5.5 + s * 6.5, s, tom(x, y)]); });
-  semeia(25, (x, y, d, q, s) => { if (d <= meio - 6 || d > RC || ar.ocupado(x, y)) return; pn[setor(x, y)].push([x, y, H(x, y), 13.5 + q * 5, 7 + s * 5, s, tom(x, y)]); });
+  semeia(8.2, (x, y, d, q, s) => { if (d > meio || ar.ocupado(x, y)) return; const R0 = 3.6 + q * q * 4.2; cp[setor(x, y)].push([x, y, H(x, y), R0, 5.5 + s * 6.5, s, tom(x, y)]); });
+  semeia(alta ? 27 : 32, (x, y, d, q, s) => { if (d <= meio - 6 || d > RC || ar.ocupado(x, y)) return; pn[setor(x, y)].push([x, y, H(x, y), (alta ? 15 : 17.5) + q * 5, 7 + s * 5, s, tom(x, y)]); });
   // árvore de quintal e de rua
-  for (const [vx, vy, vr] of plano.verdes) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = vx + i * P, y = vy + j * P, d = dist(x, y); if (d < (alta ? 700 : 480) && nada(x, y)) { const s = (vr * 7.7) % 1; cp[setor(x, y)].push([x, y, H(x, y), vr * 1.35, 2.6 + s * 2.4, s, .5]); } }
-  const g1 = copa(THREE, [[0, 0, 0, 1]], 6, 3), g2 = copa(THREE, [[0, .10, 0, .62], [.66, -.05, .28, .50], [-.42, 0, .60, .54], [-.30, -.02, -.60, .56]], 6, 8), mK = matCopa(THREE, copaTex);
+  for (const [vx, vy, vr] of plano.verdes) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = vx + i * P, y = vy + j * P, d = dist(x, y); if (d < (alta ? 700 : 360) && nada(x, y)) { const s = (vr * 7.7) % 1; cp[setor(x, y)].push([x, y, H(x, y), vr * 1.35, 2.6 + s * 2.4, s, .5]); } }
+  const g1 = copa(THREE, [[0, 0, 0, 1]], 6, 3), g2 = copa(THREE, [[0, .10, 0, .62], [.66, -.05, .28, .50], [-.42, 0, .60, .54], [-.30, -.02, -.60, .56]], 5, 8), mK = matCopa(THREE, copaTex);
   for (const [L4, g] of [[cp, g1], [pn, g2]]) for (const L of L4) { if (!L.length) continue; const im = new THREE.InstancedMesh(g, mK, L.length);
-    L.forEach(([x, y, z, R0, al, s, tm], i) => { const punhado = g === g2; O.position.set(x, z + al * (punhado ? .72 : 1), -y); O.rotation.set(0, s * 40, 0); O.scale.set(R0, R0 * (punhado ? .55 : .74 + s * .3), R0 * (.86 + (s * 13 % 1) * .3)); O.updateMatrix(); im.setMatrixAt(i, O.matrix); const k = s * 17 % 1, flor = !punhado && k > .985; im.setColorAt(i, flor ? cor.setRGB(.42, .27, .03) : cor.setHSL(.215 + tm * .075 + k * .03, .46 - tm * .10, .085 + k * .045 + tm * .02)); });
+    L.forEach(([x, y, z, R0, al, s, tm], i) => { const punhado = g === g2; O.position.set(x, z + al * (punhado ? .72 : 1), -y); O.rotation.set(0, s * 40, 0); O.scale.set(R0, R0 * (punhado ? .55 : .54 + s * .34), R0 * (.86 + (s * 13 % 1) * .3)); O.updateMatrix(); im.setMatrixAt(i, O.matrix); const k = s * 17 % 1, flor = !punhado && k > .992; im.setColorAt(i, flor ? cor.setRGB(.42, .27, .03) : cor.setHSL(.215 + tm * .075 + k * .03, .46 - tm * .10, .085 + k * .045 + tm * .02)); });
     im.name = 'cidade_copa'; im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); out.push(im); }
   return out;
 }
