@@ -473,7 +473,7 @@ const SURFINFO = {
   passeio: ['Urbanismo', 'Passeio de concreto', [['Revestimento', 'concreto fck ≥ 20 MPa, 7 cm'], ['Lastro', 'brita 5 cm'], ['Caimento', '2% para a guia']], '5P-151 · GEOMETRICO ATUAL (H-PASSEIO)'],
   plataforma: ['Urbanismo', 'Plataforma de embarque de ônibus', [['Revestimento', 'concreto']], 'GEOMETRICO ATUAL · 5P-105'],
   grama: ['Paisagismo', 'Forração – grama São Carlos', [], '5L-105'],
-  rampa: ['Acessibilidade', 'Rampa / rebaixo de calçada', [['Material', 'concreto moldado in loco fck 20 MPa'], ['Rebaixo', 'pedestres: nível da sarjeta · veículos: 5 cm (adotado)']], 'DE-VM-TV-01-5U-00-104-H · 5L-105-2'],
+  rampa: ['Acessibilidade', 'Rampa / rebaixo de calçada', [['Material', 'concreto e = 7 cm sobre brita 5 cm · pedestres fck 15 MPa · veículos fck 20 MPa com tela Q92'], ['Rebaixo', 'pedestres: nível da sarjeta · veículos: 5 cm (adotado)']], 'DE-VM-TV-01-5U-00-101-H a 106-H'],
 };
 const SURFGRP = { asfalto: 'pav', sarjeta: 'geo', rigido: 'pav', ciclovia: 'urb', passeio: 'urb', plataforma: 'urb', grama: 'pai', rampa: 'urb' };
 const SKINFO = { cmagro: 'Base de concreto magro da sarjeta (10 cm)', cbuq: 'CBUQ – concreto asfáltico (3 × 4 cm)', bgtc: 'BGTC – brita graduada tratada com cimento (20 cm)', bgs: 'BGS – brita graduada simples', ccr: 'CCR – concreto compactado com rolo (12 cm)', concreto: 'Concreto', brita: 'Lastro de brita (5 cm)', subleito: 'Subleito compactado (0,60 m)', solo: 'Solo natural', humus: 'Camada vegetal' };

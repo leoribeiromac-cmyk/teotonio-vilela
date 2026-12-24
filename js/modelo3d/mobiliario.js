@@ -192,7 +192,7 @@ export function montar(ctx) {
   const postes = feat('postes').filter(p => p && p.p);
   { const porBraco = new Map(); for (const p of postes) { const nb = (+p.bracos || 1) >= 2 ? 2 : 1; if (!porBraco.has(nb)) porBraco.set(nb, []); porBraco.get(nb).push(p); }
     for (const [nb, list] of porBraco) {
-      const infos = list.map(p => ({ disc: 'Iluminação pública', t: 'Poste de iluminação – LED', rows: [...(p.tipo ? [['Tipo', p.tipo]] : []), ['Braço', `${p.bracos ?? 1} · azimute ${fmt(p.az || 0, 1)}°`], ['Altura', '9 m (adotada – não consta)'], ['Fiação', 'ilustrativa – não consta no projeto'], ...ajRow(p)], src: 'ILUMINA COM SPTRANS.dwg (Enel)' }));
+      const infos = list.map(p => ({ disc: 'Iluminação pública', t: 'Poste de iluminação – LED', rows: [...(p.tipo ? [['Tipo', p.tipo]] : []), ...(p.lum ? [['Unidade', p.lum]] : []), ['Braço', `${p.bracos ?? 1} · azimute ${fmt(p.az || 0, 1)}°`], ['Altura', '9 m (adotada: a prancha não escreve a altura)'], ['Fiação', 'ilustrativa – não consta no projeto'], ...ajRow(p)], src: 'ILUMINA COM SPTRANS.dwg (Enel)' }));
       posteLuz(nb).forEach(([geo, m, sombra], j) => { const im = new THREE.InstancedMesh(geo, m, list.length); list.forEach((p, k) => im.setMatrixAt(k, instMatrix(p.p, bearingRot(p.az || 0)))); im.castShadow = sombra; im.receiveShadow = sombra; im.computeBoundingSphere(); addInst('ilu', im, infos, j === 0); });
     } }
   /* fiação em catenária, poste a poste, de cada lado da avenida: ILUSTRATIVA (a ficha do poste diz) */
