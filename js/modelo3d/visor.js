@@ -468,7 +468,7 @@ const SOLID = {
   guia: MAT.guia, barreira: MAT.barreira, muro: MAT.muroE, dren: MAT.dren, tampa: MAT.tampaBL, grelha: MAT.grelha, muroD: MAT.muroE, rampa: MAT.rampa,
   vazio: new THREE.MeshBasicMaterial({ color: 0x0b0c0d, side: THREE.DoubleSide }),
 };
-{ const m = MOBI.materiaisBoca({ THREE }); SOLID.grelha = MAT.grelha = m.grelha; SOLID.tampa = MAT.tampaBL = m.tampa; }   // grelha e tampa da boca de lobo
+{ const m = MOBI.materiaisBoca({ THREE }); SOLID.grelha = MAT.grelha = m.grelha; SOLID.tampa = MAT.tampaBL = m.tampa; MOBI.aFrente(SOLID.vazio, .06); }   // grelha e tampa da boca de lobo
 // ---------- córrego: pedra argamassada (bacia / dissipador) and a low water sheet with moving ripples
 TX.pedra = canvasTex(512, (g, S) => { g.fillStyle = '#8e8a80'; g.fillRect(0, 0, S, S); const r = rng(61), n = 9, c = S / n;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const cx = (i + .5 + (r() - .5) * .5) * c, cy = (j + .5 + (r() - .5) * .5) * c, k = 7 + (r() * 3 | 0), rad = c * (.42 + r() * .1), t = 70 + r() * 45, h = r();

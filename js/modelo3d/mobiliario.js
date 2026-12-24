@@ -91,7 +91,7 @@ function fazAtlas(THREE, C) {
 
 /* peça chata rente ao pavimento (tampão, grelha): o piso é inclinado e a cobria em parte. O vértice anda alguns
    centímetros em direção ao olho, pela linha de visada: na tela não sai do lugar, e a cota dela não muda. */
-function aFrente(m, d) {
+export function aFrente(m, d) {
   m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
     mvPosition.xyz *= 1. - min(.5, ${d.toFixed(3)} / max(length(mvPosition.xyz), .01) * (1. + length(mvPosition.xyz) * .02)); gl_Position = projectionMatrix * mvPosition;`); };
   m.customProgramCacheKey = () => 'frente' + d; return m;
@@ -175,7 +175,7 @@ export function montar(ctx) {
 
   /* ---------- POSTES DE ILUMINAÇÃO: concreto, braço curvo, luminária LED ---------- */
   const posteLuz = nb => { const H = 9, s = saco();
-    s.p('peca', cil(.075, .145, H, S(16, 10), 0, H / 2, 0), CONC); s.p('peca', cil(.30, .34, .06, S(16, 10), 0, .03, 0), 0x9d998e);
+    s.p('peca', cil(.075, .145, H, S(16, 9), 0, H / 2, 0), CONC); s.p('peca', cil(.30, .34, .06, S(16, 10), 0, .03, 0), 0x9d998e);
     s.p('peca', cil(.147, .147, .22, S(16, 10), 0, 1.5, 0), 0x8d897f);   // anel da plaqueta
     for (const y of [7.6, 7.25, 6.35]) s.p('peca', cil(.115 + (7.6 - y) * .008, .115 + (7.6 - y) * .008, .05, 10, 0, y, 0), 0x596064);
     for (const x of [-.13, .13]) for (const y of [7.6, 7.25]) s.p('peca', cil(.035, .045, .09, 6, x, y, 0), 0x6d3a26);   // isolador de roldana
@@ -351,15 +351,15 @@ export function montar(ctx) {
     const im = new THREE.InstancedMesh(s.geo('peca'), MT.peca, list.length); list.forEach((p, k) => im.setMatrixAt(k, instMatrix(p.p, bearingRot(axisBearing(p.p[0], p.p[1]) + 90)))); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere();
     addInst('exi', im, list.map(p => ({ disc: 'Cadastro existente', t: `Poste existente ${p.id || ''}`.trim(), rows: [['Tipo', p.tipo || '—'], ['Altura', '9 m (adotada)'], ['Cruzeta', 'ilustrativa']], src: 'Levantamento 5T (POSTE)' }))); } }
 
-  /* ---------- TUBOS: ponta e bolsa a cada 2 m, parede com espessura, boca escura ---------- */
+  /* ---------- TUBOS: ponta e bolsa a cada 2,5 m, parede com espessura, boca escura ---------- */
   const TUBOS = ((M.dren || {}).tubos || []).filter(t => t && t.a && t.b);
   for (const t of TUBOS) {
-    const A = V(...t.a), B = V(...t.b), d = B.clone().sub(A), L = d.length(), ri = t.d / 2, ro = ri + (t.wall || .08), n = S(28, 16), pos = [], nor = [], col = [];
+    const A = V(...t.a), B = V(...t.b), d = B.clone().sub(A), L = d.length(), ri = t.d / 2, ro = ri + (t.wall || .08), n = S(28, 14), pos = [], nor = [], col = [];
     const C1 = new THREE.Color(0x8c887d), C2 = new THREE.Color(0xa19d91), C3 = new THREE.Color(0x07080a);
     const faixa = (y0, r0, y1, r1, ca, cb, dentro) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, dy = y1 - y0, dr = r1 - r0, q = Math.hypot(dy, dr) || 1, nr = dy / q, ny = -dr / q, sg = dentro ? -1 : 1;
       const pt = (an, y, r, c) => [Math.cos(an) * r, y, Math.sin(an) * r, sg * Math.cos(an) * nr, sg * ny, sg * Math.sin(an) * nr, c]; const p00 = pt(a, y0, r0, ca), p01 = pt(b, y0, r0, ca), p10 = pt(a, y1, r1, cb), p11 = pt(b, y1, r1, cb);
       for (const p of dentro ? [p00, p01, p10, p01, p11, p10] : [p00, p10, p01, p01, p10, p11]) { pos.push(p[0], p[1], p[2]); nor.push(p[3], p[4], p[5]); col.push(p[6].r, p[6].g, p[6].b); } } };
-    const N = Math.max(1, Math.round(L / 2)), l = L / N, rb = ro * 1.13;
+    const N = Math.max(1, Math.round(L / 2.5)), l = L / N, rb = ro * 1.13;
     for (let k = 0; k < N; k++) { const y = -L / 2 + k * l; faixa(y, rb, y + .16, rb, C2, C2); faixa(y + .16, rb, y + .2, ro, C2, C1); faixa(y + .2, ro, y + l, ro, C1, C1); if (k) faixa(y, ro, y, rb, C3, C2); }   // a sombra da junta fica na face da bolsa
     faixa(-L / 2, ri, -L / 2, rb, C1, C2); faixa(L / 2, ro, L / 2, ri, C1, C1); const f = Math.min(L / 2, t.d * 1.6);
     faixa(-L / 2, ri, -L / 2 + f, ri, C1, C3, true); faixa(L / 2 - f, ri, L / 2, ri, C3, C1, true); faixa(-L / 2 + f, .001, -L / 2 + f, ri, C3, C3, true); faixa(L / 2 - f, ri, L / 2 - f, .001, C3, C3, true);
