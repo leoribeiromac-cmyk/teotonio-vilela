@@ -665,10 +665,10 @@ deixava um na GPU).
 o cabeçalho é o contrato; a declaração é o `modelo3d/<obra>/modulos.json`):
 escola em 4D, entorno medido. Cada um tem o seu arquivo, as suas camadas no
 painel e a sua ficha no toque e na busca; recebe a `data` da linha do tempo,
-abre quando a câmera ou o alvo chega perto da `caixa` dele e sai da memória a
+abre quando a câmera (ou o alvo, sem `soCamera`) chega perto da `caixa` dele e sai da memória a
 três raios dali. Módulo que quebra não derruba a avenida. O visor também é
-feito de peças (`chao`, `verde`, `vida`, `mobiliario`, `luz`): peça nova entra
-na `M3D_VISOR` do `tela.js`. Arquivo novo na pasta do modelo pede
+feito de peças (`chao`, `verde`, `vida`, `mobiliario`, `luz`, `cidade`,
+`casas`, `corte`, `abertura`): peça nova entra na `M3D_VISOR` do `tela.js`. Arquivo novo na pasta do modelo pede
 `ferramentas/modelo3d-listar.py`: o que está em `cel/` vai para o celular,
 `tex/` só para o modo Alta. `tests/modelo3d-modulos.ui.test.js`.
 
@@ -701,8 +701,21 @@ vale para obra sem entrada ali) em `luz.js`. As travas:
   mudam os três. O chão, a mata e as casas supostos do pacote (`SUPOSTOS`, no
   `entorno-real.js`) ficam escondidos.
 - **Imagem feita de foto só é pedida com a marca**: `fotos: true` no
-  `real.json` (ou `?fotos=1`), `imagens: true` no `index.json` da escola. O
-  repositório é público e não as tem; sem a marca, cada uma era um 404.
+  `real.json`, `imagens: true` no `index.json` da escola. As que estão no
+  repositório (público) são as revistas e retocadas uma a uma
+  (`modelo3d-retoque.py`); nova só com a mesma revisão. `?fotos=0` mostra o
+  visor sem elas (cor lisa), que tem de abrir sem erro.
+- **O celular baixa até 4,9 MB** para abrir e olhar as nove vistas em pé
+  (medido na rede). Imagem do entorno: `_m` (512 px) na abertura, `_g`
+  (1024 px) só com a câmera a poucos metros de quem a usa (`aproxima`), a
+  inteira só no Alta. A escola só desce com a CÂMERA perto (`soCamera`) ou no
+  botão. Trocou imagem ou `.bin`: `modelo3d-celular.py` por último e depois o
+  `modelo3d-listar.py` (o `q` de cada arquivo diz o que o Offline guarda).
+- **A rua anda só perto do chão** (`criarMovimento`, `vida.js`; botão
+  Movimento): de longe, pausada ou com a aba escondida não gasta quadro.
+  Pausar congela todos onde estão.
+- **A abertura e as miniaturas são fotos da cena** (`capa/`, `abertura.js`):
+  mudou a cena ou uma câmera, rode `ferramentas/modelo3d-capas.mjs` e o listar.
 - **Miudeza** (`miudeza`, visor.js): tubo enterrado e pessoa ficam na faixa 1
   das `layers` e saem do quadro na vista geral. O raio do toque enxerga as duas.
 - O relógio da apresentação espera o engasgo (`APRES.ult`): o corte é montado

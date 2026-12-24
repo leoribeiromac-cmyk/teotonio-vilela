@@ -34,9 +34,10 @@ async function visor(b, base) {
   const est = () => E(() => { const q = s => document.querySelector('#previsto ' + s), e = window.__mods.lista.find(e => e.def.id === 'escola'), c = window.__dbg.camera, el = document.getElementById('previsto');
     return { on: document.documentElement.classList.contains('prev-on') && !!el && !el.hidden, data: q('.quando strong span')?.textContent, dia: q('p .curto')?.textContent, faz: q('.faz')?.textContent, nota: q('.nota') && !q('.nota').hidden ? q('.nota').textContent : '',
       escola: e.api ? e.api.escola.dia : undefined, st: e.st, deslocada: !!(c.view && c.view.enabled), rdo: window.__dbg.GRP.rdo.visible, fot: window.__dbg.GRP.fot.visible, paineis: document.querySelectorAll('#previsto').length }; });
-  // árvores e carros que o previsto tira da frente: quantas peças repetidas estão com tamanho
+  // árvores que o previsto tira da frente: quantas peças repetidas estão com tamanho
   // (o tufo de capim fica de fora: nasce em volta da câmera, e a conta mudava só de ela andar)
-  const pecas = () => E(() => { window.__rdo.quadro(); let n = 0; for (const g of ['pai', 'ilus']) window.__dbg.GRP[g].traverse(o => { if (o.isInstancedMesh && !o.userData.tufo) for (let i = 0; i < o.count; i++) { const a = o.instanceMatrix.array, k = i * 16; if (a[k] || a[k + 1] || a[k + 2]) n++; } }); return n; });
+  // só as árvores: carro e pessoa agora somem ao longe quando a câmera anda, e a conta mudava sem o previsto mexer em nada
+  const pecas = () => E(() => { window.__rdo.quadro(); let n = 0; for (const g of ['pai', 'ilus']) window.__dbg.GRP[g].traverse(o => { if (o.isInstancedMesh && !o.userData.tufo && /^folhagem/.test(o.name || o.material.name)) for (let i = 0; i < o.count; i++) { const a = o.instanceMatrix.array, k = i * 16; if (a[k] || a[k + 1] || a[k + 2]) n++; } }); return n; });
 
   console.log('\n── desistir enquanto carrega ──');
   await E(() => { document.getElementById('modBtn_escola').click(); document.getElementById('modBtn_escola').click(); });

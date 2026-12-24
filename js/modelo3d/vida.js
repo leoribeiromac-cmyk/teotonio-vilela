@@ -156,7 +156,7 @@ class Grupo {
 /* ---------- quem vai onde ---------- */
 const CORES = [['#b4b9bc', 26], ['#dcdedc', 25], ['#101113', 19], ['#63686c', 14], ['#7d8387', 5], ['#8a0f10', 6], ['#16315f', 3], ['#4a1417', 1], ['#7d7566', 1]];   // o que se vê na rua: prata, branco, preto e cinza são quatro em cada cinco
 const TIPO = { pickup: 'picape', van: 'furgao', caminhao: 'cacamba' };
-const LANC = { hatch: [3.98, 1.72], sedan: [4.54, 1.76], suv: [4.27, 1.79], picape: [4.46, 1.74], furgao: [5.55, 2.02], cacamba: [8.2, 2.5], moto: [2.0, .85], onibus: [12.6, 2.55] };
+export const LANC = { hatch: [3.98, 1.72], sedan: [4.54, 1.76], suv: [4.27, 1.79], picape: [4.46, 1.74], furgao: [5.55, 2.02], cacamba: [8.2, 2.5], moto: [2.0, .85], onibus: [12.6, 2.55] };
 const ALT = { hatch: 1.47, sedan: 1.47, suv: 1.62, picape: 1.58, furgao: 2.46, cacamba: 2.9, moto: 1.6, onibus: 3.2 }, RAIO = { hatch: .305, sedan: .315, suv: .335, picape: .32, furgao: .34, cacamba: .52, moto: .305, onibus: .49 };
 const corDe = (r, L = CORES) => { let t = r * L.reduce((s, c) => s + c[1], 0); for (const c of L) { t -= c[1]; if (t <= 0) return c[0]; } return L[0][0]; };
 function frota(carros, onibus) {

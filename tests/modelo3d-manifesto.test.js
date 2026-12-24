@@ -122,7 +122,7 @@ ok('o import map aponta para o vendor/ (nada de CDN)', Object.values(imp).every(
 ok('three.js está no vendor', fs.existsSync(path.join(RAIZ, 'vendor/three/three.module.min.js')));
 ok('a vegetação do visor está em cel/ (vai para o celular)', ['folhas', 'grama', 'solo'].every(n => fs.existsSync(path.join(RAIZ, 'modelo3d/teotonio/cel', n + '.webp'))));
 // todo complemento importado pelo visor (e pelos complementos) existe
-const addons = [...visor.matchAll(/from 'three\/addons\/([^']+)'/g)].map(m => m[1]);
+const addons = [...visor.matchAll(/(?:from |import\()'three\/addons\/([^']+)'/g)].map(m => m[1]);
 const faltaAddon = addons.filter(a => !fs.existsSync(path.join(RAIZ, 'vendor/three/addons', a)));
 ok('os complementos que o visor importa estão no vendor', addons.length > 5 && faltaAddon.length === 0, JSON.stringify(faltaAddon));
 // e a lista que o botão "Offline" guarda é a que existe
