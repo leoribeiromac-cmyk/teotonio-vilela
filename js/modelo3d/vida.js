@@ -459,14 +459,14 @@ export function criarVida({ carros = [], onibus = [], pessoas = [], obstaculos =
   for (const [t, L] of porT) grupos.push(Object.assign(new Grupo(veiculo(t, A, true), veiculo(t, A, false), L, MC), { raio: t === 'onibus' || t === 'articulado' ? 95 : 62 }));
 
   /* pessoas: afasta de poste, placa, coluna e das outras; quem não cabe não entra */
-  const obs = obstaculos.map(o => [o[0], o[1], o[2] || .45]), pes = [];
+  const obs = [...obstaculos.map(o => [o[0], o[1], o[2] || .45]), ...abrigos.flatMap(a => a && Array.isArray(a.p) ? a.p.map(q => [q[0], q[1], .5]) : [])], pes = [];
   pessoas.forEach((q, i) => { if (!q || !q.p) return; const r = aleat(i * 977 + 3); let [x, y, z] = q.p; const x0 = x, y0 = y;
     for (let v = 0; v < 12; v++) { let ruim = null, d = 0; for (const o of [...obs, ...pes.map(p => [p.p[0], p.p[1], .62])]) { d = Math.hypot(x - o[0], y - o[1]); if (d < o[2]) { ruim = o; break; } } if (!ruim) break; const a = d > .02 ? Math.atan2(y - ruim[1], x - ruim[0]) : r() * 6.28; x = ruim[0] + Math.cos(a + .25) * (ruim[2] + .04); y = ruim[1] + Math.sin(a + .25) * (ruim[2] + .04); if (v === 11) return; }
     if (x !== x0 || y !== y0) { const h0 = altura && altura(x0, y0), h1 = altura && altura(x, y); if (h0 != null && h1 != null && Math.abs(h1 - h0) < .3) z += h1 - h0; }
     if (F.some(c => { const a = c.az * rad, dx = x - c.p[0], dy = y - c.p[1], [L, W] = LANC[c.t]; return Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) < L / 2 + .3 && Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) < W / 2 + .3; })) return;
     const noPonto = abrigos.some(a => a && a.p && Math.hypot(a.p[0][0] - x, a.p[0][1] - y) < 9); let pose = noPonto ? ['parado', 'celular', 'vestido', 'bolsa'][i % 4 === 3 ? (i % 8 === 3 ? 3 : 1) : i % 4] : ['andaA', 'bolsa', 'andaB', 'andaA'][i % 4];
     let h = lim(q.h || 1.7, 1.5, 1.88), obra = false; if (!noPonto && i % 9 === 4) { pose = 'obra'; obra = true; }
-    const crianca = !obra && i % 8 === 6; if (crianca) { h = 1.05 + r() * .22; if (pose === 'bolsa' || pose === 'vestido') pose = 'andaA'; }
+    const crianca = !obra && i % 8 === 6; if (crianca) { h = 1.05 + r() * .22; if (pose === 'bolsa' || pose === 'vestido') pose = noPonto ? 'parado' : 'andaA'; }
     pes.push({ p: [x, y, z], az: q.az || 0, h, pose, crianca, obra, iCal: cor(obra ? '#565b5f' : CALCA[r() * CALCA.length | 0]), cor: cor(obra ? '#565b5f' : CAMISA[(i * 5 + (r() * 3 | 0)) % CAMISA.length]), iPel: cor(PELE[r() * PELE.length | 0]), iCab: cor(obra ? CAPAC[i % CAPAC.length] : CABELO[r() * (CABELO.length - (crianca ? 1 : 0)) | 0]) }); });
   const porP = new Map(); for (const p of pes) { const v = V(...p.p); p.x = v.x; p.y = v.y; p.z = v.z; p.m = mat(p.p, p.az, 0, p.h / 1.75); if (!porP.has(p.pose)) porP.set(p.pose, []); porP.get(p.pose).push(p); }
   for (const [n, L] of porP) grupos.push(Object.assign(new Grupo(pessoa(n, true), pessoa(n, false), L, MG, true), { raio: 34 }));
