@@ -117,7 +117,7 @@ function arvore(THREE, sp, sem, alta) {
         M.carta(cel, o, y, z, t, dobra, nor, cor, r() < .5);
       } }
   };
-  const A = new Malha(), B = new Malha(); madeira(A, 9, 6, true); copa(A, E.n * (alta ? 1.35 : 1), E.tam, .28); madeira(B, 5, 3, false); copa(B, Math.round(E.n * (alta ? .55 : .34)), E.tam * 1.42, 0);
+  const A = new Malha(), B = new Malha(); madeira(A, 9, 6, true); copa(A, E.n * (alta ? 1.35 : 1), E.tam, .28); madeira(B, 5, 3, false); copa(B, Math.round(E.n * (alta ? .8 : .56)), E.tam * 1.22, 0);
   return [A.geo(THREE), B.geo(THREE)];
 }
 /* a de longe: copa de 1 × 1 e tronco, casa do atlas pela instância. h01: a copa vai do fuste (.3) ao topo (1) */
@@ -138,9 +138,10 @@ function muda(THREE) {
 }
 function arbusto(THREE, n) {   // 1 m de vão por 0,75 m, cheio até o chão
   const r = sorteio(31), g = () => r() + r() + r() - 1.5, M = new Malha();
-  for (let i = 0; i < n; i++) { const cy = 1 - .98 * (i + .5) / n, sy = Math.sqrt(1 - cy * cy), a = i * OURO, d = un(Math.cos(a) * sy + g() * .2, cy + .12, Math.sin(a) * sy + g() * .2), o = [d[0] * .16, .03 + d[1] * .14, d[2] * .16], y = un(d[0] + g() * .4, d[1] + .3 + g() * .3, d[2] + g() * .4);
+  const T = [[0, .20, 0, 1], [.24, .10, .08, .8], [-.18, .12, .20, .85], [-.06, .08, -.26, .75]];
+  for (let i = 0; i < n; i++) { const l = T[i % 4], cy = 1 - 1.15 * (i + .5) / n, sy = Math.sqrt(1 - cy * cy), a = i * OURO, d = un(Math.cos(a) * sy + g() * .2, cy + .12, Math.sin(a) * sy + g() * .2), o = [l[0] + d[0] * .06, l[1] + d[1] * .08 - .04, l[2] + d[2] * .06], y = un(d[0] + g() * .4, d[1] * .9 + .25 + g() * .3, d[2] + g() * .4);
     let z = [d[0] * .6 + g(), .5 + g() * .5, d[2] * .6 + g()]; const q = pt(z, y); z = un(z[0] - y[0] * q, z[1] - y[1] * q, z[2] - y[2] * q); const k = 1 + g() * .2;
-    M.carta('larga1', o, y, z, .52 + g() * .09, 0, p => un(p[0] * 1.5, p[1] * 1.1 + .35, p[2] * 1.5), p => { const v = k * (.28 + .60 * lim((Math.hypot(p[0], p[1], p[2]) - .12) / .5)); return [v, v, v]; }, r() < .5); }
+    M.carta('larga1', o, y, z, .44 * l[3] + .05 + g() * .08, 0, p => un(p[0] * 1.5, p[1] * 1.1 + .35, p[2] * 1.5), p => { const v = k * (.28 + .60 * lim((Math.hypot(p[0], p[1] * 1.1, p[2]) - .10) / .52)); return [v, v, v]; }, r() < .5); }
   return M.geo(THREE);
 }
 function tufo(THREE) {
@@ -206,7 +207,7 @@ export function criarMato(ctx) {
       if (it.tinta) it.tom = it.tom.map((t, j) => t * it.tinta[j]); const c = it.sp + '|' + it.v; porEsp.set(c, (porEsp.get(c) || 0) + 1);
       if (busca && it.info) { it.caixa = new THREE.Box3(); buscar(gid, it.info, it.caixa); } });
     for (const [c, n] of porEsp) { const [sp, v] = c.split('|'); P2(sp, +v).forEach((g, nv) => C.malhas.set(c + '|' + nv, malha(gid, g, n))); }
-    C.longe = malha(gid, gLonge = gLonge || deLonge(THREE, alta ? 130 : 84), itens.length, true);
+    C.longe = malha(gid, gLonge = gLonge || deLonge(THREE, alta ? 150 : 112), itens.length, true);
     if (itens.some(i => i.muda)) C.muda = malha(gid, gMuda = gMuda || muda(THREE), itens.length, true);
     caixas(C); conj.push(C); ultima = null; return C;
   }
@@ -232,25 +233,25 @@ export function criarMato(ctx) {
   /* arbustos: um desenho só; a espécie do arbusto é a casa do atlas */
   const SEBE = ['sebe', 'larga2', 'sebeflor', 'miuda'];
   function arbustos(lista, gid) {   // { p, s, v, r (rad), info }
-    if (!lista.length) return; const im = malha(gid, arbusto(THREE, alta ? 60 : 34), lista.length, true), ci = im.geometry.attributes.celI;
+    if (!lista.length) return; const im = malha(gid, arbusto(THREE, alta ? 72 : 40), lista.length, true), ci = im.geometry.attributes.celI;
     lista.forEach((a, k) => { const h = semente(k * 31 + 7), q = (h & 255) / 255; o3.position.copy(V(a.p[0], a.p[1], a.p[2])); o3.rotation.set(0, a.r, 0); o3.scale.set(a.s * (1.05 + q * .3), a.s * (.95 + (h >> 8 & 255) / 255 * .35), a.s * (1.35 - q * .3)); o3.updateMatrix(); im.setMatrixAt(k, o3.matrix);
       cor.setRGB(.92 + q * .22, .92 + (h >> 16 & 255) / 255 * .16, .9); im.setColorAt(k, cor); const c = uvCel(SEBE[a.v % 4]); ci.setXY(k, c[0] - larga[0], c[1] - larga[1]); });
     im.userData.infos = lista.map(a => a.info); im.count = lista.length; im.visible = true; im.computeBoundingSphere(); return im;
   }
   /* tufos: só em volta da câmera e só com ela perto do chão. A posição sai da CASA do terreno (não da câmera): andar não faz a grama pular.
      Na beira da guia o tufo é certo e mais alto: é o que desfaz a linha reta do gramado. */
-  const NT = alta ? 5200 : 1700, RT = alta ? 34 : 19; let tf = null, tfPos = null, tfVer = -1;
+  const NT = alta ? 5200 : 1700, RT = alta ? 34 : 19; let tf = null, tfPos = null, tfVer = -1, tfMs = 0; const tfDir = new THREE.Vector3(), vt = new THREE.Vector3();
   function tufos(cam, ver, gid) {
     const p = cam.position, x0 = p.x, y0 = -p.z;
-    if (tfPos && ver === tfVer && Math.hypot(tfPos[0] - x0, tfPos[1] - y0) < 3 && Math.abs(tfPos[2] - p.y) < 3) return false;
-    tfPos = [x0, y0, p.y]; tfVer = ver; const S = ctx.chao(x0, y0, RT + 1), chao = S(x0, y0); if (!tf) { tf = malha(gid, tufo(THREE), NT, true); tf.castShadow = false; tf.raycast = () => { }; }
+    if (tfPos && ver === tfVer && Math.hypot(tfPos[0] - x0, tfPos[1] - y0) < 3 && Math.abs(tfPos[2] - p.y) < 3 && cam.getWorldDirection(vt).dot(tfDir) > .96) return false;
+    const t0 = performance.now(); tfPos = [x0, y0, p.y]; tfVer = ver; cam.getWorldDirection(tfDir); cam.updateMatrixWorld(); const S = ctx.chao(x0, y0, RT + 1), chao = S(x0, y0); if (!tf) { tf = malha(gid, tufo(THREE), NT, true); tf.castShadow = false; tf.raycast = () => { }; }
     let n = 0; const ci = tf.geometry.attributes.celI, cp = uvCel('capim'), gr = uvCel('grama');
     if (!chao || p.y - chao.z < 14) {
       const e = alta ? .30 : .36, i0 = Math.floor((x0 - RT) / e), i1 = Math.ceil((x0 + RT) / e), j0 = Math.floor((y0 - RT) / e), j1 = Math.ceil((y0 + RT) / e), cand = [];
-      const dir = new THREE.Vector3(); cam.getWorldDirection(dir); const dx = dir.x, dy = -dir.z;
+      const zc = chao ? chao.z : p.y - 2, dentro = (x, y) => { vt.set(x, zc, -y).applyMatrix4(cam.matrixWorldInverse); if (vt.z > -.2) return Math.hypot(x - x0, y - y0) < 2; vt.applyMatrix4(cam.projectionMatrix); return Math.abs(vt.x) < 1.45 && Math.abs(vt.y) < 1.6; };
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
         const h = Math.imul(i * 73856093 ^ j * 19349663, 2654435761) >>> 0, a = (h & 1023) / 1023, b = (h >> 10 & 1023) / 1023, x = (i + a) * e, y = (j + b) * e, d = Math.hypot(x - x0, y - y0); if (d > RT) continue;
-        const fr = (x - x0) * dx + (y - y0) * dy; if (fr < -4) continue; cand.push([d, x, y, h]); }
+        if (!dentro(x, y)) continue; cand.push([d, x, y, h]); }
       cand.sort((a, b) => a[0] - b[0]);
       for (const [d, x, y, h] of cand) { if (n >= NT) break; const c = (h >> 20 & 1023) / 1023, s = S(x, y); if (!s || (s.tipo !== 'grama' && s.tipo !== 'terreno')) continue;
         let beira = false; for (const [ax, ay] of [[.38, 0], [-.38, 0], [0, .38], [0, -.38]]) { const q = S(x + ax, y + ay); if (!q || (q.tipo !== 'grama' && q.tipo !== 'terreno') || Math.abs(q.z - s.z) > .5) { beira = true; break; } }
@@ -259,7 +260,7 @@ export function criarMato(ctx) {
         o3.position.copy(V(x, y, s.z)); o3.rotation.set(0, c * 40, 0); o3.scale.set(k * 1.5, k * (alto ? 1.05 : .95), k * 1.5); o3.updateMatrix(); tf.setMatrixAt(n, o3.matrix);
         cor.setRGB(.95 + (h & 63) / 63 * .3, .98 + (h >> 6 & 63) / 63 * .14, .9); tf.setColorAt(n, cor); const q = alto ? cp : gr; ci.setXY(n, q[0] - larga[0], q[1] - larga[1]); n++; }
     }
-    tf.count = n; tf.visible = n > 0; if (n) { tf.instanceMatrix.needsUpdate = tf.instanceColor.needsUpdate = ci.needsUpdate = true; tf.computeBoundingSphere(); } return true;
+    tf.count = n; tf.visible = n > 0; if (n) { tf.instanceMatrix.needsUpdate = tf.instanceColor.needsUpdate = ci.needsUpdate = true; tf.computeBoundingSphere(); } tfMs = performance.now() - t0; return true;
   }
   return {
     mat, plantar, arbustos,
@@ -273,13 +274,13 @@ export function criarMato(ctx) {
         ultima = [p.x, p.y, p.z, cam.fov, perto]; distribuir(cam); invalidarSombra(); }
       tufos(cam, ver, 'pai');
     },
-    conta() { const r = {}; let t = 0, c = 0; for (const C of conj) for (const m of [...C.malhas.values(), C.longe, C.muda]) if (m && m.visible) { c++; t += m.count * m.geometry.index.count / 3; } r.chamadas = c + (tf && tf.visible ? 1 : 0); r.triangulos = t; r.tufos = tf ? tf.count : 0; return r; },
+    conta() { const r = {}; let t = 0, c = 0; for (const C of conj) for (const m of [...C.malhas.values(), C.longe, C.muda]) if (m && m.visible) { c++; t += m.count * m.geometry.index.count / 3; } r.chamadas = c + (tf && tf.visible ? 1 : 0); r.triangulos = t; r.tufos = tf ? tf.count : 0; r.tufosMs = tfMs; return r; },
   };
 }
 
 /* ---------- gramado e talude: a mesma grama em duas escalas viradas, mancha de seca e de sombra, e o solo aparecendo
    onde a encosta é forte ou a semeadura falhou. Vale para o canteiro (tipo 'grama') e para o terreno (tipo 'terreno'). */
-export function vestirChao({ THREE, MAT, url, macro, aniso, normal, normalSolo }) {
+export function vestirChao({ THREE, MAT, url, macro, aniso, normal, normalSolo, alta }) {
   const L = new THREE.TextureLoader(), t = f => { const x = L.load(url + f); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = aniso; return x; };
   const grama = t('grama.webp'), solo = t('solo.webp');
   for (const [k, m] of [['grama', MAT.grama], ['terreno', MAT.terreno]]) {
@@ -288,10 +289,12 @@ export function vestirChao({ THREE, MAT, url, macro, aniso, normal, normalSolo }
       sh.uniforms.tMacro = { value: macro }; sh.uniforms.tSolo = { value: solo };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMacroP; varying float vNy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMacroP = (modelMatrix * vec4(transformed, 1.0)).xyz; vNy = normal.y;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMacroP; varying float vNy; uniform sampler2D tMacro, tSolo;').replace('#include <map_fragment>', `{
-        vec2 q = vMacroP.xz; float mA = texture2D(tMacro, q / 41.).r, mB = texture2D(tMacro, q.yx / 11.3 + .31).r, mC = texture2D(tMacro, q / 3.1 + .7).r;
-        vec3 g1 = texture2D(map, q / 1.9).rgb, g2 = texture2D(map, mat2(.8, .6, -.6, .8) * q / 4.7).rgb; vec3 g = mix(g1, g2, .35 + .3 * mB) * 1.12;
-        float seca = smoothstep(.46, .66, mA * .55 + mB * .45), lum = dot(g, vec3(.3, .55, .15));
-        g = mix(g, lum * vec3(1.62, 1.36, .62), seca * ${terr ? '.62' : '.34'}); g *= .80 + .42 * mC + .22 * (mB - .5);
+        vec2 q = vMacroP.xz; float mA = texture2D(tMacro, q / 57.).r, mD = texture2D(tMacro, q.yx / 173. + .13).r, mB = texture2D(tMacro, q.yx / 11.3 + .31).r, mC = texture2D(tMacro, q / 3.1 + .7).r;
+        vec3 g1 = texture2D(map, q / 1.9).rgb, g2 = texture2D(map, mat2(.8, .6, -.6, .8) * q / 3.1).rgb; vec3 g = mix(g1, g2, .30 + .3 * mB);
+        float seca = smoothstep(.44, .60, mD * .35 + mA * .40 + mB * .25), lum = dot(g, vec3(.3, .55, .15));
+        // três tons que se misturam: viçoso, comum e seco — e a mancha escura do capim mais alto
+        g = mix(g, vec3(lum) * vec3(1.05, 1.10, .74), ${alta ? '.38' : '.26'}); g = mix(g, lum * vec3(1.66, 1.34, .70), seca * ${terr ? '.70' : '.36'});
+        g *= mix(1., .66, smoothstep(.50, .62, mB * .5 + mC * .2 + mA * .3) * ${terr ? '1.' : '.6'}); g *= (.62 + .56 * mC + .5 * (mB - .5) + .5 * (mD - .5)) * ${alta ? '1.02' : '1.22'};
         ${terr ? `float en = clamp((.975 - vNy) / .25, 0., 1.), falha = mA * .30 + mB * .45 + mC * .35;
         float k = smoothstep(.60, .74, falha * .86 + en * .27 + clamp((.80 - vNy) / .16, 0., 1.) * .5);
         vec3 s = mix(texture2D(tSolo, q / 2.7 + vec2(0., vMacroP.y / 2.7)).rgb, texture2D(tSolo, q.yx / 7.3).rgb, .4) * (.80 + .4 * mB);

@@ -657,7 +657,7 @@ async function loadEntorno() {
     if (E.agua) { const wm = new THREE.Mesh(triplanarGeo(unindex(dec(E.agua.p), dec(E.agua.i)), SOLID.agua.userData.tile), SOLID.agua); wm.receiveShadow = true; wm.renderOrder = 2; wm.userData.noAO = true; wm.geometry.computeBoundingSphere(); AGUAS.push(wm);
       addTo('ent', wm, { disc: 'Córrego (fora do modelo)', t: 'Córrego – continuação', rows: [['Traçado', 'levantamento do córrego e, além dele, o curso do OpenStreetMap (waterway=stream)'], ['Água', 'nível do levantamento prolongado pela declividade média; canal de 2 m ilustrativo']], src: 'Lev Canal Teotonio · OpenStreetMap (ODbL)' }); }
     const A = dec(E.arv), S = dec(E.arb), arv = [], arb = [];
-    for (let i = 0; i < A.length; i += 6) { const h = A[i + 3], k = i / 6; arv.push({ sp: ['_exist', '_gen', 'Guaritá', '_exist', 'Pau-cigarra', '_gen'][A[i + 4] % 6 | 0], p: [A[i], A[i + 1], A[i + 2]], H: h, cr: h * (.36 + (k % 7) * .02), rot: A[i + 5], info }); }
+    for (let i = 0; i < A.length; i += 6) { const h = A[i + 3], k = i / 6; arv.push({ sp: ['_exist', '_gen', 'Grumixama', '_exist', 'Guaritá', 'Jangada-do-campo'][A[i + 4] % 6 | 0], p: [A[i], A[i + 1], A[i + 2]], H: h, cr: h * (.36 + (k % 7) * .02), rot: A[i + 5], info }); }
     for (let i = 0; i < S.length; i += 6) arb.push({ p: [S[i], S[i + 1], S[i + 2]], s: S[i + 3] * 1.4, v: S[i + 4] % 2 | 0, r: S[i + 5], info });
     MATO.plantar(arv, 'ent', false); MATO.arbustos(arb, 'ent');
     if (clipOn) applyClip(true); envK(); tileVer++; invalidar(3); invalidarSombra();
