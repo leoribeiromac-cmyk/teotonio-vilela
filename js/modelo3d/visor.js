@@ -526,7 +526,7 @@ async function buildTile(T, meta) {
   await tick();
   const piso = pisoDoTatil();
   for (const [k, S] of Object.entries(T.tat || {})) {
-    const m = MAT[k]; if (!m || !S || !S.p) continue; const mesh = new THREE.Mesh(CH.geoTatil(dec(S.p), dec(S.i), piso), m); mesh.receiveShadow = true; mesh.userData.stype = 'passeio'; mesh.userData.tatil = true;
+    const m = MAT[k]; if (!m || !S || !S.p) continue; const mesh = new THREE.Mesh(CH.geoTatil(dec(S.p), dec(S.i), piso, k === 'tatil_alerta_amarela' ? .40 : .25), m); mesh.receiveShadow = true; mesh.userData.stype = 'passeio'; mesh.userData.tatil = true;
     const [t, d] = TATINFO[k] || [k, '']; addTo('urb', mesh, { disc: 'Acessibilidade', t, rows: [['Peça', d]], src: 'DE-VM-TV-01-5U-00-104-H (rev. H) · 5L-105-2 (URB-101)' }); regTop(mesh, 1.5);
   }
   for (const [c, S] of Object.entries(T.paint || {})) {
