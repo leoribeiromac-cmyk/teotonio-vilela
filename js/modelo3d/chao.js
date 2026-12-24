@@ -79,9 +79,9 @@ vec3 concreto(vec2 p, float claro, out vec4 n1, out vec4 n2) {
 /* CBUQ: ligante escuro e neutro, brita à vista de perto, emenda de faixa e de dia de serviço, trilha de roda, óleo e pó junto à sarjeta */
 vec3 cbuq(vec2 p, vec4 k) {
   vec4 n0 = texture2D(cN, p / 61.), n1 = texture2D(cN, GIR * p / 13.7 + .3), n2 = texture2D(cN, p / 2.7 + .7); vec4 g = grao(p, n1.a);
-  vec3 c = vec3(.066, .0615, .0555) * (.42 + 1.34 * g.b); c *= 1. + .30 * (n0.r - .5) + .34 * (n1.g - .5) + .24 * (n2.b - .5); chN = (g.rg - .5) * 1.15; chR = .90 - .10 * g.b;
+  vec3 c = vec3(.066, .0615, .0555) * (.42 + 1.34 * g.b); c *= 1. + .24 * (n0.r - .5) + .24 * (n1.g - .5) + .20 * (n2.b - .5); chN = (g.rg - .5) * 1.15; chR = .90 - .10 * g.b;
   float s = k.x, d = k.y, v = k.w, fx = step(-1.55, d) + step(1.52, d); float q = (s + fx * 37.) / 86., dia = floor(q); float pano = h12(vec2(dia, fx + 3.));
-  c *= mix(1., .84 + .32 * pano, v * .85);
+  c *= mix(1., .80 + .40 * pano, v * .85);
   float ej = max(linha(d + 1.55 + .02 * (n2.r - .5), .012), linha(d - 1.52 + .02 * (n2.g - .5), .012)), et = linha((fract(q + .5) - .5) * 86. + .05 * (n2.r - .5), .016); float em = max(ej * (.55 + .45 * n2.a), et) * v;
   float bej = exp(-pow(min(abs(d + 1.62), abs(d - 1.45)) / .09, 2.)) * v; c *= 1. - .10 * bej; c = mix(c, vec3(.016), em * .8);
   float ce = fx < .5 ? -3.3 : fx < 1.5 ? .35 : 3.2, x = abs(d - ce), roda = exp(-pow((x - .82) / .27, 2.)) * v, eixo = exp(-pow(x / .33, 2.)) * v;
@@ -131,9 +131,10 @@ const RECEITA = {
   pedra: `vec3 N = nmundo(); vec2 q = parede(N) / .34, i0 = floor(q), f0 = fract(q); float d1 = 9., d2 = 9.; vec2 id = vec2(0.), r1 = vec2(0.); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), k = i0 + g, r = g + .14 + .72 * vec2(h12(k), h12(k + 31.)) - f0; float d = length(r * vec2(1., 1.12)); if (d < d1) { d2 = d1; d1 = d; id = k; r1 = r; } else if (d < d2) d2 = d; }
     float bo = d2 - d1; vec4 n = texture2D(cN, q * .21), g = texture2D(cG, q * .31); float h = h12(id + 7.), w = fwidth(q.x) + fwidth(q.y), pe = smoothstep(.05, .13 + w, bo); vec3 pd = mix(vec3(.085, .082, .076), vec3(.215, .200, .172), h) * mix(vec3(1.), vec3(1.14, .98, .80), h12(id + 3.)); pd *= .62 + .62 * g.b + .3 * (n.g - .5); vec3 ma = vec3(.205, .195, .175) * (.75 + .5 * n.r);
     c = mix(ma * (.55 + .45 * smoothstep(.0, .05, bo)), pd, pe); chN = (r1 * -1.0 * smoothstep(.45, .1, bo) * .9 + (g.rg - .5) * .8) * pe * clamp(1.5 - w * 3., 0., 1.); c = mix(c, vec3(.040, .055, .024), .55 * smoothstep(.55, .80, n.b)); chR = .92;`,
-  /* solo à vista: laterita em camadas, com torrão, raiz e veio claro */
+  /* (a chapa de baixo do modelo aparece pelas frestas entre passeio, guia e rampa: ali ela é argamassa, não terra)
+     solo à vista: laterita em camadas, com torrão, raiz e veio claro */
   solo: `vec3 N = nmundo(); vec2 q = parede(N); vec4 a = texture2D(cN, vec2(q.x / 17., q.y / 3.1)), b = texture2D(cN, q / 1.9 + .3), g = grao(q * .55, a.a), pl = pele(q * .8, b.a); float t = clamp(texture2D(cN, vec2(q.x / 61. + .2, (q.y + (a.r - .5) * .9) / 4.7)).g * 1.5 - .25, 0., 1.); c = mix(vec3(.205, .082, .040), vec3(.300, .150, .076), t); c = mix(c, vec3(.165, .064, .034), .45 * smoothstep(.40, .75, b.r)); c *= (.80 + .34 * g.b) * (.62 + .76 * pl.b); c *= 1. + .30 * (b.g - .5) + .30 * (a.g - .5);
-    if (abs(N.y) < .7) { float su = texture2D(cN, vec2(q.x * .55, q.y * .06)).b; c *= 1. - .16 * smoothstep(.52, .80, su); chN.x += (su - .5) * .3; } chN = (g.rg - .5) * .55 + (pl.rg - .5) * 1.3; chR = .97; if (N.y > .93) { vec4 k1, k2; c = concreto(vW.xz, .17, k1, k2); }`,
+    if (abs(N.y) < .7) { float su = texture2D(cN, vec2(q.x * .55, q.y * .06)).b; c *= 1. - .16 * smoothstep(.52, .80, su); chN.x += (su - .5) * .3; } chN = (g.rg - .5) * .55 + (pl.rg - .5) * 1.3; chR = .97; if (abs(N.y) > .93) { vec4 k1, k2; c = concreto(vW.xz, .19, k1, k2); }`,
   humus: `vec2 q = parede(nmundo()); vec4 b = texture2D(cN, q / 1.3), g = grao(q * .7, b.a); c = vec3(.050, .034, .021) * (.55 + .95 * g.b) * (1. + .5 * (b.r - .5)); chN = (g.rg - .5) * 1.5; chR = .98;`,
   /* camadas do pavimento na face do corte: y do atributo = profundidade dentro da camada (m) */
   c_cbuq: `vec2 q = parede(nmundo()); vec4 g = grao(q * 1.05, .2), n = texture2D(cN, q / 1.7); c = vec3(.040, .039, .037) * (.35 + 1.75 * g.b) * (1. + .3 * (n.r - .5)); c = mix(c, vec3(.011), .85 * linha(perto(vC.y, .04), .0022)); chN = (g.rg - .5) * 1.3; chR = .8;`,
