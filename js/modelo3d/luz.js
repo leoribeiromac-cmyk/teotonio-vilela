@@ -290,11 +290,11 @@ export const VISTAS = {
     corte:     { fatia: { eixo: 'PD', m: 4664, t0: -40, t1: 40, prof: 3.4, degraus: true, ladoTubo: 'd',   // o corredor de ônibus, a pista e o tronco da drenagem na mesma face; o Muro E ao lado
                  rotulos: [[-15.35, 'e', [['SMA', 'SMA', 'capa de rolamento', '#0c0c0d'], ['CBUQ', 'CBUQ', '2 camadas de 4 cm', '#4b4b50'], ['BGTC', 'BGTC', 'brita com cimento', '#b9bcb8'], ['BGS', 'BGS', 'brita graduada', '#c9a45f'], ['Subleito', 'Subleito', 'compactado', '#b4552a']]],
                            [-16.5, 'd', [['Concreto', 'Concreto', 'corredor de ônibus', '#d9d6ce'], ['CCR', 'CCR', 'concreto rolado', '#98958d'], ['BGS', 'BGS', 'sub-base', '#c9a45f']]]],
-                 nota: [[-8.6, -.35, 'd', 'Muro E', '2,65 m', 'sapata 2,00 × 0,30 m', '#cfccc4'], [-18.3, -2.6, 'd', 'Medidas de projeto', '', '5P-105/151 · 5C-104', null]] },
+                 nota: [[-8.6, -.35, 'd', 'Muro E', '2,65 m', 'sapata 2,00 × 0,30 m', '#cfccc4'], [-17.0, -2.0, 'd', 'Medidas de projeto', '', '5P-105/151 · 5C-104 · corte na PD 233+04', null, true]] },
                  d: [[10.2, -11.6, 4.7], [.9, -14.0, -.95]], r: [[9.4, -14.9, 4.9], [1.3, -15.85, -.80]] },
-    muro:      { d: [[29, 46, 9.8], [47, 76, 7.2]],           r: [[28, 48, 9.5], [48, 78, 6.5]] },
+    muro:      { d: [[36.6, 61.1, 7.55], [50.0, 83.6, 6.55]],     r: [[37.0, 60.9, 7.75], [48.6, 81.6, 6.25]] },
     planta:    { d: [[-52.6, -136.5, 690], [-53.5, -136, 0]], r: [[-54, -136.9, 1030], [-53.5, -136, 0]] },
-    corrego:   { d: [[-94, -45.5, 3.0], [-79.5, -54.6, .9]],     r: [[-95.5, -44, 3.6], [-79.5, -54.8, .7]] },
+    corrego:   { d: [[-93, -45.6, 2.7], [-79.5, -54.8, .7]],     r: [[-93.6, -45.2, 3.1], [-79.7, -54.6, .35]] },
     aerea:     { d: [[-54.5, -145.4, 50], [34.8, 48.9, 4]],  r: [[-68, -140, 62], [30, 48, 2]] },
     // só a apresentação usa: o fim da tarde, da ponta norte olhando para o sol que se põe
     fecho:     { d: [[196, 262, 74], [40, 60, 0]],           r: [[186, 262, 84], [70, 90, 0]] },

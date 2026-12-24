@@ -83,7 +83,7 @@ export function criarFace({ THREE, V, CH, canvasTex, speckle }) {
         poe(nome, [W(a.t, z0a, f), W(b.t, z0b, f), W(b.t, z1b, f), W(a.t, z1a, f)], NF, nome === 'solo' ? [[a.t, zmax - z0a, 9, 1], [b.t, zmax - z0b, 9, 1], [b.t, zmax - base, 9, 1], [a.t, zmax - base, 9, 1]] : [[a.t, 0, 9, 1], [b.t, 0, 9, 1], [b.t, h, 9, 1], [a.t, h, 9, 1]]);
         if (degraus && fa >= 0 && f > fa + .01) poe(nome, [W(a.t, z0a, fa), W(b.t, z0b, fa), W(b.t, z0b, f), W(a.t, z0a, f)], [0, 1, 0], [[a.t, 1.02, 0, 1], [b.t, 1.02, 0, 1], [b.t, 1.02, f - fa, 1], [a.t, 1.02, f - fa, 1]]);
         // onde o piso muda de tipo, o topo de uma camada dá para o vazio da vizinha: fecha a lateral
-        if (degraus) for (const [viz, q, zt] of [[am[i - 1], a, z0a], [am[i + 2], b, z0b]]) { if (!viz || viz.st === a.st) continue; const zb = q === a ? z1a : z1b, sg = q === a ? -1 : 1; poe(nome, [W(q.t, zt, 0), W(q.t, zt, f), W(q.t, zb, f), W(q.t, zb, 0)], [r[0] * sg, 0, -r[1] * sg], [[0, 0, 9, 1], [f, 0, 9, 1], [f, h, 9, 1], [0, h, 9, 1]]); }
+        if (degraus) for (const [viz, q, zt] of [[am[i - 1], a, z0a], [am[i + 2], b, z0b]]) { if (!viz || viz.st === a.st || nome === 'solo') continue; const zb = q === a ? z1a : z1b, sg = q === a ? -1 : 1; poe(nome, [W(q.t, zt, 0), W(q.t, zt, f), W(q.t, zb, f), W(q.t, zb, 0)], [r[0] * sg, 0, -r[1] * sg], [[0, 0, 9, 1], [f, 0, 9, 1], [f, h, 9, 1], [0, h, 9, 1]]); }
         fa = f; y += esp; }
     }
     if (degraus) { const F = av('solo'); poe('solo', [W(t0, base, F), W(t1, base, F), W(t1, base, F + 14), W(t0, base, F + 14)], [0, 1, 0], [[t0, 1, 0, 1], [t1, 1, 0, 1], [t1, 1, 14, 1], [t0, 1, 14, 1]]); }   // o fundo da vala
@@ -130,6 +130,7 @@ export function criarRotulos({ THREE, camera, renderer, alta }) {
   const v4 = () => Array.from({ length: VAGAS }, () => new THREE.Vector4()), U = { tA: { value: tex }, uTela: { value: new THREE.Vector2(400, 800) }, uP: { value: v4() }, uR: { value: v4() }, uG: { value: alta ? 1.9 : 1 } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
     vertexShader: `attribute float aV; uniform vec2 uTela; uniform vec4 uP[${VAGAS}], uR[${VAGAS}]; varying vec2 vU; varying vec3 vK; void main() { int i = int(aV + .5); vec4 P = uP[i], R = uR[i]; vec2 q = position.xy, w = R.zw * 1024. / ${E}.; vec2 s; vU = vec2(0.); vK = vec3(position.z, 0., 0.);
+      if (position.z < 1.5 && P.x < -4000.) w = vec2(0.);
       if (position.z < .5) { vec2 a = P.xy, b = vec2(clamp(a.x, P.z + min(14., w.x * .3), P.z + w.x - min(14., w.x * .3)), clamp(a.y, P.w, P.w + w.y)); if (a.x < P.z || a.x > P.z + w.x) b = vec2(a.x < P.z ? P.z : P.z + w.x, P.w + w.y * .5); vec2 d = b - a; float L = max(length(d), .01); d /= L; s = a + d * L * q.x + vec2(-d.y, d.x) * (q.y - .5) * 5.; vK.y = (q.y - .5) * 5.; }
       else if (position.z < 1.5) { s = P.xy + (q - .5) * 14.; vK.yz = (q - .5) * 14.; }
       else { s = P.zw + q * w; vU = R.xy + q * R.zw; }
@@ -156,8 +157,8 @@ export function criarRotulos({ THREE, camera, renderer, alta }) {
   const q = new THREE.Vector3();
   malha.onBeforeRender = () => {
     const el = renderer.domElement, W = el.clientWidth || 400, H = el.clientHeight || 800; U.uTela.value.set(W, H); const C = [];
-    for (const r of L) { q.copy(r.p).applyMatrix4(camera.matrixWorldInverse); if (q.z > -.3) continue; const dist = -q.z; if (r.ate && dist > r.ate) continue; q.applyMatrix4(camera.projectionMatrix); if (Math.abs(q.x) > 1.02 || Math.abs(q.y) > 1.02) continue; C.push({ r, x: (q.x + 1) / 2 * W, y: (1 - q.y) / 2 * H, dist }); }
-    const topo = Math.min(margem.topo, H * .16), pe = H - Math.min(margem.pe, H * .2), postos = [];
+    for (const r of L) { if (r.rodape) { C.push({ r, fixo: true }); continue; } q.copy(r.p).applyMatrix4(camera.matrixWorldInverse); if (q.z > -.3) continue; const dist = -q.z; if (r.ate && dist > r.ate) continue; q.applyMatrix4(camera.projectionMatrix); if (Math.abs(q.x) > 1.02 || Math.abs(q.y) > 1.02) continue; C.push({ r, x: (q.x + 1) / 2 * W, y: (1 - q.y) / 2 * H, dist }); }
+    const topo = Math.min(margem.topo, H * .16), pe = H - Math.min(margem.pe, H * .2), postos = []; { const i = C.findIndex(c => c.fixo); if (i >= 0) { const c = C.splice(i, 1)[0]; c.x = c.y = -9999; c.lx = 8; c.ly = pe - c.r.h; postos.push(c); } }
     if (modo === 'coluna') {   // legenda técnica: uma coluna de cada lado, na ordem em que as camadas aparecem
       for (const lado of ['e', 'd']) { const K = C.filter(c => c.r.lado === lado).sort((a, b) => a.y - b.y); if (!K.length) continue; let soma = K.reduce((s, c) => s + c.r.h + 5, 0); while (soma > pe - topo && K.length) soma -= K.pop().r.h + 5; let y = topo;
         for (const c of K) { c.ly = Math.max(y, c.y - c.r.h / 2); y = c.ly + c.r.h + 5; } y = pe; for (let i = K.length - 1; i >= 0; i--) { K[i].ly = Math.min(K[i].ly, y - K[i].r.h); y = K[i].ly - 5; }
@@ -191,4 +192,18 @@ export function criarRede({ THREE, V, tubos }) {
         c = mix(c, vec3(1.7), se * lon); diffuseColor.rgb = c * 1.25; }`); };
   m.customProgramCacheKey = () => 'rede';
   const o = new THREE.Mesh(g, m); o.name = 'rede'; o.renderOrder = 7; o.raycast = () => { }; o.visible = false; o.userData.noAO = true; return o;
+}
+
+/* A boca do tubo numa parede em ângulo: o anel do tubo é reto e a ala é enviesada, então metade dele ficava por
+   dentro do concreto. O contorno da boca é projetado na parede pela direção do próprio tubo: oco escuro e anel. */
+export function bocaNaParede(THREE, V, t, parede) {
+  const a = V(...t.a), b = V(...t.b), d = b.clone().sub(a).normalize(), l = new THREE.Vector3(-d.z, 0, d.x).normalize(), u = new THREE.Vector3().crossVectors(l, d).normalize(); if (u.y < 0) u.negate();
+  const R = new THREE.Raycaster(), N = 40, ri = t.d / 2, re = ri + (t.wall || .08), P = [], C = [], I = [], nor = d.clone(); R.far = 3.2; const lado = parede.material.side; parede.material.side = THREE.DoubleSide;
+  // do lado de fora para dentro: o primeiro concreto que se vê é a face da ala
+  const cai = (r, an, sai) => { const o = b.clone().addScaledVector(l, Math.cos(an) * r).addScaledVector(u, Math.sin(an) * r).addScaledVector(d, 1.8); R.set(o, d.clone().negate()); const h = R.intersectObject(parede, false)[0]; return h ? h.point.addScaledVector(d, sai) : null; };
+  let falha = 0; const poe = (r, sai, cor) => { for (let k = 0; k <= N; k++) { const q = cai(r, k / N * Math.PI * 2, sai); if (!q) { falha++; P.push(0, 0, 0); } else P.push(q.x, q.y, q.z); C.push(...cor); } };
+  poe(.01, .012, [.004, .004, .005]); poe(ri * .7, .012, [.006, .006, .007]); poe(ri, .012, [.05, .046, .040]); poe(ri, .018, [.30, .285, .25]); poe(re, .018, [.36, .345, .31]); parede.material.side = lado; if (falha) return null;
+  for (const f of [0, 1, 3]) for (let k = 0; k < N; k++) { const q = f * (N + 1) + k, s = q + N + 1; I.push(q, s, s + 1, q, s + 1, q + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); const n = new Float32Array(P.length); for (let i = 0; i < n.length; i += 3) { n[i] = nor.x; n[i + 1] = nor.y; n[i + 2] = nor.z; } g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+  const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide })); o.receiveShadow = true; o.raycast = () => { }; o.name = 'boca_na_ala'; return o;
 }

@@ -392,7 +392,7 @@ for (const [k, r] of Object.entries({ asfalto: 'asfalto', sarjeta: 'sarjeta', ri
   sk_cbuq: 'c_cbuq', sk_bgtc: 'c_bgtc', sk_bgs: 'c_bgs', sk_ccr: 'c_conc', sk_concreto: 'c_conc', sk_cmagro: 'c_conc', sk_brita: 'c_brita', sk_subleito: 'c_subl', sk_solo: 'solo', sk_humus: 'humus' })) { MAT[k].color.set(0xffffff); CH.veste(MAT[k], r); }
 for (const k in PAINT) CH.veste(PAINT[k], 'pintura');
 MAT.drenPV = MAT.dren.clone(); MAT.drenBL = MAT.dren.clone();   // poço e boca de lobo têm cor própria quando a pista fica translúcida
-CH.veste(SOLID.pedra, 'pedra'); SOLID.agua.opacity = .86; SOLID.agua.normalScale.set(.16, .16); CH.veste(SOLID.agua, 'agua'); SOLID.agua.opacity = .94; SOLID.agua.specularIntensity = .55; SOLID.agua.envMapIntensity = .55;   // água turva: reflete pouco céu (era azul de piscina)
+CH.veste(SOLID.pedra, 'pedra'); SOLID.agua.opacity = .86; SOLID.agua.normalScale.set(.16, .16); CH.veste(SOLID.agua, 'agua'); SOLID.agua.opacity = .94; SOLID.agua.specularIntensity = .5; SOLID.agua.envMapIntensity = .5; SOLID.agua.normalScale.set(.05, .05);   // água turva: reflete pouco céu (era azul de piscina)
 
 // ---------- groups per discipline
 const LYR = [
@@ -531,7 +531,7 @@ async function buildTile(T, meta) {
   for (const S of T.mesh || []) {
     if (!S || !S.p) continue; const tt = S.m === 'dren' && S.info && S.info.t || '', m = /^Poço/.test(tt) ? MAT.drenPV : /^(boca|BLETC|Caixa col)/i.test(tt) ? MAT.drenBL : SOLID[S.m] || MAT.guia; const pS = dec(S.p), iS = dec(S.i), g = triplanarGeo(unindex(pS, iS), m.userData.tile || 1);
     if (S.m === 'guia') g.setAttribute('aC', CH.atribuiGuia(pS, iS)); else if (m === MAT.muroE) { const ts = TOP.filter(e => !['muro', 'muroD', 'guia'].includes(e.mesh.userData.stype)); g.setAttribute('aC', CH.atribuiMuro(pS, iS, (x, y) => { const h = sampleTop(x, y, ts); return h ? h.z : NaN; })); } else if (S.m === 'rampa') CH.atribuiPista(g, null); else if (S.m === 'grelha' || S.m === 'tampa') MOBI.uvPorModulo(g, S.m);
-    const mesh = new THREE.Mesh(g, m); mesh.castShadow = !['vazio', 'agua'].includes(S.m); mesh.receiveShadow = true; if (S.m === 'agua') margemDaAgua(g); if (/BSCC/.test(S.info && S.info.t || '')) escuroDoBueiro(g); if (S.m === 'agua') { mesh.renderOrder = 2; mesh.userData.noAO = true; mesh.geometry.computeBoundingSphere(); AGUAS.push(mesh); }
+    const mesh = new THREE.Mesh(g, m); mesh.castShadow = !['vazio', 'agua'].includes(S.m); mesh.receiveShadow = true; if (S.m === 'agua') margemDaAgua(g); if (/BSCC/.test(S.info && S.info.t || '')) { escuroDoBueiro(g); setTimeout(() => { mesh.updateMatrixWorld(); for (const t of TUBOS) if (/BSCC/.test(t.id + ' ' + t.para)) { const o = CORTE.bocaNaParede(THREE, V, t, mesh); if (o) GRP.dre.add(o); } invalidar(2); }, 0); } if (S.m === 'agua') { mesh.renderOrder = 2; mesh.userData.noAO = true; mesh.geometry.computeBoundingSphere(); AGUAS.push(mesh); }
     if (['muro', 'muroD', 'dren', 'pedra'].includes(S.m)) mesh.userData.corta = true;   // no corte, o perfil desta malha sai cheio (corte.js)
     if (['guia', 'muro', 'muroD', 'tampa', 'grelha', 'rampa'].includes(S.m)) { mesh.userData.stype = S.m; regTop(mesh, 1.5); }
     addTo(GRP[S.g] ? S.g : 'geo', mesh, S.info || null);
@@ -617,8 +617,8 @@ const MODELO = { mMod: { value: vazia() }, cMod: { value: new THREE.Vector4(0, 0
 function mascaraDoModelo() {
   const b = new THREE.Box3(); for (const e of TOP) { if (!e.mesh.geometry.boundingBox) e.mesh.geometry.computeBoundingBox(); b.union(e.mesh.geometry.boundingBox); } if (b.isEmpty()) return;
   const px = .75, w = Math.ceil((b.max.x - b.min.x) / px) + 2, h = Math.ceil((b.max.z - b.min.z) / px) + 2, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
-  const pinta = (cor, so) => { g.fillStyle = g.strokeStyle = cor; g.lineWidth = .6; for (const e of TOP) { if (!so(e.mesh.userData.stype)) continue; const P = e.mesh.geometry.attributes.position.array, I = e.mesh.geometry.index ? e.mesh.geometry.index.array : null, n = I ? I.length : P.length / 3; g.beginPath(); for (let t = 0; t + 2 < n; t += 3) for (let k = 0; k < 3; k++) { const i = 3 * (I ? I[t + k] : t + k), x = (P[i] - b.min.x) / px + 1, y = (P[i + 2] - b.min.z) / px + 1; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.fill(); g.stroke(); } };
-  pinta('#f00', k => k === 'terreno'); pinta('#ff0', k => k !== 'terreno'); const D = g.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) o.set(D.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+  const pinta = (cor, so, larg) => { g.fillStyle = g.strokeStyle = cor; g.lineWidth = larg; for (const e of TOP) { if (!so(e.mesh.userData.stype)) continue; const P = e.mesh.geometry.attributes.position.array, I = e.mesh.geometry.index ? e.mesh.geometry.index.array : null, n = I ? I.length : P.length / 3; g.beginPath(); for (let t = 0; t + 2 < n; t += 3) for (let k = 0; k < 3; k++) { const i = 3 * (I ? I[t + k] : t + k), x = (P[i] - b.min.x) / px + 1, y = (P[i + 2] - b.min.z) / px + 1; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.fill(); g.stroke(); } };
+  pinta('#f00', k => k === 'terreno', 4); pinta('#ff0', k => k !== 'terreno', 1); const D = g.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) o.set(D.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
   const t = new THREE.DataTexture(o, w, h, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; MODELO.mMod.value.dispose(); MODELO.mMod.value = t; MODELO.cMod.value.set(b.min.x - px, b.max.z + px, w * px, h * px); furaEntorno(); invalidar(3); invalidarSombra();
 }
 let furouEm = 0; const CHAO_GROSSO = /^(campo|patio|verde_liso|fundo_quintal|capim|chao_|ch_)/;
@@ -1175,7 +1175,7 @@ function rotulosDoCorte(cfg) {
   const a = FATIA.mesh && FATIA.mesh.userData.ancoras; if (!a || !cfg.rotulos) { ROT.tirar(); return; } const L = [];
   for (const [t, lado, nomes] of cfg.rotulos) for (const [nome, diz, nota, cor] of nomes) { const q = a.camada(t, nome); if (q) L.push({ p: q.p, lado, nome: diz, med: cm(q.esp), nota, cor }); }
   for (const u of a.tubos) if (u.tb.d >= .6) L.push({ p: u.p, lado: cfg.ladoTubo || 'd', nome: 'Tubo de concreto', med: 'Ø ' + fmt(u.tb.d, 2) + ' m', nota: `${u.tb.de} a ${u.tb.para} · ${fmt(u.tb.decl, 1)} %`, cor: '#0b6dff' });
-  if (cfg.nota) L.push(...cfg.nota.map(([t, alt, lado, nome, med, nota, cor]) => ({ p: a.ponto(t, ALN[cfg.eixo || 'PD'].z(cfg.m) + alt, CORTE.FRENTE + .08), lado, nome, med, nota, cor })));
+  if (cfg.nota) L.push(...cfg.nota.map(([t, alt, lado, nome, med, nota, cor, rodape]) => ({ rodape, p: a.ponto(t, ALN[cfg.eixo || 'PD'].z(cfg.m) + alt, CORTE.FRENTE + .08), lado, nome, med, nota, cor })));
   ROT.por(L, { modo: 'coluna' });
 }
 let REDE = null;
