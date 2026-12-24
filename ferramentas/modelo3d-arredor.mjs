@@ -1,0 +1,15 @@
+// O ARREDOR DO TRECHO: relevo suposto e ocupação do solo (mata, bairro, campo, ocupado) em volta da avenida.
+//   PORTA=8811 node ferramentas/modelo3d-arredor.mjs <raster.json>   (com o app servido nessa porta e o playwright instalado)
+//   python3 -I ferramentas/modelo3d-arredor.py <raster.json> modelo3d/teotonio/arredor.bin
+// Lê o modelo aberto no visor (camada `fundo` do entorno, que hoje fica escondida, avenida, casas e mata medidas) e o
+// deita numa grade de 7,5 m. Nenhuma foto entra aqui: só a malha que já está no repositório. Rode de novo ao trocar o entorno.
+import { createRequire } from 'module'; import fs from 'fs'; const require=createRequire(import.meta.url); const { chromium, devices }=require('playwright');
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}); const c=await b.newContext({...devices['Pixel 7'],deviceScaleFactor:.5}); const p=await c.newPage(); p.on('pageerror',e=>console.log('ERRO',e.message));
+await p.goto(`http://localhost:${process.env.PORTA||8811}/modelo3d.html?obra=teotonio&q=leve`); await p.waitForFunction(()=>window.__edifDone,null,{timeout:200000,polling:500}); await p.waitForTimeout(12000);
+const r=await p.evaluate(()=>{const D=window.__dbg,T=D.THREE,L=7.5,x0=-1410,y0=-1410,W=376;const out={};
+ const ras=(nome,o,I)=>{const g=out[nome]??=new Array(W*W).fill(null);const P=o.geometry.attributes.position;o.updateWorldMatrix(true,false);const v=[0,1,2].map(()=>new T.Vector3());for(let i=0;i<I.length;i+=3){for(let k=0;k<3;k++)v[k].fromBufferAttribute(P,I[i+k]).applyMatrix4(o.matrixWorld);const q=v.map(p=>[(p.x-x0)/L,(-p.z-y0)/L,p.y]);const[A,B,C]=q,d=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);if(Math.abs(d)<1e-6)continue;for(let y=Math.max(0,Math.ceil(Math.min(A[1],B[1],C[1])));y<=Math.min(W-1,Math.max(A[1],B[1],C[1]));y++)for(let x=Math.max(0,Math.ceil(Math.min(A[0],B[0],C[0])));x<=Math.min(W-1,Math.max(A[0],B[0],C[0]));x++){const s=((x-A[0])*(C[1]-A[1])-(y-A[1])*(C[0]-A[0]))/d,t=((B[0]-A[0])*(y-A[1])-(B[1]-A[1])*(x-A[0]))/d;if(s>=0&&t>=0&&s+t<=1){const z=A[2]+s*(B[2]-A[2])+t*(C[2]-A[2]);const j=y*W+x;if(g[j]==null||z>g[j])g[j]=+z.toFixed(2)}}}};
+ D.scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const ix=o.geometry.index;const all=()=>ix?ix.array:Array.from({length:o.geometry.attributes.position.count},(_,i)=>i);
+  if(o.userData.fundo)ras('fundo_'+o.name.split('/')[1],o,o.userData.fundo);if(o.name==='tampa')ras('tampa',o,all());if(o.userData.chao)ras('chao',o,o.userData.chao);if(o.name==='terreno')ras('terreno',o,all());if(o.name==='longe'&&!o.isInstancedMesh)ras('longe',o,all());
+  if(/^(edificacoes|muros)/.test(o.name))ras('casas',o,all());if(/^fundo\/verde_liso/.test(o.name))ras('fvl',o,all());if(/^fundo_mata/.test(o.name)&&!/liso/.test(o.name))ras('fmata',o,all());if(/^mata/.test(o.name))ras('mata',o,all());if(o.userData.stype==='edif')ras('osm',o,all());if(['asfalto','passeio','rigido','sarjeta','ciclovia','plataforma','rampa'].includes(o.userData.stype))ras('via',o,all());});
+ return out});
+fs.writeFileSync(process.argv[2],JSON.stringify(r)); await b.close();

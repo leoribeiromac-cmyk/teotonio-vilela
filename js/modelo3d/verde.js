@@ -208,7 +208,7 @@ export function criarMato(ctx) {
       if (it.tinta) it.tom = it.tom.map((t, j) => t * it.tinta[j]); const c = it.sp + '|' + it.v; porEsp.set(c, (porEsp.get(c) || 0) + 1);
       if (busca && it.info) { it.caixa = new THREE.Box3(); buscar(gid, it.info, it.caixa); } });
     for (const [c, n] of porEsp) { const [sp, v] = c.split('|'); P2(sp, +v).forEach((g, nv) => C.malhas.set(c + '|' + nv, malha(gid, g, n))); }
-    C.longe = malha(gid, gLonge = gLonge || deLonge(THREE, alta ? 150 : 112), itens.length, true);
+    C.longe = malha(gid, gLonge = gLonge || deLonge(THREE, alta ? 150 : 90), itens.length, true);
     if (itens.some(i => i.muda)) C.muda = malha(gid, gMuda = gMuda || muda(THREE), itens.length, true);
     for (const m of [...C.malhas.values(), C.longe, C.muda]) if (m) m.userData.mato = true;
     caixas(C); conj.push(C); ultima = null; return C;

@@ -92,5 +92,5 @@ const ficha = ({ e, p }) => { const o = { id: e.id, p, m: e.mat, y: [e.y0, e.y1]
 /* do cronograma vai só o que a linha do tempo usa (o repositório é público: observação e recado interno ficam na origem) */
 const soCampos = (o, ks) => Object.fromEntries(ks.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
 const crono = { inicio: C.inicio, feriados: C.feriados, frentes: C.frentes, atividades: C.atividades.map(a => ({ ...soCampos(a, ['id', 'frente', 'nome', 'dur', 'pred']), esp: a.esp || 0 })), cenarios: C.cenarios.map(c => ({ ...soCampos(c, ['id', 'nome']), acts: Object.fromEntries(Object.entries(c.acts || {}).map(([k, a]) => [k, soCampos(a, ['dur', 'pred', 'esp'])])) })) };
-grava('index.json', Buffer.from(JSON.stringify({ formato: 'ESCOLA-4D', v: 1, versao: process.env.VERSAO || '', q: D.q, tex: D.tex, elems: elems.map(ficha), janelas: D.grid.TW, cronograma: crono, cotas: (D.cotas || []).filter(c => !c.el || elems.some(x => x.e.id === c.el)) })));
+grava('index.json', Buffer.from(JSON.stringify({ formato: 'ESCOLA-4D', imagens: true, v: 1, versao: process.env.VERSAO || '', q: D.q, tex: D.tex, elems: elems.map(ficha), janelas: D.grid.TW, cronograma: crono, cotas: (D.cotas || []).filter(c => !c.el || elems.some(x => x.e.id === c.el)) })));
 console.log(pesos, elems.length + ' peças', `chão ${w}×${h}`);

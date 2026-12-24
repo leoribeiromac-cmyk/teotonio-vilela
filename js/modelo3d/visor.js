@@ -43,7 +43,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 // os módulos do visor levam a mesma ?v= dele (e estão na lista do botão Offline, em tela.js)
 const VER = new URL(import.meta.url).search;
 const peca = n => import(new URL('./' + n + '.js' + VER, import.meta.url).href);
-const [{ lerModulos, criarModulos }, CHAO, VERDE, VIDA, MOBI, LUZ] = await Promise.all(['modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz'].map(peca));
+const [{ lerModulos, criarModulos }, CHAO, VERDE, VIDA, MOBI, LUZ, CID] = await Promise.all(['modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz', 'cidade'].map(peca));
 LUZ.preparar(THREE);   // névoa, curva de cor e beira da sombra: antes do primeiro material
 
 const $ = id => document.getElementById(id);
@@ -580,9 +580,11 @@ const MATO = VERDE.criarMato({ THREE, V, alta: Q_ALTA, url: BASE + 'cel/', addIn
 const vazia = () => { const x = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); x.needsUpdate = true; return x; };
 const MASCARA = { mEnt: { value: vazia() }, cEnt: { value: new THREE.Vector4(0, 0, 1, 1) }, mEsc: { value: vazia() }, cEsc: { value: new THREE.Vector4(0, 0, 1, 1) }, mPas: { value: vazia() }, cPas: { value: new THREE.Vector4(0, 0, 1, 1) } };
 const MASC_GLSL = 'uniform sampler2D mEnt, mEsc; uniform vec4 cEnt, cEsc; bool temChao(sampler2D m, vec4 c, vec3 p) { vec2 q = vec2(p.x - c.x, c.y - p.z) / c.zw; return q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1. && texture2D(m, q).r > .5; }';
+/* a parte PLANA do terreno levantado continua o chão dos arredores (cidade.js); o corte e o aterro ficam como são */
+const CIDADE = { uPlM: { value: vazia() }, uPlC: { value: vazia() }, uUso: { value: vazia() }, uCopa: { value: vazia() }, uCiLiga: { value: 0 } };
 { const m = MAT.terreno, obc = m.onBeforeCompile, k = m.customProgramCacheKey();
-  m.onBeforeCompile = sh => { obc(sh); Object.assign(sh.uniforms, MASCARA); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + MASC_GLSL).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (temChao(mEnt, cEnt, vMacroP) || temChao(mEsc, cEsc, vMacroP)) discard;'); };
-  m.customProgramCacheKey = () => k + 'mk'; }
+  m.onBeforeCompile = sh => { obc(sh); Object.assign(sh.uniforms, MASCARA, CIDADE); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCiLiga;' + MASC_GLSL + CID.GLSL).replace('#include <roughnessmap_fragment>', `if (uCiLiga > .5) { vec3 nC = normalize(cross(dFdx(vMacroP), dFdy(vMacroP))); diffuseColor.rgb = mix(diffuseColor.rgb, ciChao(vec2(vMacroP.x, -vMacroP.z), distance(vMacroP, cameraPosition)).rgb, smoothstep(.90, .975, abs(nC.y))); }\n#include <roughnessmap_fragment>`).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (temChao(mEnt, cEnt, vMacroP) || temChao(mEsc, cEsc, vMacroP)) discard;'); };
+  m.customProgramCacheKey = () => k + 'mk2'; }
 /* O PASSEIO que ainda não foi feito: no cronograma da escola, o piso, a grama, o tátil, a guia e a tampa da
    boca de lobo (e o solo do corte, que passava por cima da cava) só aparecem onde a atividade de passeio já terminou
    (mPas: 255 = ainda não). A pista não entra
@@ -593,24 +595,13 @@ for (const m of [...['passeio', 'grama', 'plataforma', 'rampa', 'guia', 'tatil_a
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPasP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPasP = (modelMatrix * vec4(position, 1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPasP; uniform sampler2D mPas; uniform vec4 cPas;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ vec2 q = vec2(vPasP.x - cPas.x, cPas.y - vPasP.z) / cPas.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1. && texture2D(mPas, q).r > .5) discard; }'); };
   m.customProgramCacheKey = () => k + 'pas'; }
-// ---------- entorno ilustrativo (Alta): ground ring + low-detail trees and bushes
+// ---------- a continuação do córrego fora do modelo (Alta). O chão e a mata dos arredores são os da peça cidade.js, nos dois modos
 async function loadEntorno() {
   try {
     const E = await lerArquivo(M.pacote ? 'entorno.bin' : 'entorno.json');
-    const g = geomFrom(E.terr, MAT.terreno.userData.tile); const n = g.attributes.position.count;
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-    const mR = MAT.terreno.clone(); mR.onBeforeCompile = MAT.terreno.onBeforeCompile; mR.customProgramCacheKey = MAT.terreno.customProgramCacheKey; mR.userData.tile = MAT.terreno.userData.tile; mR.polygonOffset = true; mR.polygonOffsetFactor = 2; mR.polygonOffsetUnits = 4; mR.name = 'terreno';
-    const tm = new THREE.Mesh(g, mR); tm.receiveShadow = true; tm.name = 'entorno';
-    const info = { disc: 'Ilustrativo', t: 'Entorno ilustrativo', rows: [['Observação', 'continuação suavizada do terreno da borda do modelo, com vegetação aleatória, só para dar horizonte e contexto — não é levantamento nem projeto']], src: 'modelo' };
-    addTo('ent', tm, info);
-    const sk = new THREE.Mesh(geomFrom(E.skirt, MAT.sk_solo.userData.tile, false), MAT.sk_solo); sk.receiveShadow = true; addTo('ent', sk, null); sk.visible = false; porLonge([sk.geometry], triGrid(g.attributes.position.array, g.index ? g.index.array : null, true, 6));
-    HQ.entOK = true; scene.traverse(o => { if (o.userData.sideSkirt) o.visible = false; }); invalidarSombra();
+    HQ.entOK = true;
     if (E.agua) { const wm = new THREE.Mesh(triplanarGeo(unindex(dec(E.agua.p), dec(E.agua.i)), SOLID.agua.userData.tile), SOLID.agua); wm.receiveShadow = true; wm.renderOrder = 2; wm.userData.noAO = true; wm.geometry.computeBoundingSphere(); AGUAS.push(wm);
       addTo('ent', wm, { disc: 'Córrego (fora do modelo)', t: 'Córrego – continuação', rows: [['Traçado', 'levantamento do córrego e, além dele, o curso do OpenStreetMap (waterway=stream)'], ['Água', 'nível do levantamento prolongado pela declividade média; canal de 2 m ilustrativo']], src: 'Lev Canal Teotonio · OpenStreetMap (ODbL)' }); }
-    const A = dec(E.arv), S = dec(E.arb), arv = [], arb = [];
-    for (let i = 0; i < A.length; i += 6) { const h = A[i + 3], k = i / 6; arv.push({ sp: ['_exist', '_gen', 'Grumixama', '_exist', 'Guaritá', 'Jangada-do-campo'][A[i + 4] % 6 | 0], p: [A[i], A[i + 1], A[i + 2]], H: h, cr: h * (.36 + (k % 7) * .02), rot: A[i + 5], info }); }
-    for (let i = 0; i < S.length; i += 6) arb.push({ p: [S[i], S[i + 1], S[i + 2]], s: S[i + 3] * 1.4, v: S[i + 4] % 2 | 0, r: S[i + 5], info });
-    MATO.plantar(arv, 'ent', false); MATO.arbustos(arb, 'ent');
     if (clipOn) applyClip(true); envK(); tileVer++; invalidar(3); invalidarSombra();
   } catch (e) { console.warn('Entorno ilustrativo não carregado:', e && e.message); }
 }
@@ -853,7 +844,7 @@ const TRECHOS = (M.trechos || []).filter(t => t && t.pos && t.tgt);
   ts.addEventListener('change', () => { const t = TRECHOS[+ts.value]; if (ts.value === '' || !t) return; pressView(null); flyTo(V(...t.pos), V(...t.tgt)); }); }
 
 // ---------- picking + readout
-const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
+const ray = new THREE.Raycaster(); ray.layers.enable(1); const ndc = new THREE.Vector2();
 const info = $('info');
 function infoOf(o, iid) { if (o.userData.infos) return iid != null ? o.userData.infos[iid] : null; let x = o; while (x && !x.userData.info) x = x.parent; return x ? x.userData.info : null; }
 function showInfo(I) {
@@ -1741,16 +1732,18 @@ function updProg() {
 }
 function tileDist(t, f) { const b = t.bbox; if (!b) return 1e9; const dx = Math.max(b[0] - f[0], 0, f[0] - b[2]), dy = Math.max(b[1] - f[1], 0, f[1] - b[3]); return Math.hypot(dx, dy) + 1e-3 * Math.hypot((b[0] + b[2]) / 2 - f[0], (b[1] + b[3]) / 2 - f[1]); }
 let firstDone = false;
-/* o terreno de longe (luz.js) entra quando a borda está completa: a do modelo no
-   Leve, a do entorno na Alta. Depois dele o piso liso não aparece mais. */
+/* o terreno de longe (luz.js, com as ruas, as casas e a mata de cidade.js) entra quando a borda do modelo está
+   completa. Depois dele o piso liso não aparece mais. */
+const ARREDOR = CID.lerArredor(BASE + 'arredor.bin', M);
 let LONGE = null;
-function porLonge(saias, extra) {
-  if (LONGE || !saias.length) return;
+async function porLonge(saias, extra) {
+  if (LONGE || !saias.length) return; LONGE = 'montando';
   try {
     const zl = (x, y) => { const h = sampleTop(x, y, TOP); if (h) return h.z; return extra ? gridZ(extra, x, y) : NaN; };
-    LONGE = LUZ.criarLonge(THREE, { saias, z: zl, perto: MAT.terreno.map, ladrilho: MAT.terreno.userData.tile || 5, az: AZ, alta: Q_ALTA });
-    if (!LONGE) return;
-    addTo('ent', LONGE.chao, null); LONGE.chao.userData.info = LONGE.info; pickables.push(LONGE.chao); addTo('ent', LONGE.mata, null); LONGE.chao.userData.noAO = LONGE.mata.userData.noAO = true;   // a oclusão a quilômetros dava pontos pretos no horizonte da Alta
+    const eixo = AXES.flatMap(k => { const L = []; for (let m = ALN[k].m0; m <= ALN[k].m1; m += 40) { const q = ALN[k].pos(m); L.push([q[0], q[1]]); } return L; }), dm = MODS_DEF.find(d => d.id === 'entorno');
+    LONGE = LUZ.criarLonge(THREE, { saias, z: zl, az: AZ, alta: Q_ALTA, CID, ar: await ARREDOR, medido: dm && dm.caixa, eixo });
+    if (!LONGE) return; 
+    addTo('ent', LONGE.chao, null); LONGE.chao.userData.info = LONGE.info; pickables.push(LONGE.chao); LONGE.chao.userData.noAO = true; for (const m of LONGE.volumes) { m.userData.noAO = true; addInst('ent', m, new Array(m.count).fill(LONGE.info), false); } for (const k in LONGE.unis) CIDADE[k].value = LONGE.unis[k].value; CIDADE.uCiLiga.value = 1;   // a oclusão a quilômetros dava pontos pretos no horizonte da Alta
     MATO.plantar(LONGE.arvores.map(a => ({ ...a, info: LONGE.info })), 'ent', false);
     const piso = scene.getObjectByName('piso'); if (piso) piso.visible = false;
     scene.traverse(o => { if (o.userData.sideSkirt) o.visible = false; });
@@ -1776,7 +1769,7 @@ async function loadTiles() {
     updProg(); firstTileDone(); if (dockMode === 'sec') drawSection(); await tick();
   }
   firstTileDone(); cargaFim();
-  if (!Q_ALTA) { const sd = []; scene.traverse(o => { if (o.userData.sideSkirt) sd.push(o.geometry); }); porLonge(sd); }
+  { const sd = []; scene.traverse(o => { if (o.userData.sideSkirt) sd.push(o.geometry); }); await porLonge(sd); }
   window.__allTiles = true;
 }
 
@@ -2095,8 +2088,17 @@ if (PARAMS.get('cine') === '1') {
     return true;
   };
 }
+/* Miudeza: de longe, com a pista opaca, o tubo enterrado e a pessoa de 4 px não aparecem, mas custavam 90 mil
+   triângulos por quadro. Vão para a faixa 1 das `layers`, que a câmera só enxerga de perto (o toque e a busca, sempre). */
+let miudo = [], miudoVer = -1, miudoOn = null;
+function miudeza() {
+  if (miudoVer !== tileVer) { miudoVer = tileVer; miudo = []; for (const id of ['dre', 'ilus']) GRP[id]?.traverse(o => { if (o.isMesh && (/^dre:mob_tubo/.test(o.name) || o.material.name === 'roupa')) { o.layers.set(1); miudo.push(o); } }); }
+  const on = camera.position.y < 130 || camera.position.distanceTo(controls.target) < 380 || +$('opac').value < 100 || !!corteLigado || !!renderer.clippingPlanes.length;
+  if (on !== miudoOn) { miudoOn = on; camera.layers[on ? 'enable' : 'disable'](1); if (on) invalidarSombra(); }
+}
 // tudo o que o laço faz antes de desenhar um quadro (o gravador chama o mesmo)
 function prepararQuadro(now) {
+  miudeza();
   sky.position.copy(camera.position); updSun();
   if (GENTE && GRP.ilus.visible) GENTE.dividir(camera);
   camera.getWorldDirection(_d); const bearing = Math.atan2(_d.x, -_d.z); needle.setAttribute('transform', `rotate(${-bearing * 180 / Math.PI})`);

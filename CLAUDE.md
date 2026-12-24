@@ -683,6 +683,18 @@ vale para obra sem entrada ali) em `luz.js`. As travas:
 - A vista "Corte das camadas" corta a pista de verdade (`corteDaVista`);
   qualquer outra vista, voo ou a Apresentação devolve a obra inteira. A
   estaca do corte mora no `VISTAS.corte`, uma vez só, e a apresentação lê dali.
+- O **bairro em volta é da peça `cidade.js`** (ilustrativo, a ficha diz): ruas,
+  lotes, casas e copas saem de uma planta gerada no aparelho, com semente fixa,
+  sobre o relevo e o uso do solo do `arredor.bin`
+  (`ferramentas/modelo3d-arredor.mjs` → `.py`). O chão (`ciChao`), o terreno do
+  modelo na parte plana e as casas leem a MESMA planta: mudou uma medida nela,
+  mudam os três. O chão, a mata e as casas supostos do pacote (`SUPOSTOS`, no
+  `entorno-real.js`) ficam escondidos.
+- **Imagem feita de foto só é pedida com a marca**: `fotos: true` no
+  `real.json` (ou `?fotos=1`), `imagens: true` no `index.json` da escola. O
+  repositório é público e não as tem; sem a marca, cada uma era um 404.
+- **Miudeza** (`miudeza`, visor.js): tubo enterrado e pessoa ficam na faixa 1
+  das `layers` e saem do quadro na vista geral. O raio do toque enxerga as duas.
 - O relógio da apresentação espera o engasgo (`APRES.ult`): o corte é montado
   na hora, e num aparelho lento isso comia o plano inteiro.
 - Ajuste de PROJETO vai por script em `ferramentas/ajustes/`, com a prancha, a

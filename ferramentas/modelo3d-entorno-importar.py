@@ -215,6 +215,7 @@ def pacote(de, para, raiz):
             if d.get('fontes'): d['fontes'] = [x for x in d['fontes'] if re.search(r'DE-VM|5[A-Z] rev|OpenStreetMap|Prefeitura|levantamento', x)] or ['levantamento por drone e mapa']
         q.write_text(json.dumps(F, ensure_ascii=False, separators=(',', ':'))); M['fichas']['b'] = q.stat().st_size
     for e in M['elementos']: e['nome'] = re.sub(r'\s*\((contorno )?(OSM )?w\d+\)|\bw\d{6,}\b', '', e['nome']).replace('Barraco de telhado', 'Cobertura de telhado').replace('Barraco sob árvore, em parte ruína', 'Construção sob árvore').strip()
+    M['fotos'] = bool(fotos)   # sem a marca o visor não pede as imagens e usa a cor lisa
     (para / 'real.json').write_text(json.dumps(M, ensure_ascii=False, separators=(',', ':')))
     print(f'{para}: {len(blocos)} blocos, {n} pedaços com cor lisa, {len(M['arquivos'])} arquivos de geometria, {len(fotos)} imagens: rode agora o modelo3d-retoque.py')
     for r in M.get('regioes', []): pacote(de / r['pasta'], para / r['pasta'], raiz)
