@@ -16,6 +16,7 @@
       { "id":"escola", "arquivo":"js/modelo3d/escola.js",
         "caixa":[x0,y0,x1,y1],      (m, coordenadas do modelo; sem ela, carrega já)
         "raio":250,                 (carrega com a câmera OU o alvo a menos disso da caixa)
+        "abertura":true,            (opcional: já na vista de abertura, sem esperar a câmera andar)
         "qualidade":"alta",         (opcional: só no modo Alta; sem ele, nos dois)
         "camadas":[{"id":"esc","code":"4D","name":"Escola (4D)","sw":"#c85e14","on":true}],
         "dados":["modelo3d/teotonio/escola/x.bin"],    (o botão Offline guarda estes)
@@ -104,9 +105,11 @@ export function criarModulos(defs, C) {
       dataISO = iso || null; for (const e of E) if (e.api && e.api.data) e.api.data(dataISO); C.invalidar(3); C.invalidarSombra(); },
     vigia(agora) {   // a cada 400 ms: quem chegou perto entra, quem ficou longe sai
       if (agora - ultimo < 400) return; ultimo = agora;
-      // a vista de abertura cai em cima da escola: quem só abriu o modelo ainda não pediu nada. Vale a partir do primeiro movimento da câmera
-      if (!andou) { const p = C.camera.position; if (!pose) pose = p.clone(); else if (pose.distanceTo(p) > 2) andou = true; if (!andou) return; }
+      // a vista de abertura cai em cima da escola: quem só abriu o modelo ainda não pediu nada. Vale a partir do primeiro movimento da câmera,
+      // menos para quem declara "abertura": o entorno medido É a primeira vista; sem ele a avenida abria solta num gramado
+      if (!andou) { const p = C.camera.position; if (!pose) pose = p.clone(); else if (pose.distanceTo(p) > 2) andou = true; }
       for (const e of E) {
+        if (!andou && !e.def.abertura) continue;
         const d = perto(e.def), r = e.def.raio || 250;
         if (e.st === 'fora' && d < r && ligado(e.def) && e.falhas < 4 && !(e.espera > agora)) abrir(e);
         else if (e.st === 'dentro' && (!ligado(e.def) || d > r * 3 && e.def.caixa && !e.preso)) fechar(e);
