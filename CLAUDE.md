@@ -513,7 +513,7 @@ As travas:
 
 **O visor é leve por construção — e tem de continuar.** No celular o que pesa
 no quadro é o NÚMERO de chamadas de desenho; a primeira versão fazia 3.351
-por quadro no modo Leve (hoje ~600):
+por quadro no modo Leve (hoje ~330 na vista geral):
 
 - **Peças estáticas do índice são juntadas por material** (`consolidar`, logo
   antes da interface de camadas): placa, semáforo, tubo (eram 6 malhas por
@@ -671,6 +671,24 @@ feito de peças (`chao`, `verde`, `vida`, `mobiliario`, `luz`): peça nova entra
 na `M3D_VISOR` do `tela.js`. Arquivo novo na pasta do modelo pede
 `ferramentas/modelo3d-listar.py`: o que está em `cel/` vai para o celular,
 `tex/` só para o modo Alta. `tests/modelo3d-modulos.ui.test.js`.
+
+**Onde se mexe na aparência**: chão e concreto em `chao.js` (receitas de shader,
+sem textura baixada), vegetação em `verde.js`, carros e pessoas em `vida.js`,
+placa/semáforo/poste/tubo/rótulo em `mobiliario.js`, céu, luz, névoa, terreno
+de longe e a CÂMERA de cada vista (em pé e deitada, `VISTAS`; a do índice só
+vale para obra sem entrada ali) em `luz.js`. As travas:
+
+- O **Leve e o Alta têm a mesma luz e as mesmas receitas**: cor corrigida só
+  num dos modos deixa as peças incoerentes entre si.
+- A vista "Corte das camadas" corta a pista de verdade (`corteDaVista`);
+  qualquer outra vista, voo ou a Apresentação devolve a obra inteira. A
+  estaca do corte mora no `VISTAS.corte`, uma vez só, e a apresentação lê dali.
+- O relógio da apresentação espera o engasgo (`APRES.ult`): o corte é montado
+  na hora, e num aparelho lento isso comia o plano inteiro.
+- Ajuste de PROJETO vai por script em `ferramentas/ajustes/`, com a prancha, a
+  revisão e a data em cada mudança, e pode rodar de novo sem efeito: ao
+  reimportar o modelo, rode-os outra vez (e o `modelo3d-listar.py`). Os
+  `medidor-*.py` só leem e comparam geometria × quantidades.
 
 **O modelo entra pela `ferramentas/modelo3d-importar.py`** (`<pasta publicada>
 modelo3d/<obra>/`): os trechos viram `.bin` ("M3DP": milímetro em diferença,

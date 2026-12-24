@@ -43,7 +43,7 @@ const VERSAO_VENDOR = 'teotonio-vendor-v1';
 // balde o celular seguiria servindo os quadrados com artefato do cache.
 const VERSAO_PRANCHAS = 'teotonio-pranchas-v2';
 // O MODELO 3D (modelo3d/<obra>/: trechos .bin, texturas, entorno) também tem
-// balde próprio, pela mesma razão das pranchas: são ~3 MB no modo Leve e ~15 MB
+// balde próprio, pela mesma razão das pranchas: são ~3 MB no modo Leve e ~6 MB
 // no Alta, que não podem ser baixados de novo a cada linha de código mudada.
 // Suba este número ao REIMPORTAR um modelo (ferramentas/modelo3d-importar.py):
 // os nomes dos arquivos não mudam, e sem isso o celular segue com o modelo velho.

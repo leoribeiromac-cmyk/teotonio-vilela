@@ -1830,7 +1830,7 @@ document.addEventListener('visibilitychange', () => {
     APRES.pausaEm = performance.now();
     try { if (rec && rec.state === 'recording') rec.pause(); } catch (e) { }
   } else {
-    if (APRES.pausaEm) { APRES.t0 += performance.now() - APRES.pausaEm; APRES.pausaEm = 0; }
+    if (APRES.pausaEm) { APRES.t0 += performance.now() - APRES.pausaEm; APRES.ult = 0; APRES.pausaEm = 0; }
     try { if (rec && rec.state === 'paused') rec.resume(); } catch (e) { }
     telaAcesa(true);   // o navegador solta a trava quando a aba some
   }
@@ -1925,7 +1925,7 @@ async function apresentar({ gravar = false } = {}) {
   APRES.antes = { pos: camera.position.clone(), alvo: controls.target.clone(), hora: +$('sunH').value,
                   opac: +$('opac').value / 100, plano: planeMesh.visible, clip: clipOn, anel: marker.visible, med: mGroup.visible };
   planeMesh.visible = false; marker.visible = false; mGroup.visible = false; if (clipOn) applyClip(false);
-  APRES.on = true; APRES.abrindo = false; APRES.t0 = performance.now(); APRES.pausaEm = 0; APRES.dur = R.dur; APRES.planos = c.planos; APRES.leg = -1;
+  APRES.on = true; APRES.abrindo = false; APRES.t0 = performance.now(); APRES.ult = 0; APRES.pausaEm = 0; APRES.dur = R.dur; APRES.planos = c.planos; APRES.leg = -1;
   controls.enabled = false; document.documentElement.classList.add('cine-on'); cineUI.hidden = false;
   $('cineGrav').hidden = !APRES.grav;
   telaAcesa(true);
@@ -1948,6 +1948,8 @@ function pararApresentacao(fim) {
   invalidar(3); invalidarSombra();
 }
 function apresPasso(now) {
+  // engasgo (a face do corte é montada na hora) não come o plano: o relógio espera por ele
+  if (APRES.ult > APRES.t0 && now - APRES.ult > 1500) APRES.t0 += now - APRES.ult - 100; APRES.ult = now;
   const t = (now - APRES.t0) / 1000 * (window.__apresVel || 1);   // __apresVel: os testes andam devagar, o relógio do WebGL por software não acompanha
   if (t >= APRES.dur) { cineMod.quadro(APRES.dur - 1e-3); pararApresentacao(true); return; }
   if (GENTE && GRP.ilus.visible && GENTE.andar(t)) invalidarSombra();   // true no primeiro quadro: a sombra de quem saiu do lugar sai do chão
