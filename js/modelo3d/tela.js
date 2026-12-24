@@ -1034,7 +1034,7 @@ var M3D_VENDOR = ['vendor/three/three.module.min.js', 'vendor/three/addons/contr
   'vendor/three/addons/libs/fflate.module.js'];   // o gzip dos navegadores antigos
 window.M3D_VENDOR = M3D_VENDOR;
 /* As peças do visor (js/modelo3d/): todas levam a ?v= dele. Arquivo novo entra aqui. */
-var M3D_VISOR = ['visor', 'cine', 'modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz', 'cidade', 'casas', 'escola-prevista'];
+var M3D_VISOR = ['visor', 'cine', 'modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz', 'cidade', 'casas', 'corte', 'escola-prevista'];
 /* Leve ou Alta: a escolha que o visor guardou neste aparelho (Ferramentas ›
    Tela › Qualidade) e, sem escolha, o mesmo palpite que ele faz. */
 function m3dAparelhoFraco() {
