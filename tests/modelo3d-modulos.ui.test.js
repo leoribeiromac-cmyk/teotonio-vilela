@@ -42,6 +42,8 @@ const PROVA = `export async function abrir(ctx) {
   const ir = async (a, t) => { await p.evaluate(([a, t]) => { window.__goto(a, t); window.__mods.vigia(performance.now() + 1e6 * (window.__n = (window.__n || 0) + 1)); }, [a, t]); await p.waitForTimeout(300); };
   ok('só entram os módulos válidos deste modo', await p.evaluate(() => window.__mods.lista.map(e => e.def.id).join()) === 'prova,ruim');
   ok('a camada está no painel, como texto', await p.evaluate(() => { const l = document.getElementById('L_prv'); return !!l && !l.parentElement.querySelector('b') && /Prova <b>/.test(l.parentElement.textContent); }));
+  await ir([0, -40, 12], [0, 0, 8]);
+  ok('a vista de abertura não baixa módulo, mesmo em cima dele', await p.evaluate(() => window.__mods.lista[0].st) === 'fora');
   await ir([-250, -480, 30], [-240, -440, 5]);
   ok('longe da caixa não abre', await p.evaluate(() => window.__mods.lista[0].st) === 'fora' && !(await p.evaluate(() => !!window.__prova)));
   await ir([0, -40, 12], [0, 0, 8]);

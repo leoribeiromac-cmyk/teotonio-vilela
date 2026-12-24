@@ -6,7 +6,7 @@ câmera chega perto (ou a camada é ligada) e saem da memória quando a camada �
 | parte | código | dados | importador | versão trazida |
 |---|---|---|---|---|
 | Escola (muros, escada, rampas, canteiro, cronograma previsto) | `js/modelo3d/escola.js` | `modelo3d/teotonio/escola/` | `ferramentas/modelo3d-escola-importar.mjs` | 1798120167-615f |
-| Entorno medido (casas, árvores, postes, chão) | `js/modelo3d/entorno-real.js` | `modelo3d/teotonio/entorno-real/` | `ferramentas/modelo3d-entorno-importar.py` | 1798119955-ef6b |
+| Entorno medido (casas, árvores, postes, chão) | `js/modelo3d/entorno-real.js` | `modelo3d/teotonio/entorno-real/` | `ferramentas/modelo3d-entorno-importar.py` | 1798129000-648e |
 
 Depois de importar: `python3 ferramentas/modelo3d-listar.py modelo3d/teotonio`, subir `VERSAO_MODELO3D`
 no `sw.js` e rodar `tests/modelo3d*.test.js`.
