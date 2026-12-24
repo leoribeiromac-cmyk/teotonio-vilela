@@ -127,7 +127,7 @@ export function criarRotulos({ THREE, camera, renderer, alta }) {
   const tex = new THREE.CanvasTexture(tela); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
   const pos = [], dad = [], idx = []; for (let v = 0; v < VAGAS; v++) for (const tipo of [0, 1, 2]) { const b = pos.length / 3; for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push(x, y, tipo); dad.push(v); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aV', new THREE.Float32BufferAttribute(dad, 1)); geo.setIndex(idx);
-  const v4 = () => Array.from({ length: VAGAS }, () => new THREE.Vector4()), U = { tA: { value: tex }, uTela: { value: new THREE.Vector2(400, 800) }, uP: { value: v4() }, uR: { value: v4() }, uG: { value: alta ? 1.9 : 1 } };
+  const v4 = () => Array.from({ length: VAGAS }, () => new THREE.Vector4()), U = { tA: { value: tex }, uTela: { value: new THREE.Vector2(400, 800) }, uP: { value: v4() }, uR: { value: v4() }, uG: { value: alta ? 1.6 : 1 } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
     vertexShader: `attribute float aV; uniform vec2 uTela; uniform vec4 uP[${VAGAS}], uR[${VAGAS}]; varying vec2 vU; varying vec3 vK; void main() { int i = int(aV + .5); vec4 P = uP[i], R = uR[i]; vec2 q = position.xy, w = R.zw * 1024. / ${E}.; vec2 s; vU = vec2(0.); vK = vec3(position.z, 0., 0.);
       if (position.z < 1.5 && P.x < -4000.) w = vec2(0.);

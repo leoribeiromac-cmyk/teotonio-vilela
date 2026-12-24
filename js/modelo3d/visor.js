@@ -1196,6 +1196,7 @@ function largarTampa(g) { if (g) { scene.remove(g); g.traverse(o => o.geometry &
 let fundoFora = false;
 function fatiaConfig(cfg) {
   if (fundoFora !== !!cfg) { fundoFora = !!cfg; scene.traverse(o => { if (o.userData.fundo) o.visible = !cfg; }); }   // a chapa de baixo do modelo riscava a face do corte
+  if (gtao) gtao.enabled = !cfg;   // a oclusão é calculada com o plano de corte e não vê a tampa: deixava o fantasma do que está atrás dela
   invalidarSombra();
   if (!cfg) { largarTampa(FATIA.mesh); FATIA.mesh = null; FATIA.cfg = null; rotular(); renderer.clippingPlanes = []; FATIA.chave = ''; invalidarSombra(); invalidar(2); return; }
   const A = ALN[cfg.eixo || 'PD']; if (!A) return;
