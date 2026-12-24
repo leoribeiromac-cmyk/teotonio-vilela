@@ -61,7 +61,7 @@ function gas(acao, params) {
 (async () => {
   const s = await H.abrir({ logar: { usuario: 'Leonardo', perfil: 'admin' }, rdo: rdoCsv(), webgl: true, gas });
   ok('o app carregou', s.carregou);
-  // o modo Leve: o Alta (texturas, árvores ez-tree) só atrasaria o WebGL por software
+  // o modo Leve: o Alta (texturas, entorno) só atrasaria o WebGL por software
   await s.p.evaluate(() => localStorage.setItem('tv3d_qualidade', 'leve'));
 
   console.log('\n── a tela e o menu ──');

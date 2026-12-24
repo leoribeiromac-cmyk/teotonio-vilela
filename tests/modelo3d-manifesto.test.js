@@ -109,7 +109,7 @@ const mapa = JSON.parse((pag.match(/<script type="importmap">([\s\S]*?)<\/script
 const imp = (mapa.imports || {});
 ok('o import map aponta para o vendor/ (nada de CDN)', Object.values(imp).every(u => /^\.\/vendor\/three\//.test(u)), JSON.stringify(imp));
 ok('three.js está no vendor', fs.existsSync(path.join(RAIZ, 'vendor/three/three.module.min.js')));
-ok('ez-tree está no vendor', fs.existsSync(path.join(RAIZ, 'vendor/three/ez-tree/ez-tree.es.js')));
+ok('a vegetação do visor está em cel/ (vai para o celular)', ['folhas', 'grama', 'solo'].every(n => fs.existsSync(path.join(RAIZ, 'modelo3d/teotonio/cel', n + '.webp'))));
 // todo complemento importado pelo visor (e pelos complementos) existe
 const addons = [...visor.matchAll(/from 'three\/addons\/([^']+)'/g)].map(m => m[1]);
 const faltaAddon = addons.filter(a => !fs.existsSync(path.join(RAIZ, 'vendor/three/addons', a)));

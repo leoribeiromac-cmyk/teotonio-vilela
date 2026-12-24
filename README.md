@@ -1323,7 +1323,7 @@ Pages, e o service worker guarda junto com o app.
 | `vendor/xlsx/` | xlsx-js-style 1.2.0 | ao exportar Excel |
 | `vendor/pdfjs/` | PDF.js (Mozilla) | na leitura da DANFE e nas pranchas ainda em PDF |
 | `vendor/fontes/` | Space Grotesk + JetBrains Mono | na abertura (140 KB, subconjunto latino) |
-| `vendor/three/` | three.js r160 (+ complementos) e ez-tree 1.1.0 | só na tela Modelo 3D (o ez-tree, só no modo Alta) |
+| `vendor/three/` | three.js r160 (+ complementos) | só na tela Modelo 3D |
 
 **Nenhuma das quatro primeiras entra no `<head>`.** Somadas são 1,3 MB, e
 enquanto o navegador as baixava e compilava a tela ficava branca — 13 segundos

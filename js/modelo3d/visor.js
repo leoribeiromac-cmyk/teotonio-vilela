@@ -15,7 +15,7 @@
    · DADOS DE modelo3d/<obra>/ — o índice deixou de vir embutido no HTML e
      os trechos vêm compactados (.bin, ver desempacotar() e
      ferramentas/modelo3d-importar.py): 2,4 MB no lugar de 15 MB de JSON.
-   · SEM CDN — three.js, os complementos e o ez-tree vêm de vendor/three/,
+   · SEM CDN — three.js e os complementos vêm de vendor/three/,
      como todo o resto do app (o canteiro abre sem sinal).
    · DESENHA SÓ QUANDO ALGO MUDA — a página original pintava 60 quadros por
      segundo parada; no celular isso é bateria e calor à toa. Agora a cena
@@ -124,7 +124,6 @@ const Q_URL = new URLSearchParams(location.search).get('q');
 let Q_PREF = null; try { Q_PREF = localStorage.getItem(Q_KEY); } catch { }
 const WEAK = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.deviceMemory && navigator.deviceMemory < 4) || Math.min(screen.width, screen.height) < 600;
 const Q_ALTA = Q_URL ? Q_URL === 'alta' : Q_PREF ? Q_PREF === 'alta' : !WEAK;
-const ezP = Q_ALTA ? import('@dgreenheck/ez-tree').catch(e => { console.warn('Árvores detalhadas indisponíveis:', e && e.message); return null; }) : null;
 
 // ---------- base64 arrays ({b64, t: F|U|B})
 function dec(o) {
@@ -323,19 +322,6 @@ function mottled(g, S, cols, seed, blobs = 260, rmin = 20, rmax = 90, alpha = .1
 const TX = {};
 TX.macro = canvasTex(512, (g, S) => { g.fillStyle = '#808080'; g.fillRect(0, 0, S, S); mottled(g, S, ['#000000', '#ffffff'], 97, 900, 18, 90, .16); mottled(g, S, ['#000000', '#ffffff'], 98, 260, 70, 170, .14); }, { srgb: false });
 // large-scale colour variation in world space (breaks the texture tiling; worn paint)
-function macroize(m, amp = .16, scale = 1 / 31) {
-  m.onBeforeCompile = sh => {
-    sh.uniforms.tMacro = { value: TX.macro }; sh.uniforms.uMacro = { value: new THREE.Vector2(amp, scale) };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMacroP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMacroP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMacroP; uniform sampler2D tMacro; uniform vec2 uMacro;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 q = vMacroP.xz * uMacro.y; float n = texture2D(tMacro, q).r * .6 + texture2D(tMacro, q * 3.7 + .31).r * .4; diffuseColor.rgb *= 1.0 + uMacro.x * (n - .5) * 2.0; }');
-  };
-  m.customProgramCacheKey = () => 'macro' + amp + '|' + scale;
-}
-TX.grama = canvasTex(1024, (g, S) => { g.fillStyle = '#4f7a31'; g.fillRect(0, 0, S, S); mottled(g, S, ['#3a5f22', '#6d9340', '#7a8f3a', '#4a6b2a'], 21, 420, 20, 110, .22); const r = rng(5);
-  for (let i = 0; i < 60000; i++) { const x = r() * S, y = r() * S, l = 2 + r() * 5; g.strokeStyle = ['#3d6424', '#6f9a3c', '#86a84a', '#2f5019'][i % 4]; g.globalAlpha = .55; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 2, y - l); g.stroke(); } g.globalAlpha = 1; });
-TX.terreno = canvasTex(1024, (g, S) => { g.fillStyle = '#5f7a38'; g.fillRect(0, 0, S, S); mottled(g, S, ['#7b6a45', '#4d6a2c', '#8a8a4a', '#6d5a3a', '#3f5a24'], 23, 520, 25, 140, .25); const r = rng(8);
-  for (let i = 0; i < 45000; i++) { const x = r() * S, y = r() * S; g.strokeStyle = ['#4a6a2a', '#7a9444', '#5b4a30', '#93a257'][i % 4]; g.globalAlpha = .45; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 3, y - 2 - r() * 4); g.stroke(); } g.globalAlpha = 1; });
 const drawGrelha = (g, S) => { g.fillStyle = '#2b2b2b'; g.fillRect(0, 0, S, S); g.fillStyle = '#0c0c0c'; for (let i = 0; i < 9; i++) g.fillRect(12 + i * 27, 14, 14, S - 28); g.strokeStyle = '#4a4a4a'; g.lineWidth = 4; g.strokeRect(4, 4, S - 8, S - 8); };
 TX.grelhaR = canvasTex(256, drawGrelha);
 TX.tampao = canvasTex(256, (g, S) => { g.fillStyle = '#353331'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, 7); g.fill(); g.strokeStyle = '#5a5652'; g.lineWidth = 5; for (let r = 30; r < S / 2; r += 22) { g.beginPath(); g.arc(S / 2, S / 2, r, 0, 7); g.stroke(); } for (let a = 0; a < 16; a++) { g.beginPath(); g.moveTo(S / 2, S / 2); g.lineTo(S / 2 + Math.cos(a * Math.PI / 8) * S / 2, S / 2 + Math.sin(a * Math.PI / 8) * S / 2); g.stroke(); } }, { repeat: false });
@@ -354,8 +340,8 @@ const MAT = {
   ciclovia: mat(null, { rough: .85, tile: 3 }),
   passeio: mat(null, { rough: .88, tile: 3, bump: .3 }),
   plataforma: mat(null, { rough: .86, tile: 2.5, bump: .3, color: 0xe6e2da }),
-  grama: mat(TX.grama, { rough: 1, tile: 3, bump: .5 }),
-  terreno: mat(TX.terreno, { rough: 1, tile: 6, bump: .6 }),
+  grama: mat(null, { rough: 1, tile: 2 }),
+  terreno: mat(null, { rough: 1, tile: 2 }),
   cbuq: mat(null, { tile: .8 }), bgtc: mat(null, { tile: .8 }), bgs: mat(null, { tile: .8 }), ccr: mat(null, { tile: .8 }), brita: mat(null, { tile: .8 }),
   subleito: mat(null, { tile: 1.5 }), solo: mat(null, { tile: 2.5 }), humus: mat(null, { tile: 1.5 }), concreto: mat(null, { tile: 3 }),
   guia: mat(null, { tile: 1.0, rough: .8, color: 0xf2f0ea }),
@@ -376,30 +362,14 @@ for (const k of ['cbuq', 'bgtc', 'bgs', 'ccr', 'brita', 'subleito', 'solo', 'hum
 for (const k of ['guia', 'barreira', 'muroE', 'dren', 'tampaBL', 'grelha']) MAT[k].side = THREE.DoubleSide;
 const paint = c => new THREE.MeshStandardMaterial({ color: c, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const PAINT = { branca: paint(0xf2f1ea), amarela: paint(0xf2c230), azul: paint(0x2a64c4), vermelha: paint(0xb3261e) };
-macroize(MAT.grama, .30, 1 / 17); macroize(MAT.terreno, .32, 1 / 41);
 // ---------- Alta: PBR maps (cor, normal, R = oclusão · G = rugosidade) generated by ftex.py + photographic grass/soil
 const HQ = {};
 if (Q_ALTA) {
   const TL = new THREE.TextureLoader(); const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const ld = (f, srgb) => { const t = TL.load(texUrl(f), () => { for (const m of HQ.waiting || []) m.needsUpdate = true; }, undefined, () => console.warn('Textura não carregada: ' + f)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  HQ.grama = { map: ld('grama_c.jpg', true), normalMap: ld('grama_n.jpg'), tile: 2.6 };
-  HQ.terreno = ld('terreno_c.jpg', true); HQ.solo = ld('solo_c.jpg', true); HQ.soloN = ld('solo_n.jpg');
-  MAT.grama.map = HQ.grama.map; MAT.grama.normalMap = HQ.grama.normalMap; MAT.grama.normalScale.set(.8, .8); MAT.grama.bumpMap = null; MAT.grama.bumpScale = 0; MAT.grama.userData.tile = HQ.grama.tile; MAT.grama.roughness = .95; MAT.grama.color.set(0xd2dcc2);
-  // terrain: photo grass field blended to exposed soil on steep faces (attribute "soil"), world-space macro variation
-  const T = MAT.terreno; T.map = HQ.terreno; T.normalMap = HQ.soloN; T.normalScale.set(.7, .7); T.bumpMap = null; T.bumpScale = 0; T.userData.tile = 5; T.roughness = 1;
-  T.onBeforeCompile = sh => {
-    sh.uniforms.tMacro = { value: TX.macro }; sh.uniforms.tSolo = { value: HQ.solo };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float soil; varying float vSoil; varying vec3 vMacroP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSoil = soil; vMacroP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSoil; varying vec3 vMacroP; uniform sampler2D tMacro, tSolo;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-      { vec2 q = vMacroP.xz; float n = texture2D(tMacro, q / 37.).r * .6 + texture2D(tMacro, q / 9.3 + .31).r * .4;
-        vec3 soilC = texture2D(tSolo, q / 3.2).rgb * vec3(1.05, .92, .80);
-        float k = smoothstep(.35, .75, vSoil + (n - .5) * .55);
-        vec3 gr = diffuseColor.rgb * vec3(1.18, 1.32, .92); float dry = smoothstep(.35, .75, texture2D(tMacro, q / 83. + .5).r); gr = mix(gr, gr * vec3(1.22, 1.12, .78), dry * .55); diffuseColor.rgb = mix(gr * (1.0 + .34 * (n - .5) * 2.0), soilC, k); }`);
-  };
-  T.customProgramCacheKey = () => 'terrHQ';
   HQ.waiting = Object.values(MAT).concat(Object.values(PAINT)); HQ.ld = ld;
 }
+VERDE.vestirChao({ THREE, MAT, url: BASE + 'cel/', macro: TX.macro, aniso: Math.min(Q_ALTA ? 8 : 4, renderer.capabilities.getMaxAnisotropy()), alta: Q_ALTA });   // gramado e talude
 const SURF_MATS = ['asfalto', 'sarjeta', 'rigido', 'ciclovia', 'passeio', 'plataforma', 'grama', 'terreno', 'guia', 'rampa', 'tatil_alerta_amarela', 'tatil_alerta_azul', 'tatil_direcional_azul', 'tampaBL', 'muroE'];
 const SOLID = {
   guia: MAT.guia, barreira: MAT.barreira, muro: MAT.muroE, dren: MAT.dren, tampa: MAT.tampaBL, grelha: MAT.grelha, muroD: MAT.muroE, rampa: MAT.rampa,
@@ -422,7 +392,7 @@ for (const [k, r] of Object.entries({ asfalto: 'asfalto', sarjeta: 'sarjeta', ri
   tatil_alerta_amarela: 'tatil_alerta_amarela', tatil_alerta_azul: 'tatil_alerta_azul', tatil_direcional_azul: 'tatil_direcional_azul',
   sk_cbuq: 'c_cbuq', sk_bgtc: 'c_bgtc', sk_bgs: 'c_bgs', sk_ccr: 'c_conc', sk_concreto: 'c_conc', sk_cmagro: 'c_conc', sk_brita: 'c_brita', sk_subleito: 'c_subl', sk_solo: 'solo', sk_humus: 'humus' })) { MAT[k].color.set(0xffffff); CH.veste(MAT[k], r); }
 for (const k in PAINT) CH.veste(PAINT[k], 'pintura');
-CH.veste(SOLID.pedra, 'pedra'); SOLID.agua.opacity = .86; SOLID.agua.normalScale.set(.16, .16); CH.veste(SOLID.agua, 'agua'); CH.soloNoTalude(MAT.terreno);
+CH.veste(SOLID.pedra, 'pedra'); SOLID.agua.opacity = .86; SOLID.agua.normalScale.set(.16, .16); CH.veste(SOLID.agua, 'agua');
 
 // ---------- groups per discipline
 const LYR = [
@@ -513,10 +483,6 @@ const TATINFO = { tatil_alerta_amarela: ['Piso tátil de alerta', 'amarelo · la
 
 let extOn = false;
 function applyExt(e) { const { col, x, base } = e; const n = col.length / 3; for (let i = 0; i < n; i++) { const on = extOn && x && x[i]; for (let c = 0; c < 3; c++) col[3 * i + c] = on ? [1.35, .72, .35][c] : (base ? base[3 * i + c] : 1); } e.geo.attributes.color.needsUpdate = true; }
-// earthwork slopes read as seeded grass (lighter, drier) and very steep faces as exposed soil
-function slopeTint(g) { const nr = g.attributes.normal, n = nr.count, b = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { const ny = nr.getY(i); const s = Math.min(1, Math.max(0, (0.985 - ny) / 0.22)), soil = Math.min(1, Math.max(0, (0.72 - ny) / 0.2));
-    const r = 1 + .10 * s + .25 * soil, gg = 1 + .03 * s - .12 * soil, bb = 1 - .18 * s - .25 * soil; b[3 * i] = r; b[3 * i + 1] = gg; b[3 * i + 2] = bb; } return b; }
 window.__setExt = on => { extOn = on; TERRS.forEach(applyExt); };
 
 const ENV_K = 1;
@@ -538,8 +504,7 @@ async function buildTile(T, meta) {
     const mesh = new THREE.Mesh(g, MAT.terreno); mesh.receiveShadow = true; mesh.castShadow = true; mesh.name = 'terreno'; mesh.userData.stype = 'terreno'; mesh.userData.tile = meta.id;
     let zmin = Infinity, zmax = -Infinity; const pa = g.attributes.position.array; for (let i = 1; i < pa.length; i += 3) { if (pa[i] < zmin) zmin = pa[i]; if (pa[i] > zmax) zmax = pa[i]; }
     addTo('ter', mesh, { disc: 'Topografia', t: 'Terreno com taludes', rows: [['Fonte', 'levantamento 5T (pontos cotados + malha TIN)'], ['Taludes', 'corte 1V:1H · aterro 1V:1,5H (projeto) · reaterro atrás dos muros B, C e D'], ['Faixa de cotas no trecho', `${fmt(zmin + Z0, 2)} a ${fmt(zmax + Z0, 2)} m`]], src: '5T-00-002/003 · GEOMETRICO (T-COTA, MalhaTriTG)' });
-    if (Q_ALTA) { const nr = g.attributes.normal, sa = new Float32Array(nr.count); for (let i = 0; i < nr.count; i++) sa[i] = Math.min(1, Math.max(0, (0.93 - nr.getY(i)) / 0.3)); g.setAttribute('soil', new THREE.BufferAttribute(sa, 1)); }
-    const e = { geo: g, col, x: T.terr.x ? dec(T.terr.x) : null, base: Q_ALTA ? null : slopeTint(g) }; TERRS.push(e); applyExt(e);
+    const e = { geo: g, col, x: T.terr.x ? dec(T.terr.x) : null, base: null }; TERRS.push(e); applyExt(e);
     regTop(mesh, 3); READ.push(mesh);
   }
   await tick();
@@ -603,133 +568,22 @@ for (const L of feat('legendas')) {
   addTo('sih', grp, { disc: 'Sinalização horizontal', t: `Legenda "${L.texto}"`, rows: [['Altura das letras', `${fmt(L.h || 0, 2)} m`]], src: '5L-105 xref SIN-002' });
 }
 
-// trees (instanced per species/variant)
-const SPEC = {   // h = altura adulta ilustrativa; w/vh = abertura/altura relativas da copa; base = centro da copa (fração de h); tf = fuste
-  'Jangada-do-campo': { h: 7, leaf: 0x4b7a2f, flower: 0xf3efe2, fr: .18, w: 1.05, vh: .8, base: .66, nb: 7 },
-  'Grumixama': { h: 6.5, leaf: 0x2c5626, flower: 0x2c5626, fr: 0, w: .8, vh: 1.05, base: .58, nb: 8, tf: .35 },
-  'Ipê-amarelo': { h: 6.5, leaf: 0x6d8a2a, flower: 0xeec21a, fr: .75, w: 1.28, vh: .58, base: .74, nb: 7, tf: .62 },
-  'Manacá-da-serra': { h: 6.5, leaf: 0x43702f, flower: 0x9657b3, fr: .5, flower2: 0xf0e6f2, w: .74, vh: 1.18, base: .6, nb: 7, tf: .42 },
-  'Pau-cigarra': { h: 6.5, leaf: 0x5d8a32, flower: 0xd9c22c, fr: .4, w: 1.22, vh: .68, base: .7, nb: 6 },
-  'Cerejeira-do-mato': { h: 5.5, leaf: 0x3d6a2f, flower: 0xf2f0ea, fr: .08, w: .95, vh: .88, base: .63, nb: 7 },
-  'Açoita-cavalo': { h: 9, leaf: 0x5f8a3a, flower: 0xe7b8c9, fr: .14, w: 1.32, vh: .74, base: .7, nb: 8, tf: .55 },
-  'Guaritá': { h: 10, leaf: 0x2f5a28, flower: 0x2f5a28, fr: 0, w: .72, vh: 1.28, base: .63, nb: 7, tf: .5 },
-  _gen: { h: 6, leaf: 0x4b7a2f, flower: 0x4b7a2f, fr: 0, w: 1, vh: .85, base: .66, nb: 7 },
-  _exist: { h: 7.5, leaf: 0x557a36, flower: 0x557a36, fr: 0, w: 1.1, vh: .85, base: .64, nb: 8 },
-};
-const mTrunk = new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 1 });
-const mLeaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
-const hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
-function vnoise(x, y, z) { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z); const fx = x - ix, fy = y - iy, fz = z - iz; const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz); let r = 0;
-  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) r += hash(ix + a, iy + b, iz + c) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w); return r; }
-function treeProto(sp, seed) {
-  const r = rng(seed); const H = sp.h, cr = 2.5; const w = sp.w || 1, vh = sp.vh || .82, base = sp.base || .66, tf = sp.tf || .55; const tparts = [];
-  const tr = cyl(.08, .16, H * tf, 8); tr.translate(0, H * tf / 2, 0); tparts.push(tr);
-  for (let i = 0; i < 4; i++) { const br = cyl(.03, .065, H * .3, 6); const an = i * 1.57 + r() * .8; _o.position.set(Math.cos(an) * .28 * w, H * (tf + .05), Math.sin(an) * .28 * w); _o.rotation.set(Math.sin(an) * .75, 0, -Math.cos(an) * .75); _o.scale.set(1, 1, 1); _o.updateMatrix(); br.applyMatrix4(_o.matrix); tparts.push(br); }
-  const parts = []; const nb = (sp.nb || 7) + Math.floor(r() * 3); const leaf = new THREE.Color(sp.leaf), fl = new THREE.Color(sp.flower), fl2 = sp.flower2 ? new THREE.Color(sp.flower2) : fl; const off = r() * 50;
-  for (let i = 0; i < nb; i++) {
-    // detalhe 2 (320 triângulos por bolota): o 3 tinha 4× mais e, com o ruído deformando a bolota, não se via a diferença —
-    // estas copas só existem no modo Leve (o Alta usa o ez-tree), que é o do celular
-    const rad0 = cr * (0.44 + r() * .26); let g = new THREE.IcosahedronGeometry(rad0, 2); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g); const pos = g.attributes.position; const col = new Float32Array(pos.count * 3);
-    const ang = r() * Math.PI * 2, rad = cr * .62 * w * Math.sqrt(r()); const cx = Math.cos(ang) * rad, cy = H * base + (r() - .4) * cr * .6 * vh, cz = Math.sin(ang) * rad;
-    const hx = Math.sqrt(w), hy = .82 * vh;
-    for (let j = 0; j < pos.count; j++) { const x = pos.getX(j), y = pos.getY(j), z = pos.getZ(j); const n = vnoise(x * 1.6 + off, y * 1.6, z * 1.6 + i) - .5; const s = 1 + n * .6; pos.setXYZ(j, x * s * hx, y * s * hy, z * s * hx);
-      const wy = (cy + y * s * hy - H * .4) / (cr * 1.4); const shade = .66 + .42 * Math.min(1, Math.max(0, wy)); const fn = vnoise(x * 2.3 + 11 + off, y * 2.3, z * 2.3 + i * 3);
-      let c = leaf.clone(); if (sp.fr && fn > 1 - sp.fr * .9) c = (sp.flower2 && vnoise(x * 4, y * 4, z * 4 + 7) > .55 ? fl2 : fl).clone(); c.multiplyScalar(shade * (0.9 + hash(x, y, z) * .2)); col.set([c.r, c.g, c.b], 3 * j); }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.translate(cx, cy, cz); g.computeVertexNormals(); parts.push(g);
-  }
-  return { trunk: mergeGeometries(tparts), crown: mergeGeometries(parts), H, cr };
-}
-const TREESETS = []; let TREE_F = 1;
-function setTreeMatrices(S, f) {
-  S.items.forEach((it, k) => { const m = instMatrix(it.p, it.rot, it.sxz * f, it.sy * f, it.sxz * f); S.tm.setMatrixAt(k, m); S.cm.setMatrixAt(k, m); });
-  S.tm.instanceMatrix.needsUpdate = S.cm.instanceMatrix.needsUpdate = true; S.tm.computeBoundingSphere(); S.cm.computeBoundingSphere(); S.tm.computeBoundingBox?.(); S.cm.computeBoundingBox?.();
-}
-const treeProtos = new Map();
-const getTreeProto = (sp, v) => { const k = sp + '|' + v; if (!treeProtos.has(k)) treeProtos.set(k, treeProto(SPEC[sp], hashStr(sp) + v * 97)); return treeProtos.get(k); };
-function plantTrees(list, gid, describe, scalable) { // instanced per species × variant × 200 m bin along the avenue (per-bin frustum/shadow culling)
-  const groups = new Map();
-  list.forEach((a, k) => { if (!a || !a.p) return; const it = describe(a, k); const v = k % 2, bin = Math.floor((a.p[0] * Uv[0] + a.p[1] * Uv[1]) / 200); const key = `${it.sp}|${v}|${bin}`;
-    if (!groups.has(key)) groups.set(key, { sp: it.sp, v, items: [] }); groups.get(key).items.push(it); });
-  for (const G of groups.values()) {
-    const P = getTreeProto(G.sp, G.v); const n = G.items.length;
-    const tm = new THREE.InstancedMesh(P.trunk, mTrunk, n), cm = new THREE.InstancedMesh(P.crown, mLeaf, n); tm.castShadow = cm.castShadow = true; cm.receiveShadow = true;
-    const S = { tm, cm, scalable, items: G.items.map(it => ({ ...it, sxz: it.cr / P.cr, sy: it.H / P.H })) }; setTreeMatrices(S, 1);
-    if (G.items.some(it => it.tint)) { const c = new THREE.Color(); G.items.forEach((it, k) => { c.setRGB(...(it.tint || [1, 1, 1])); cm.setColorAt(k, c); }); cm.instanceColor.needsUpdate = true; }
-    const infos = G.items.map(it => it.info); addInst(gid, tm, infos, false); addInst(gid, cm, infos, true); TREESETS.push(S);
-  }
-}
-// Alta: species trees generated with ez-tree (branch geometry + textured leaf cards), instanced; flowers recoloured per leaf
-const EZSPEC = {  // preset, seeds, bark tint, leaf colour, flower colour(s), flower fraction, crown width factor
-  'Jangada-do-campo': { pre: 'Oak Medium', leaf: 0x7fa35a, fl: 0xf4f1e6, fr: .16 },
-  'Grumixama': { pre: 'Oak Small', leaf: 0x4f7c3e, fr: 0 },
-  'Ipê-amarelo': { pre: 'Ash Medium', leaf: 0x9aa84a, fl: 0xf5c518, fr: .72 },
-  'Manacá-da-serra': { pre: 'Aspen Medium', leaf: 0x6f9a4c, fl: 0x9a5fc0, fl2: 0xf1e8f4, fr: .5 },
-  'Pau-cigarra': { pre: 'Ash Small', leaf: 0x8aa452, fl: 0xe4cc3a, fr: .35 },
-  'Cerejeira-do-mato': { pre: 'Oak Small', leaf: 0x6d9448, fl: 0xf6f3ee, fr: .1 },
-  'Açoita-cavalo': { pre: 'Oak Large', leaf: 0x86a55c, fl: 0xecc3d2, fr: .12 },
-  'Guaritá': { pre: 'Aspen Large', leaf: 0x5c8a45, fr: 0 },
-  _gen: { pre: 'Oak Medium', leaf: 0x77a052, fr: 0 },
-  _exist: { pre: 'Ash Large', leaf: 0x7a9a50, fr: 0 },
-};
-const EZ_ITEMS = [], EZ_BUSH = [];
-const BUSHPAL = [[0x6d9448, null, 0], [0x86a652, null, 0], [0x557f3c, 0xe4c43a, .22], [0x6a9446, 0xd77fb0, .25]];
-const ENT_TREES = [['Oak Medium', 0x7ea356], ['Oak Large', 0x6f9a4c], ['Ash Medium', 0x89a656], ['Ash Large', 0x7c9f52], ['Aspen Medium', 0x74a052], ['Aspen Large', 0x6b9549]];   // [{list, gid, describe, scalable}] kept to plant when the module arrives
-function recolorLeaves(m) {  // leaf texture luminance x per-vertex colour (leaf or flower) -> natural colour variety without new textures
-  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
-    vec4 texel = texture2D(map, vMapUv); float L = dot(texel.rgb, vec3(.35, .5, .15)); diffuseColor *= vec4(mix(texel.rgb, vec3(L), .78) * 2.1, texel.a);
-    #endif`); };
-  m.customProgramCacheKey = () => 'leafRecolor';
-}
-function ezProto(mod, key, seed, lod) {
-  const E = typeof key === 'object' ? key : (EZSPEC[key] || EZSPEC._gen); const t = new mod.Tree(); t.loadPreset(E.pre); t.options.seed = seed;
-  if (lod) { const b = t.options.branch; b.levels = Math.min(b.levels, 2); for (const k in b.sections) b.sections[k] = Math.max(2, Math.round(b.sections[k] * .45)); for (const k in b.segments) b.segments[k] = Math.max(3, Math.round(b.segments[k] * .45)); t.options.leaves.count = Math.max(2, Math.round(t.options.leaves.count * lod[0])); t.options.leaves.size *= lod[1]; }
-  t.generate();
-  const bg = t.branchesMesh.geometry, lg = t.leavesMesh.geometry; bg.computeBoundingBox(); lg.computeBoundingBox();
-  const bb = bg.boundingBox.clone().union(lg.boundingBox); const H = bb.max.y - bb.min.y; const W = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
-  const s = 1 / H; bg.scale(s, s, s); lg.scale(s, s, s); bg.translate(0, -bb.min.y * s, 0); lg.translate(0, -bb.min.y * s, 0);
-  // per-leaf colours: leaf colour with small variation, or flowers
-  const n = lg.attributes.position.count, col = new Float32Array(n * 3); const r = rng(seed * 7 + 1); const cL = new THREE.Color(E.leaf), cF = new THREE.Color(E.fl ?? E.leaf), cF2 = new THREE.Color(E.fl2 ?? E.fl ?? E.leaf), c = new THREE.Color();
-  for (let v = 0; v < n; v += 4) { const f = r() < (E.fr || 0); c.copy(f ? (E.fl2 && r() < .5 ? cF2 : cF) : cL); const j = .86 + r() * .26; c.multiplyScalar(j); if (!f) c.offsetHSL((r() - .5) * .03, 0, 0); for (let q = 0; q < 4 && v + q < n; q++) col.set([c.r, c.g, c.b], 3 * (v + q)); }
-  lg.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const bm = t.branchesMesh.material, lm = t.leavesMesh.material;
-  const bark = new THREE.MeshStandardMaterial({ map: bm.map, normalMap: bm.normalMap, roughness: .95, color: 0xb8aa98 }); bark.name = 'casca|' + E.pre;
-  const leaf = new THREE.MeshStandardMaterial({ map: lm.map, alphaTest: .25, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true, roughness: .75 });
-  recolorLeaves(leaf); leaf.name = 'folha|' + E.pre;
-  return { trunk: bg, crown: lg, bark, leaf, H: 1, cr: W / H / 2 };
-}
-async function plantEZ() {
-  const mod = await ezP;
-  if (!mod) { for (const it of EZ_ITEMS) plantTrees(it.list, it.gid, it.describe, it.scalable); tileVer++; return; }
-  const protos = new Map(); const getP = (sp, v) => { const k = sp + '|' + v; if (!protos.has(k)) protos.set(k, ezProto(mod, sp, 1000 + hashStr(sp) % 5000 + v * 311)); return protos.get(k); };
-  for (const { list, gid, describe, scalable } of EZ_ITEMS) {
-    const groups = new Map();
-    list.forEach((a, k) => { if (!a || !a.p) return; const it = describe(a, k); const v = k % 2, bin = Math.floor((a.p[0] * Uv[0] + a.p[1] * Uv[1]) / 200); const key = `${it.sp}|${v}|${bin}`;
-      if (!groups.has(key)) groups.set(key, { sp: it.sp, v, items: [] }); groups.get(key).items.push(it); });
-    for (const G of groups.values()) {
-      const P = getP(G.sp, G.v); const n = G.items.length;
-      const tm = new THREE.InstancedMesh(P.trunk, P.bark, n), cm = new THREE.InstancedMesh(P.crown, P.leaf, n); tm.castShadow = cm.castShadow = true; tm.receiveShadow = cm.receiveShadow = true; cm.userData.noAO = true;
-      const S = { tm, cm, scalable, items: G.items.map(it => ({ ...it, sy: it.H, sxz: it.H * Math.max(.75, Math.min(1.35, it.cr / (it.H * P.cr))) })) }; setTreeMatrices(S, scalable ? TREE_F : 1);
-      const c = new THREE.Color(); G.items.forEach((it, k) => { c.setRGB(...(it.tint || [1, 1, 1])); cm.setColorAt(k, c); }); cm.instanceColor.needsUpdate = true;
-      const infos = G.items.map(it => it.info); addInst(gid, tm, infos, false); addInst(gid, cm, infos, true); TREESETS.push(S);
-      if (clipOn) applyClip(true);
-    }
-  }
-  // bushes (ilustrativo) with ez-tree bush presets
-  const bushP = BUSHPAL.map(([leaf, fl, fr], v) => ezProto(mod, { pre: ['Bush 1', 'Bush 2', 'Bush 3', 'Bush 1'][v], leaf, fl: fl ?? leaf, fr }, 77 + v * 13, [.6, 1.6]));
-  for (const B of EZ_BUSH) { const by = [[], [], [], []]; B.list.forEach(a => by[a.v].push(a));
-    by.forEach((list, v) => { if (!list.length) return; const P = bushP[v]; const n = list.length; const tm = new THREE.InstancedMesh(P.trunk, P.bark, n), cm = new THREE.InstancedMesh(P.crown, P.leaf, n); cm.userData.noAO = true;
-      list.forEach((a, k) => { const m = instMatrix(a.p, a.r, a.s * 1.3, a.s, a.s * 1.3); tm.setMatrixAt(k, m); cm.setMatrixAt(k, m); }); for (const im of [tm, cm]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); }
-      const infos = list.map(() => B.info); addInst(B.gid, tm, infos, false); addInst(B.gid, cm, infos, false); }); }
-  HQ.mod = mod; HQ.bushP = bushP;
-  tileVer++; envK(); invalidar(3); invalidarSombra();
-}
+// ---------- vegetação (js/modelo3d/verde.js): o visor empresta a cena, a busca e o chão
+const MATO = VERDE.criarMato({ THREE, V, alta: Q_ALTA, url: BASE + 'cel/', addInst, invalidar, invalidarSombra,
+  buscar: (gid, I, caixa) => { idxAdd(GRP[gid], I); searchIdx[searchIdx.length - 1].box = caixa; },
+  // o chão em volta de um ponto: { z, tipo } (só as superfícies que passam por ali)
+  chao: (x0, y0, R) => { const perto = visTops().filter(e => e.G.x0 < x0 + R && e.G.x1 > x0 - R && e.G.y0 < y0 + R && e.G.y1 > y0 - R); const agua = AGUAS.map(m => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); return m.geometry.boundingBox; }).filter(b => b.min.x < x0 + R && b.max.x > x0 - R && -b.max.z < y0 + R && -b.min.z > y0 - R);
+    const VERDES = new Set(['grama', 'terreno']);
+    return (x, y) => { let g = -Infinity, o = -Infinity, tg = null, to = null;   // piso rente à grama (tátil, rampa) ganha dela: não nasce capim em cima
+      for (const e of perto) { const G = e.G; if (x < G.x0 || x > G.x1 || y < G.y0 || y > G.y1) continue; const z = gridZ(G, x, y), k = e.mesh.userData.stype; if (VERDES.has(k)) { if (z > g) { g = z; tg = k; } } else if (z > o) { o = z; to = k; } }
+      if (!tg && !to) return null; if (!tg || o > g - .06) return { z: Math.max(o, g), tipo: to };
+      return { z: g, tipo: agua.some(b => x > b.min.x && x < b.max.x && -y > b.min.z && -y < b.max.z && g < b.max.y + .05) ? 'agua' : tg }; }; } });
 // ---------- entorno ilustrativo (Alta): ground ring + low-detail trees and bushes
 async function loadEntorno() {
   try {
     const E = await lerArquivo(M.pacote ? 'entorno.bin' : 'entorno.json');
     const g = geomFrom(E.terr, MAT.terreno.userData.tile); const n = g.attributes.position.count;
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-    const nr = g.attributes.normal, sa = new Float32Array(n); for (let i = 0; i < n; i++) sa[i] = Math.min(1, Math.max(0, (0.93 - nr.getY(i)) / 0.3)) * .6; g.setAttribute('soil', new THREE.BufferAttribute(sa, 1));
     const mR = MAT.terreno.clone(); mR.onBeforeCompile = MAT.terreno.onBeforeCompile; mR.customProgramCacheKey = MAT.terreno.customProgramCacheKey; mR.userData.tile = MAT.terreno.userData.tile; mR.polygonOffset = true; mR.polygonOffsetFactor = 2; mR.polygonOffsetUnits = 4; mR.name = 'terreno';
     const tm = new THREE.Mesh(g, mR); tm.receiveShadow = true; tm.name = 'entorno';
     const info = { disc: 'Ilustrativo', t: 'Entorno ilustrativo', rows: [['Observação', 'continuação suavizada do terreno da borda do modelo, com vegetação aleatória, só para dar horizonte e contexto — não é levantamento nem projeto']], src: 'modelo' };
@@ -738,35 +592,23 @@ async function loadEntorno() {
     HQ.entOK = true; scene.traverse(o => { if (o.userData.sideSkirt) o.visible = false; }); invalidarSombra();
     if (E.agua) { const wm = new THREE.Mesh(triplanarGeo(unindex(dec(E.agua.p), dec(E.agua.i)), SOLID.agua.userData.tile), SOLID.agua); wm.receiveShadow = true; wm.renderOrder = 2; wm.userData.noAO = true; wm.geometry.computeBoundingSphere(); AGUAS.push(wm);
       addTo('ent', wm, { disc: 'Córrego (fora do modelo)', t: 'Córrego – continuação', rows: [['Traçado', 'levantamento do córrego e, além dele, o curso do OpenStreetMap (waterway=stream)'], ['Água', 'nível do levantamento prolongado pela declividade média; canal de 2 m ilustrativo']], src: 'Lev Canal Teotonio · OpenStreetMap (ODbL)' }); }
-    const mod = await ezP; await plantDone;
-    const A = dec(E.arv), S = dec(E.arb);
-    if (mod) {
-      const protos = ENT_TREES.map(([pre, leaf], v) => ezProto(mod, { pre, leaf, fr: 0 }, 500 + v * 37, [.45, 2.0]));
-      const cells = new Map(); for (let i = 0; i < A.length / 6; i++) { const x = A[6 * i], y = A[6 * i + 1], v = A[6 * i + 4] | 0; const key = v + '|' + Math.floor(x / 160) + '|' + Math.floor(y / 160); if (!cells.has(key)) cells.set(key, { v, idx: [] }); cells.get(key).idx.push(i); }
-      const c = new THREE.Color();
-      for (const { v, idx } of cells.values()) { const P = protos[v]; const bm = new THREE.InstancedMesh(P.trunk, P.bark, idx.length), lm = new THREE.InstancedMesh(P.crown, P.leaf, idx.length); lm.userData.noAO = true;
-        idx.forEach((i, k) => { const h = A[6 * i + 3]; const m = instMatrix([A[6 * i], A[6 * i + 1], A[6 * i + 2]], A[6 * i + 5], h * (0.9 + (i % 7) * .04), h, h * (0.9 + (i % 5) * .05)); bm.setMatrixAt(k, m); lm.setMatrixAt(k, m); c.setHSL(.24 + ((i * 37) % 11) * .004, .25 + ((i * 13) % 7) * .03, .5 + ((i * 17) % 9) * .02); c.multiplyScalar(2.0); lm.setColorAt(k, c); });
-        lm.instanceColor.needsUpdate = true; for (const im of [bm, lm]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); } addInst('ent', bm, idx.map(() => info), false); addInst('ent', lm, idx.map(() => info), false); }
-      const bp = HQ.bushP || []; const byv = [[], [], []]; for (let i = 0; i < S.length / 6; i++) byv[(S[6 * i + 4] | 0) % 3].push(i);
-      byv.forEach((idx, v) => { const P = bp[v]; if (!P || !idx.length) return; const bm = new THREE.InstancedMesh(P.trunk, P.bark, idx.length), lm = new THREE.InstancedMesh(P.crown, P.leaf, idx.length); lm.userData.noAO = true;
-        idx.forEach((i, k) => { const s = S[6 * i + 3] * 1.6; const m = instMatrix([S[6 * i], S[6 * i + 1], S[6 * i + 2]], S[6 * i + 5], s * 1.3, s, s * 1.3); bm.setMatrixAt(k, m); lm.setMatrixAt(k, m); });
-        for (const im of [bm, lm]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); } addInst('ent', bm, idx.map(() => info), false); addInst('ent', lm, idx.map(() => info), false); });
-    }
+    const A = dec(E.arv), S = dec(E.arb), arv = [], arb = [];
+    for (let i = 0; i < A.length; i += 6) { const h = A[i + 3], k = i / 6; arv.push({ sp: ['_exist', '_gen', 'Grumixama', '_exist', 'Guaritá', 'Jangada-do-campo'][A[i + 4] % 6 | 0], p: [A[i], A[i + 1], A[i + 2]], H: h, cr: h * (.36 + (k % 7) * .02), rot: A[i + 5], info }); }
+    for (let i = 0; i < S.length; i += 6) arb.push({ p: [S[i], S[i + 1], S[i + 2]], s: S[i + 3] * 1.4, v: S[i + 4] % 2 | 0, r: S[i + 5], info });
+    MATO.plantar(arv, 'ent', false); MATO.arbustos(arb, 'ent');
     if (clipOn) applyClip(true); envK(); tileVer++; invalidar(3); invalidarSombra();
   } catch (e) { console.warn('Entorno ilustrativo não carregado:', e && e.message); }
 }
-let plantDone = null;
-const plantTreesQ = (list, gid, describe, scalable) => Q_ALTA ? EZ_ITEMS.push({ list, gid, describe, scalable }) : plantTrees(list, gid, describe, scalable);
-plantTreesQ(feat('arvores'), 'pai', (a, k) => {
-  const sp = SPEC[a.especie] ? a.especie : '_gen'; const r = rng(100 + k); const H = SPEC[sp].h * (0.9 + r() * .2); const cr = Math.max(1.8, Math.min(3.2, (a.copa || 4) / 2));
-  return { sp, p: a.p, H, cr, rot: r() * 6.283, info: { disc: 'Paisagismo', t: a.especie || 'Árvore', rows: [['Nome científico', a.cientifico || '—'], ['Porte', a.porte || '—'], ['Plantio', 'muda com 1,30 m, DAP ≥ 3 cm'], ['Altura no modelo', `${fmt(H, 1)} m (adulta, ilustrativa)`]], src: 'DE-VM-TV-01-5L-105-2' } };
-}, true);
-plantTreesQ(feat('arvores_exist'), 'exi', (a, k) => {
-  const r = rng(900 + k); const d = +a.d || 0; const cr = d > 1.5 ? Math.max(1.5, Math.min(5, d / 2)) : 2.4; const H = SPEC._exist.h * (0.85 + r() * .3) * Math.max(.8, Math.min(1.4, cr / 2.5));
+MATO.plantar(feat('arvores').filter(a => a && a.p).map((a, k) => {
+  const sp = VERDE.especieDe(a.especie); const r = rng(100 + k); const H = VERDE.ESPECIES[sp].h * (0.9 + r() * .2); const cr = Math.max(1.8, Math.min(3.2, (a.copa || 4) / 2));
+  return { sp, p: a.p, H, cr, rot: r() * 6.283, muda: true, info: { disc: 'Paisagismo', t: a.especie || 'Árvore', rows: [['Nome científico', a.cientifico || '—'], ['Porte', a.porte || '—'], ['Plantio', 'muda com 1,30 m, DAP ≥ 3 cm'], ['Altura no modelo', `${fmt(H, 1)} m (adulta, ilustrativa)`]], src: 'DE-VM-TV-01-5L-105-2' } };
+}), 'pai');
+MATO.plantar(feat('arvores_exist').filter(a => a && a.p).map((a, k) => {
+  const r = rng(900 + k); const d = +a.d || 0; const cr = d > 1.5 ? Math.max(1.5, Math.min(5, d / 2)) : 2.4; const H = VERDE.ESPECIES._exist.h * (0.85 + r() * .3) * Math.max(.8, Math.min(1.4, cr / 2.5));
   const rem = /remo|supr|cort|erradic|transpl/i.test(a.situacao || '');
-  return { sp: '_exist', p: a.p, H, cr, rot: r() * 6.283, tint: rem ? [1.3, .92, .55] : null,
+  return { sp: '_exist', p: a.p, H, cr, rot: r() * 6.283, tinta: rem ? [1.3, .92, .55] : null,
     info: { disc: 'Cadastro existente', t: 'Árvore existente', rows: [['Situação', a.situacao || '—'], ['Diâmetro (cadastro)', d ? `${fmt(d, 2)} m` : '—'], ['Altura no modelo', `${fmt(H, 1)} m (ilustrativa)`]], src: 'Levantamento 5T (ÁRVORE)' } };
-}, false);
+}), 'exi');
 
 // ---------- illustrative elements (NOT part of the project): shrubs, cars, buses, people — layer "ilus"
 {
@@ -778,7 +620,6 @@ plantTreesQ(feat('arvores_exist'), 'exi', (a, k) => {
   const mTail = new THREE.MeshStandardMaterial({ color: 0x8e1612, emissive: 0x2a0503, roughness: .35 });
   const mCloth = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9 });
   const mSkin = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .75 });
-  const mShrub = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
   mBody.name = 'carro_pintura'; mCarGlass.name = 'vidro'; mTire.name = 'pneu'; mHead.name = 'farol'; mTail.name = 'lanterna'; mCloth.name = 'roupa'; mSkin.name = 'pele';
   const place = (p, azDeg, pitchDeg = 0, sx = 1, sy = 1, sz = 1) => { _o.position.copy(V(p[0], p[1], p[2])); _o.rotation.set((pitchDeg || 0) * Math.PI / 180, bearingRot(azDeg || 0), 0, 'YXZ'); _o.scale.set(sx, sy, sz); _o.updateMatrix(); return _o.matrix; };
   // side profile [[u, y]] (u = rear→front) extruded across the width; front faces -Z (like the other objects' bearings)
@@ -900,21 +741,7 @@ plantTreesQ(feat('arvores_exist'), 'exi', (a, k) => {
   }
   // shrubs (canteiros and surrounding terrain)
   const shr = feat('arbustos');
-  if (shr.length && Q_ALTA) EZ_BUSH.push({ list: shr.map(a => ({ p: a.p, s: (a.s || 1) * 1.15, v: (a.v || 0) % 4, r: (a.r || 0) * Math.PI / 180 })), gid: 'ilus', info: ILUS('Arbusto / vegetação (ilustrativo)') });
-  if (shr.length && !Q_ALTA) {
-    const PAL = [[0x3f6b2a, 0x3f6b2a, 0], [0x557d33, 0x557d33, 0], [0x2f5626, 0xd9c22c, .18], [0x4a7430, 0xc76fa0, .2]];
-    const protos = PAL.map(([leaf, fl, fr], v) => { const r = rng(700 + v); const parts = [];
-      // arbusto de 0,5 m: 80 triângulos por bolota bastam (detalhe 1; eram 320)
-      for (let i = 0; i < 3; i++) { let g = new THREE.IcosahedronGeometry(.42 + r() * .18, 1); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g); const pos = g.attributes.position, colA = new Float32Array(pos.count * 3); const c0 = new THREE.Color(leaf), c1 = new THREE.Color(fl);
-        for (let j = 0; j < pos.count; j++) { const x = pos.getX(j), y = pos.getY(j), z = pos.getZ(j); const n = vnoise(x * 3 + v * 7, y * 3, z * 3 + i) - .5; const sc = 1 + n * .5; pos.setXYZ(j, x * sc, Math.max(-.05, y * sc * .72), z * sc);
-          const c = (fr && vnoise(x * 6, y * 6 + i, z * 6) > 1 - fr) ? c1.clone() : c0.clone(); c.multiplyScalar(.75 + .35 * Math.max(0, y + .3) + hash(x, y, z) * .1); colA.set([c.r, c.g, c.b], 3 * j); }
-        g.setAttribute('color', new THREE.BufferAttribute(colA, 3)); g.translate((r() - .5) * .5, .32, (r() - .5) * .5); g.computeVertexNormals(); parts.push(g); }
-      return mergeGeometries(parts); });
-    const by = [[], [], [], []]; shr.forEach(a => by[(a.v || 0) % 4].push(a));
-    const info = ILUS('Arbusto / vegetação (ilustrativo)');
-    by.forEach((list, v) => { if (!list.length) return; const im = new THREE.InstancedMesh(protos[v], mShrub, list.length); list.forEach((a, k) => im.setMatrixAt(k, place(a.p, a.r || 0, 0, a.s || 1, (a.s || 1) * .9, a.s || 1)));
-      im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); addInst('ilus', im, list.map(() => info), false); });
-  }
+  MATO.arbustos(shr.map(a => ({ p: a.p, s: a.s || 1, v: a.v || 0, r: (a.r || 0) * Math.PI / 180, info: ILUS('Arbusto / vegetação (ilustrativo)') })), 'ilus');
 }
 
 // light poles (Enel) – height adopted 9 m, instanced
@@ -1190,7 +1017,7 @@ function setOpacity(v) {
 $('opac').addEventListener('input', e => setOpacity(e.target.value / 100));
 $('ext').addEventListener('change', e => window.__setExt(e.target.checked));
 const tA = $('tAdult'), tM = $('tMuda');
-function treeMode(adult) { TREE_F = adult ? 1 : 0.2; tA.setAttribute('aria-pressed', adult); tM.setAttribute('aria-pressed', !adult); for (const S of TREESETS) if (S.scalable) setTreeMatrices(S, TREE_F); invalidarSombra(); }
+function treeMode(adult) { tA.setAttribute('aria-pressed', adult); tM.setAttribute('aria-pressed', !adult); MATO.modo(adult); }
 tA.onclick = () => treeMode(true); tM.onclick = () => treeMode(false);
 // premissas (index.sources)
 {
@@ -2110,7 +1937,7 @@ window.__rdo = { montar: montarRDO, ir: irPara, get n() { return RDO.infos.lengt
   get pinos() { return RDO.pinos ? RDO.pinos.ii.map(i => RDO.infos[i].chave) : []; }, get cacheFaixas() { return _geoFx.size; }, get aberta() { return RDO.aberta; },
   // diagnóstico: o tamanho (px) do pino de uma estaca na câmera atual, e as chamadas de desenho de um quadro sem refazer a sombra
   pinoPx: chave => { const P = RDO.pinos; if (!P) return null; const k = P.ii.findIndex(i => RDO.infos[i].chave === String(chave)); return k < 0 ? null : +pinPx(P.pts[k].distanceTo(camera.position)).toFixed(1); },
-  quadro: () => { renderer.shadowMap.needsUpdate = false; renderNow(); const r = renderer.info.render; return { chamadas: r.calls, triangulos: r.triangles }; },
+  quadro: () => { MATO.quadro(camera, tileVer); renderer.shadowMap.needsUpdate = false; renderNow(); const r = renderer.info.render; return { chamadas: r.calls, triangulos: r.triangles }; },
   // teste/diagnóstico: onde, na tela, cai o pino de foto de uma estaca (px do canvas)
   pino: chave => { const P = RDO.pinos; if (!P) return null; const k = P.ii.findIndex(i => RDO.infos[i].chave === String(chave)); if (k < 0) return null;
     camera.updateMatrixWorld(); const q = P.pts[k].clone().project(camera); const R = renderer.domElement.getBoundingClientRect();
@@ -2477,7 +2304,7 @@ function placasDeEstaca() {
 function prepararQuadro(now) {
   sky.position.copy(camera.position); updSun(); placasDeEstaca();
   camera.getWorldDirection(_d); const bearing = Math.atan2(_d.x, -_d.z); needle.setAttribute('transform', `rotate(${-bearing * 180 / Math.PI})`);
-  mmMaybe(now);
+  mmMaybe(now); MATO.quadro(camera, tileVer);
 }
 renderer.setAnimationLoop(() => {
   if (window.__pause || document.hidden) return;   // test harness: no frames while loading · aba escondida: nada
@@ -2514,7 +2341,7 @@ $('loadingSub').textContent = TILES.length ? 'Chegando trecho a trecho' : '';
 const tilesDone = loadTiles();
 $('qBtn').textContent = 'Qualidade: ' + (Q_ALTA ? 'Alta' : 'Leve') + ' → mudar para ' + (Q_ALTA ? 'Leve' : 'Alta');
 $('qBtn').onclick = () => { try { localStorage.setItem(Q_KEY, Q_ALTA ? 'leve' : 'alta'); } catch { } const u = new URL(location.href); u.searchParams.delete('q'); try { location.replace(u.toString()); } catch { location.reload(); } };
-if (Q_ALTA) { window.__hqDone = false; plantDone = plantEZ(); Promise.all([tilesDone.then(() => loadEntorno()).then(() => loadEdif()), plantDone]).then(() => { window.__hqDone = true; carregando = false; invalidar(3); invalidarSombra(); }); }
+if (Q_ALTA) { window.__hqDone = false; tilesDone.then(() => loadEntorno()).then(() => loadEdif()).then(() => { window.__hqDone = true; carregando = false; invalidar(3); invalidarSombra(); }); }
 else { window.__edifDone = false; tilesDone.then(() => loadEdif()).then(() => { window.__edifDone = true; carregando = false; invalidar(3); invalidarSombra(); }); }
 window.__gz = (x, y) => groundZ(x, y);
 // pronto para receber o RDO: o app só manda depois disto (antes, ninguém escutava)
@@ -2580,5 +2407,5 @@ async function loadEdif() {
     addInst('edi', im, tanks.map(() => ({ disc: 'Ilustrativo', t: 'Caixa-d\u2019água (ilustrativa)', rows: [['Observação', 'colocada só para dar escala; não vem do OSM']], src: 'modelo' })), false); }
   if (clipOn) applyClip(true); envK(); tileVer++; invalidar(3); invalidarSombra();
 }
-window.__dbg = { THREE, scene, renderer, sun, sky, su, MAT, PAINT, get composer() { return composer; }, get gtao() { return gtao; }, pmrem, envScene, setSun, updSun, camera, controls, GRP, HQ,
+window.__dbg = { THREE, scene, renderer, sun, sky, su, MAT, PAINT, get composer() { return composer; }, get gtao() { return gtao; }, pmrem, envScene, setSun, updSun, camera, controls, GRP, HQ, MATO,
   get tampa() { return secTampa || FATIA.mesh; } };

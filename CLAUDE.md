@@ -496,10 +496,9 @@ As travas:
   `change` do OrbitControls), um trecho chegou, um toque mexeu numa camada.
   Parado, não gasta quadro — no celular era bateria e calor. Coisa nova na
   cena que não venha de toque nem de câmera chama `invalidar()`.
-- **Sem CDN**: three.js, complementos e ez-tree em `vendor/three/` (o
-  ez-tree com as 20 texturas tiradas do base64, carregadas só quando uma
-  árvore as usa). Complemento novo entra no vendor E na `M3D_VENDOR` do
-  `tela.js` (é o que o botão "Offline" guarda).
+- **Sem CDN**: three.js e complementos em `vendor/three/`. Complemento novo
+  entra no vendor E na `M3D_VENDOR` do `tela.js` (é o que o botão "Offline"
+  guarda).
 - **Obra sem `modelo3d` no cadastro não vê a tela** (o item some do menu).
 - **A câmera de uma estaca olha do canteiro** (`voarParaFaixa`): o "Ir para
   estaca" das ferramentas olha do lado de fora, e ali caía dentro das casas.
@@ -531,8 +530,18 @@ por quadro no modo Leve (hoje ~600):
 - **Material com `transmission` é proibido**: o three.js redesenha a cena
   opaca inteira num passe extra a cada quadro em que ele aparece (era o vidro
   dos abrigos).
-- **As copas e arbustos do modo Leve** são icosaedros de detalhe 2 e 1 (eram
-  3 e 2: 4× mais triângulos, sem diferença que se veja com o ruído).
+- **A vegetação é do `js/modelo3d/verde.js`** (`criarMato`), a mesma no Leve
+  e na Alta: tronco e galho em tubo, copa em cartões do atlas
+  `cel/folhas.webp` — desenhado por `ferramentas/modelo3d-folhagem.py`, sem
+  foto nem terceiros; a ordem das casas (`CASAS`) é a `CEL` do verde.js. Três
+  distâncias por árvore, trocadas quando a câmera anda (nunca a cada quadro):
+  a lista de instâncias de cada malha MUDA, então a ficha do toque
+  (`userData.infos`) é refeita junto e a busca usa a CAIXA da árvore, nunca o
+  `iid`. A de longe é um desenho só para todas as espécies. A borda da folha
+  sai pelo MSAA (`alphaToCoverage`) sem gravar o alfa na tela — gravado, a
+  página branca vazava em volta de cada folha. Os tufos de capim só existem
+  perto da câmera e saem da casa do terreno, não da câmera (andar não faz a
+  grama pular).
 `window.__rdo.quadro()` devolve as chamadas de um quadro; o teste exige menos
 de 1.000.
 

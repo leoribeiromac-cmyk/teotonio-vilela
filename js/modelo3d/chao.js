@@ -188,18 +188,6 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
     m.clone = function () { const c = this.constructor.prototype.clone.call(this); return veste(c, nome, { forca }); };
     m.needsUpdate = true; return m;
   }
-  /* Talude sem vegetação: onde o terreno é íngreme (ou a mancha pede), aparece a laterita.
-     Encadeia no que o material já tiver — a grama é de outra peça. */
-  function soloNoTalude(m) {
-    const ob = m.onBeforeCompile, ck = m.customProgramCacheKey;
-    m.onBeforeCompile = (sh, r) => {
-      ob.call(m, sh, r); Object.assign(sh.uniforms, { cG2: U.cG, cN2: U.cN });
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vChT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvChT = (modelMatrix * vec4(transformed, 1.)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vChT; uniform sampler2D cG2, cN2;')
-        .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 gn = normalize((vec4(vNormal, 0.) * viewMatrix).xyz); vec4 a = texture2D(cN2, vChT.xz / 13.), b = texture2D(cN2, vChT.xz / 2.1 + .3), g = texture2D(cG2, vChT.xz * .5); float k = smoothstep(.80, .60, gn.y + (a.r - .5) * .22 + (b.g - .5) * .16); vec3 s = mix(vec3(.200, .084, .042), vec3(.285, .145, .078), a.g) * (.78 + .4 * g.b) * (1. + .5 * (b.r - .5)); diffuseColor.rgb = mix(diffuseColor.rgb, s, k * .92); }`);
-    };
-    m.customProgramCacheKey = () => (ck ? ck.call(m) : '') + '|solo'; m.needsUpdate = true; return m;
-  }
 
   /* ---------- atributos ---------- */
   // projeção rápida: 1 amostra em 8 e depois as vizinhas da melhor (os eixos da pista são suaves)
@@ -281,5 +269,5 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(C, 4)); g.computeVertexNormals();
     const N = g.attributes.normal.array; for (let t = 0; t < nt; t++) if (N[9 * t + 1] < 0) { for (const [a, w] of [[pos, 3], [C, 4]]) for (let c = 0; c < w; c++) { const i = (3 * t + 1) * w + c, j = (3 * t + 2) * w + c, q = a[i]; a[i] = a[j]; a[j] = q; } } g.computeVertexNormals(); return g;
   }
-  return { U, veste, soloNoTalude, gradeDaGuia, atribuiPista, atribuiGuia, atribuiMuro, geoTatil, refina };
+  return { U, veste, gradeDaGuia, atribuiPista, atribuiGuia, atribuiMuro, geoTatil, refina };
 }

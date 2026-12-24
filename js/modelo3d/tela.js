@@ -1048,7 +1048,7 @@ window.m3dGuardarOffline = async function () {
     var ver = (document.querySelector('script[src*="js/modelo3d/tela.js"]') || { src: '' }).src.replace(/.*\?v=/, '');
     // o cinema (Apresentar a obra) é importado pelo visor com a mesma ?v= dele
     var lista = ['modelo3d.html', pasta + 'modulos.json'].concat(M3D_VISOR.map(function (n) { return 'js/modelo3d/' + n + '.js?v=' + ver; }))
-      .concat(M3D_VENDOR).concat(alta ? ['vendor/three/ez-tree/ez-tree.es.js'] : []).concat(arqs);
+      .concat(M3D_VENDOR).concat(arqs);
     // os módulos de fora (escola, entorno…): o código e os dados que cada um declara
     var mods = await fetch(pasta + 'modulos.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
     (Array.isArray(mods) ? mods : []).forEach(function (d) {
