@@ -162,7 +162,7 @@ body.mm-off #mini{display:none}
    do painel do cursor (#readout, à direita) — "Planta", "Córrego" e "Aérea"
    ficavam cobertos e não recebiam o clique. Acima do celular, a barra se
    centra no espaço À ESQUERDA do painel. */
-@media (min-width:761px){
+@media (min-width:761px) and (min-height:501px),(min-width:761px) and (pointer:fine){
   #views{left:16px;right:calc(16px + 292px);max-width:calc(100vw - 32px - 292px)}
   body.dock-open #views{right:0;left:0;max-width:calc(100vw - 32px)}
 }
@@ -176,7 +176,7 @@ body.mm-off #mini{display:none}
   #ext{width:24px;height:24px}
   #info .x,#dock .x,#mini .x,#gravX,#gal .nav{min-width:44px;min-height:44px}
 }
-@media (max-width:760px){
+@media (max-width:760px),(pointer:coarse) and (max-height:500px){
   .panel{backdrop-filter:none;-webkit-backdrop-filter:none}   /* o desfoque refaz o 3D por baixo a cada quadro */
   #hud{width:auto;left:10px;right:10px;max-width:none;top:calc(10px + env(safe-area-inset-top,0px));max-height:calc(100% - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));gap:8px}
   #hud.collapsed #layers{display:none}
@@ -205,6 +205,12 @@ body.mm-off #mini{display:none}
   .hint{font-size:13.5px}
 }
 
+/* celular deitado: título, painel e ficha ficam de um lado só, e o 3D aparece no resto */
+@media (min-width:600px) and (pointer:coarse) and (max-height:500px){
+  #hud{right:auto;width:min(380px,48vw)}
+  #info{left:auto;width:min(360px,46vw);max-height:calc(100% - 20px)}
+  body:has(#info:not([hidden])) #views{display:flex;right:calc(min(360px,46vw) + 20px)}
+}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:6px 6px 0;border-bottom:1px solid var(--line)}
 .tabs button{font:inherit;font-weight:600;font-size:13.5px;border:0;background:transparent;color:var(--muted);padding:7px 2px 8px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
@@ -253,15 +259,16 @@ body.dock-open #readout,body.dock-open #compass,body.dock-open #mini{display:non
 #shot{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,14,16,.45);z-index:11;padding:16px}
 #shot .box{padding:14px;max-width:min(900px,100%);display:grid;gap:8px}
 #shot img{max-width:100%;border-radius:4px}
-#gal{position:fixed;inset:0;z-index:11;background:#0b0e10;display:grid;grid-template-rows:auto 1fr auto;gap:10px;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+#gal{position:fixed;inset:0;z-index:11;background:#0b0e10;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:10px;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px))}
 #gal header{display:flex;align-items:center;gap:10px;color:#e8ecef}#gal header b{font-size:15px}#gal header span{color:#aab4bb;font-size:13px;flex:1;min-width:0}
-#gal .big{min-height:0;display:grid;place-items:center}#gal .big img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#gal .big{min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center}#gal .big img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 #gal .th{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}#gal .th button{flex:0 0 auto;border:2px solid transparent;border-radius:5px;padding:0;background:none;cursor:pointer;line-height:0}
 #gal .th button[aria-current=true]{border-color:var(--accent)}#gal .th img{height:64px;width:auto;border-radius:3px}
 #gal .nav{font:inherit;font-size:22px;line-height:1;background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:6px;width:40px;height:40px;cursor:pointer}
+@media (max-width:760px){#gal header{flex-wrap:wrap}#gal header b{flex:1 1 60%;min-width:0;order:-2}#gal #galX{order:-1}#gal header span{flex:1 1 100%;order:0}#gal #galS{margin-left:auto}}
 #toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:12;padding:8px 14px;font-size:14px;font-weight:600;max-width:calc(100vw - 32px)}
 @media (max-width:1100px){#secS{width:180px}}
-@media (max-width:760px){#dock{left:16px;height:320px;bottom:calc(72px + env(safe-area-inset-bottom,0px))}#dock header{gap:6px;padding:6px 8px}#dock header h3,.vext{display:none}#secCtl{flex:1 1 auto;min-width:0}#secS{flex:1;width:auto;min-width:80px}#secLbl{min-width:0;font-size:12px}#dock .x{margin-left:auto}}
+@media (max-width:760px),(pointer:coarse) and (max-height:500px){#dock{left:16px;height:320px;bottom:calc(72px + env(safe-area-inset-bottom,0px))}#dock header{gap:6px;padding:6px 8px}#dock header h3,.vext{display:none}#secCtl{flex:1 1 auto;min-width:0}#secS{flex:1;width:auto;min-width:80px}#secLbl{min-width:0;font-size:12px}#dock .x{margin-left:auto}}
 
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 
@@ -277,7 +284,7 @@ body.dock-open #readout,body.dock-open #compass,body.dock-open #mini{display:non
 .embed #hud.collapsed #sub,.embed #hud.collapsed #galBtn{display:none}
 /* celular, dentro do app: o bloco do título encolhe ao nome da obra e ao botão
    "Camadas"; a galeria e o seletor de trecho voltam quando o painel abre */
-@media (max-width:760px){
+@media (max-width:760px),(pointer:coarse) and (max-height:500px){
   .embed #hud.collapsed #sub,.embed #hud.collapsed #galBtn,.embed #hud.collapsed .trecho{display:none}
   .embed #titleblock{padding:5px 5px 5px 12px}
   .embed #titleblock h1{font-size:15px}
@@ -309,7 +316,7 @@ body.dock-open #readout,body.dock-open #compass,body.dock-open #mini{display:non
 #carimbo b{font-family:"JetBrains Mono",monospace;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em;line-height:1.1}
 #carimbo span{font-size:12px;color:var(--muted)}
 /* celular: a data já está na barra do app, logo abaixo do 3D */
-@media (max-width:760px){#carimbo{display:none!important}}
+@media (max-width:760px),(pointer:coarse) and (max-height:500px){#carimbo{display:none!important}}
 /* ---------- CINEMA: "Apresentar a obra" (ao vivo) e o gravador do vídeo (?cine=1) */
 .chip.apres{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);display:inline-flex;align-items:center;gap:6px}
 .chip.apres svg{width:13px;height:13px}

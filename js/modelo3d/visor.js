@@ -730,8 +730,10 @@ const verCamada = (id, on) => { GRP[id].visible = on; $('L_' + id).checked = on;
 $('lyrTudo').onclick = () => { for (const l of LYR) verCamada(l.id, l.on); setOpacity(1); invalidarSombra(); };
 $('lyrProj').onclick = () => { for (const l of LYR) verCamada(l.id, l.on && LYR_GRUPO(l) !== 2 || l.id === 'ent'); invalidarSombra(); };
 const hud = $('hud'); const tHud = $('toggleHud');
-tHud.addEventListener('click', () => { const c = hud.classList.toggle('collapsed'); tHud.setAttribute('aria-expanded', String(!c)); $('toggleHudT').textContent = c || innerWidth > 760 ? 'Camadas' : 'Fechar'; });
-if (window.innerWidth > 760 && !EMBED) hud.classList.remove('collapsed');   // dentro do app o painel nasce recolhido: a tela é do modelo
+// a mesma condição do CSS (modelo3d.html): em pé pela largura, deitado pelo dedo e pela altura
+function telaDeCelular() { return window.matchMedia('(max-width:760px),(pointer:coarse) and (max-height:500px)').matches; }
+tHud.addEventListener('click', () => { const c = hud.classList.toggle('collapsed'); tHud.setAttribute('aria-expanded', String(!c)); $('toggleHudT').textContent = c || !telaDeCelular() ? 'Camadas' : 'Fechar'; });
+if (!telaDeCelular() && !EMBED) hud.classList.remove('collapsed');   // dentro do app o painel nasce recolhido: a tela é do modelo
 function setOpacity(v) {
   const list = [...SURF_MATS, 'barreira', 'sk_cbuq', 'sk_bgtc', 'sk_bgs', 'sk_ccr', 'sk_brita', 'sk_subleito', 'sk_solo', 'sk_humus', 'sk_concreto', 'sk_cmagro'];
   for (const k of list) { const m = MAT[k]; if (!m) continue; m.transparent = v < 1; m.opacity = k.startsWith('sk_') ? v * .55 : v; m.depthWrite = v >= 1; m.needsUpdate = true; }

@@ -175,7 +175,8 @@ function materiais(THREE, tex, alta) {
         { vec3 Ls = directionalLights[ 0 ].direction, Vs = normalize( vViewPosition ); float nl = dot( normal, Ls ), con = saturate( dot( - Vs, Ls ) );
           float at = vFol * ( .26 * saturate( .55 - nl * .8 ) + .85 * con * con * con ) * ( .30 + .70 * gSol );
           reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * vec3( 1.12, 1.18, .55 ) * RECIPROCAL_PI * at; }
-        #endif`)
+        #endif
+        reflectedLight.directSpecular *= 1. - vFol;   // brilho do sol na folha contra a luz virava mancha branca`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = gCob;');
   };
   m.customProgramCacheKey = () => 'folhagem' + lado;
