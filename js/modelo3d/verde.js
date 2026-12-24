@@ -293,7 +293,7 @@ export function vestirChao({ THREE, MAT, url, macro, aniso, normal, normalSolo, 
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMacroP; varying float vNy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMacroP = (modelMatrix * vec4(transformed, 1.0)).xyz; vNy = normal.y;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMacroP; varying float vNy; uniform sampler2D tMacro, tSolo;').replace('#include <map_fragment>', `{
         vec2 q = vMacroP.xz; float mA = texture2D(tMacro, q / 57.).r, mD = texture2D(tMacro, q.yx / 173. + .13).r, mB = texture2D(tMacro, q.yx / 11.3 + .31).r, mC = texture2D(tMacro, q / 3.1 + .7).r;
-        vec3 g1 = texture2D(map, q / 1.9).rgb, g2 = texture2D(map, mat2(.8, .6, -.6, .8) * q / 3.1).rgb; vec3 g = mix(g1, g2, .30 + .3 * mB);
+        vec3 g1 = texture2D(map, q / 1.3).rgb, g2 = texture2D(map, mat2(.8, .6, -.6, .8) * q / 2.3).rgb; vec3 g = mix(g1, g2, .28 + .3 * mB);
         float seca = smoothstep(.44, .60, mD * .35 + mA * .40 + mB * .25), lum = dot(g, vec3(.3, .55, .15));
         // três tons que se misturam: viçoso, comum e seco — e a mancha escura do capim mais alto
         g = mix(g, vec3(lum) * vec3(1.05, 1.10, .74), ${alta ? '.38' : '.26'}); g = mix(g, lum * vec3(1.66, 1.34, .70), seca * ${terr ? '.70' : '.36'});
