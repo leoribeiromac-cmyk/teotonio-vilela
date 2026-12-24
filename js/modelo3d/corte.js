@@ -26,13 +26,13 @@ export const FRENTE = 2.45;   // até onde o degrau mais fundo avança, em metro
 export function criarFace({ THREE, V, CH, canvasTex, speckle }) {
   const COR = { SMA: 0x161616, CBUQ: 0x26262a, BGTC: 0x9a9a94, BGS: 0xb39a70, Concreto: 0xcfccc4, CCR: 0xa3a19a, Brita: 0x7e7a72, 'C. magro': 0x9d9b93, Solo: 0x5d4430, Subleito: 0x9a5a34, solo: 0x6a4b34 };
   const ROUPA = { SMA: 'c_sma', CBUQ: 'c_cbuq', BGTC: 'c_bgtc', BGS: 'c_bgs', Concreto: 'c_conc', CCR: 'c_ccr', 'C. magro': 'c_ccr', Brita: 'c_brita', Subleito: 'c_subl', Solo: 'c_subl', solo: 'c_solo', muro: 'c_conc', tubo: 'c_conc' };
-  const OCO = new THREE.MeshBasicMaterial({ color: 0x050607, side: THREE.DoubleSide }), AGUA = new THREE.MeshStandardMaterial({ color: 0x3a4436, roughness: .12, side: THREE.DoubleSide });
+  const OCO = new THREE.MeshBasicMaterial({ color: 0x050607, side: THREE.DoubleSide });
   const DENTRO = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   /* O corte é um plano GLOBAL do renderer: tira tudo o que está à frente da estaca. A
      tampa mora à frente dele, então os materiais dela não obedecem ao plano — era por
      obedecer que ela entrava 2 cm para dentro e deixava as cascas ocas à mostra. */
   const semPlano = m => { const ob = m.onBeforeCompile, ck = m.customProgramCacheKey; m.onBeforeCompile = (sh, r) => { if (ob) ob.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', ''); }; m.customProgramCacheKey = () => (ck ? ck.call(m) : '') + '|livre'; return m; };
-  [OCO, AGUA, DENTRO].forEach(semPlano);
+  [OCO, DENTRO].forEach(semPlano);
   const cache = new Map();
   function mat(nome) {
     let m = cache.get(nome); if (m) return m;
@@ -76,11 +76,11 @@ export function criarFace({ THREE, V, CH, canvasTex, speckle }) {
     let am = []; for (let t = t0; t <= t1 + 1e-6; t += .25) am.push(le(t));
     { const o = [am[0]]; for (let i = 1; i < am.length; i++) { let a = am[i - 1], b = am[i]; if (a.st !== b.st || Math.abs(a.z - b.z) > .06) { for (let k = 0; k < 6; k++) { const c = le((a.t + b.t) / 2); if (c.st === a.st && Math.abs(c.z - a.z) <= Math.abs(c.z - b.z) + .02) a = c; else b = c; } if (a !== am[i - 1]) o.push(a); if (b !== am[i]) o.push({ ...b, t: a.t + 1e-4 }); } o.push(am[i]); } am = o; }
     for (let i = 0; i < am.length; i++) if (!Number.isFinite(am[i].z)) { let a = i, b = i; while (a >= 0 && !Number.isFinite(am[a].z)) a--; while (b < am.length && !Number.isFinite(am[b].z)) b++; const x = am[a] || am[b], y = am[b] || am[a]; if (!x) return new THREE.Group(); am[i] = { t: am[i].t, st: am[i].st, z: x.z + (y.z - x.z) * (b === a ? 0 : (i - a) / Math.max(1, b - a)) }; }
-    let zmin = Infinity; for (const a of am) if (a.z < zmin) zmin = a.z; const base = zmin - prof;
+    let zmin = Infinity; for (const a of am) if (a.z < zmin) zmin = a.z; const base = zmin - prof, zmax = am.reduce((q, a) => a.t > t0 * .6 && a.t < 0 ? Math.max(q, a.z) : q, zmin);
     for (let i = 0; i < am.length - 1; i++) {
       const a = am[i], b = am[i + 1]; if (b.t - a.t < 2e-4) continue; const L = [...(estr[a.st] || estr.terreno), ['solo', Infinity]]; let y = 0, fa = -1;
       for (const [nome, esp] of L) { const f = av(nome), z0a = a.z - y, z0b = b.z - y, z1a = esp === Infinity ? base : z0a - esp, z1b = esp === Infinity ? base : z0b - esp, h = Math.min(esp, z0a - z1a);
-        poe(nome, [W(a.t, z0a, f), W(b.t, z0b, f), W(b.t, z1b, f), W(a.t, z1a, f)], NF, [[a.t, 0, 9, 1], [b.t, 0, 9, 1], [b.t, h, 9, 1], [a.t, h, 9, 1]]);
+        poe(nome, [W(a.t, z0a, f), W(b.t, z0b, f), W(b.t, z1b, f), W(a.t, z1a, f)], NF, nome === 'solo' ? [[a.t, zmax - z0a, 9, 1], [b.t, zmax - z0b, 9, 1], [b.t, zmax - base, 9, 1], [a.t, zmax - base, 9, 1]] : [[a.t, 0, 9, 1], [b.t, 0, 9, 1], [b.t, h, 9, 1], [a.t, h, 9, 1]]);
         if (degraus && fa >= 0 && f > fa + .01) poe(nome, [W(a.t, z0a, fa), W(b.t, z0b, fa), W(b.t, z0b, f), W(a.t, z0a, f)], [0, 1, 0], [[a.t, 1.02, 0, 1], [b.t, 1.02, 0, 1], [b.t, 1.02, f - fa, 1], [a.t, 1.02, f - fa, 1]]);
         // onde o piso muda de tipo, o topo de uma camada dá para o vazio da vizinha: fecha a lateral
         if (degraus) for (const [viz, q, zt] of [[am[i - 1], a, z0a], [am[i + 2], b, z0b]]) { if (!viz || viz.st === a.st) continue; const zb = q === a ? z1a : z1b, sg = q === a ? -1 : 1; poe(nome, [W(q.t, zt, 0), W(q.t, zt, f), W(q.t, zb, f), W(q.t, zb, 0)], [r[0] * sg, 0, -r[1] * sg], [[0, 0, 9, 1], [f, 0, 9, 1], [f, h, 9, 1], [0, h, 9, 1]]); }
@@ -108,7 +108,6 @@ export function criarFace({ THREE, V, CH, canvasTex, speckle }) {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(NN, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(ac, 4)); g.setIndex(I); return g; };
       grp.add(new THREE.Mesh(ladoT(F1, F1, ri, re), mat('tubo'))); if (reto && degraus) { grp.add(new THREE.Mesh(ladoT(F0 - .05, F1, re, re), mat('tubo'))); grp.add(new THREE.Mesh(ladoT(F0, F1, ri, ri, [[.006, .007, .008], [.24, .225, .195]], true), DENTRO)); }
       grp.add(new THREE.Mesh(ladoT(F0, F0, 0, ri), OCO));
-      { const h = -ri * .62, L = Math.sqrt(ri * ri - h * h), w = [W(tc - L, zc + h, F0 + .01), W(tc + L, zc + h, F0 + .01), W(tc + L, zc + h, F1), W(tc - L, zc + h, F1)], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(w.flatMap(q => [q.x, q.y, q.z]), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); if (reto && degraus) grp.add(new THREE.Mesh(g, AGUA)); }
       ancoras.tubos.push({ tb, t: tc, p: W(tc + re * .72, zc + re * .72, F1) });
     }
     grp.traverse(o => { o.raycast = () => { }; });
@@ -162,7 +161,7 @@ export function criarRotulos({ THREE, camera, renderer, alta }) {
     if (modo === 'coluna') {   // legenda técnica: uma coluna de cada lado, na ordem em que as camadas aparecem
       for (const lado of ['e', 'd']) { const K = C.filter(c => c.r.lado === lado).sort((a, b) => a.y - b.y); if (!K.length) continue; let soma = K.reduce((s, c) => s + c.r.h + 5, 0); while (soma > pe - topo && K.length) soma -= K.pop().r.h + 5; let y = topo;
         for (const c of K) { c.ly = Math.max(y, c.y - c.r.h / 2); y = c.ly + c.r.h + 5; } y = pe; for (let i = K.length - 1; i >= 0; i--) { K[i].ly = Math.min(K[i].ly, y - K[i].r.h); y = K[i].ly - 5; }
-        for (const c of K) { const v = Math.min(150, W * .30); c.lx = lado === 'e' ? Math.max(8, c.x - v - c.r.w) : Math.min(W - 8 - c.r.w, c.x + v); postos.push(c); } }
+        for (const c of K) { const v = Math.min(150, Math.max(26, W * .12)); c.lx = lado === 'e' ? Math.max(8, c.x - v - c.r.w) : Math.min(W - 8 - c.r.w, c.x + v); postos.push(c); } }
     } else {   // espalhado: o mais importante primeiro, sem um cobrir o outro
       C.sort((a, b) => (b.r.peso || 0) - (a.r.peso || 0) || a.dist - b.dist);
       for (const c of C) { let pos = null; for (const [ox, oy] of [[-c.r.w / 2, -c.r.h - 26], [18, -c.r.h - 12], [-c.r.w - 18, -c.r.h - 12], [18, 12], [-c.r.w - 18, 12]]) { const x = Math.max(6, Math.min(W - 6 - c.r.w, c.x + ox)), y = c.y + oy; if (y < topo || y + c.r.h > pe) continue; if (postos.some(o => x < o.lx + o.r.w + 5 && x + c.r.w + 5 > o.lx && y < o.ly + o.r.h + 5 && y + c.r.h + 5 > o.ly || Math.abs(o.x - c.x) < 9 && Math.abs(o.y - c.y) < 9 || (c.x > o.lx - 6 && c.x < o.lx + o.r.w + 6 && c.y > o.ly - 6 && c.y < o.ly + o.r.h + 6))) continue; pos = [x, y]; break; } if (!pos) continue; [c.lx, c.ly] = pos; postos.push(c); if (postos.length >= VAGAS) break; }
@@ -180,8 +179,8 @@ export function criarRotulos({ THREE, camera, renderer, alta }) {
    continuam nos tubos do modelo, que ficam por baixo. */
 export function criarRede({ THREE, V, tubos }) {
   const pos = [], nor = [], aR = [], cor = [], idx = [], N = 14, cT = new THREE.Color(0x0b6dff), cR = new THREE.Color(0x12c4e6), up = new THREE.Vector3(0, 1, 0);
-  for (const t of tubos) { const a = V(...t.a), b = V(...t.b), d = b.clone().sub(a), L = d.length(); if (L < .05) continue; d.normalize(); const l = new THREE.Vector3().crossVectors(d, up).normalize(), u = new THREE.Vector3().crossVectors(l, d), R = t.d / 2 + (t.wall || .08) + .03, c = t.d >= .6 ? cT : cR, desce = a.y >= b.y ? 1 : -1, b0 = pos.length / 3;
-    for (let k = 0; k <= N; k++) { const an = k / N * Math.PI * 2, x = Math.sin(an), y = Math.cos(an); for (const [q, s] of [[a, 0], [b, L]]) { pos.push(q.x + (l.x * x + u.x * y) * R, q.y + (l.y * x + u.y * y) * R, q.z + (l.z * x + u.z * y) * R); nor.push(l.x * x + u.x * y, l.y * x + u.y * y, l.z * x + u.z * y); aR.push(desce > 0 ? s : L - s, (k <= N / 2 ? an : an - Math.PI * 2) * R, R); cor.push(c.r, c.g, c.b); } if (k < N) { const q = b0 + 2 * k; idx.push(q, q + 1, q + 3, q, q + 3, q + 2); } } }
+  for (const t of tubos) { const a = V(...t.a), b = V(...t.b), d = b.clone().sub(a), L = d.length(); if (L < .05) continue; d.normalize(); const l = new THREE.Vector3().crossVectors(d, up).normalize(), u = new THREE.Vector3().crossVectors(l, d), R = (t.d / 2 + (t.wall || .08)) * 1.13 + .02, c = t.d >= .6 ? cT : cR, desce = a.y >= b.y ? 1 : -1, b0 = pos.length / 3;
+    for (let k = 0; k <= N; k++) { const an = k / N * Math.PI * 2, x = Math.sin(an), y = Math.cos(an); for (const [q, s] of [[a, 0], [b, L]]) { pos.push(q.x + (l.x * x + u.x * y) * R, q.y + (l.y * x + u.y * y) * R, q.z + (l.z * x + u.z * y) * R); nor.push(l.x * x + u.x * y, l.y * x + u.y * y, l.z * x + u.z * y); aR.push(desce > 0 ? s : L - s, (k <= N / 2 ? an : an - Math.PI * 2) * R, R); cor.push(c.r, c.g, c.b); } if (k < N) { const q = b0 + 2 * k; idx.push(q, q + 3, q + 1, q, q + 2, q + 3); } } }
   // o último lado de cada tubo volta de +π a −π: a seta só mora em cima, então a emenda (embaixo) não aparece
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(aR, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3)); g.setIndex(idx);
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .97, side: THREE.FrontSide }); m.name = 'rede';

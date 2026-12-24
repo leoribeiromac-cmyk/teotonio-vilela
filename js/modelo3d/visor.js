@@ -392,7 +392,7 @@ for (const [k, r] of Object.entries({ asfalto: 'asfalto', sarjeta: 'sarjeta', ri
   sk_cbuq: 'c_cbuq', sk_bgtc: 'c_bgtc', sk_bgs: 'c_bgs', sk_ccr: 'c_conc', sk_concreto: 'c_conc', sk_cmagro: 'c_conc', sk_brita: 'c_brita', sk_subleito: 'c_subl', sk_solo: 'solo', sk_humus: 'humus' })) { MAT[k].color.set(0xffffff); CH.veste(MAT[k], r); }
 for (const k in PAINT) CH.veste(PAINT[k], 'pintura');
 MAT.drenPV = MAT.dren.clone(); MAT.drenBL = MAT.dren.clone();   // poço e boca de lobo têm cor própria quando a pista fica translúcida
-CH.veste(SOLID.pedra, 'pedra'); SOLID.agua.opacity = .86; SOLID.agua.normalScale.set(.16, .16); CH.veste(SOLID.agua, 'agua');
+CH.veste(SOLID.pedra, 'pedra'); SOLID.agua.opacity = .86; SOLID.agua.normalScale.set(.16, .16); CH.veste(SOLID.agua, 'agua'); SOLID.agua.opacity = .94; SOLID.agua.specularIntensity = .55; SOLID.agua.envMapIntensity = .55;   // água turva: reflete pouco céu (era azul de piscina)
 
 // ---------- groups per discipline
 const LYR = [
@@ -487,6 +487,20 @@ window.__setExt = on => { extOn = on; TERRS.forEach(applyExt); };
 
 const ENV_K = 1;
 function envK() { if (!Q_ALTA) return; const seen = new Set(); scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) { if (seen.has(m)) continue; seen.add(m); if ('envMapIntensity' in m && !m.userData.envFixed) m.envMapIntensity = ENV_K; } }); }
+/* o bueiro escurece para dentro e a água sabe onde fica a margem: só atributo para a cor (chao.js: dren, agua) */
+const BSCC = { eixo: null };
+function escuroDoBueiro(g) {
+  const P = g.attributes.position.array, n = P.length / 3; let cx = 0, cz = 0, xx = 0, xz = 0, zz = 0, lo = Infinity; for (let i = 0; i < n; i++) { cx += P[3 * i] / n; cz += P[3 * i + 2] / n; lo = Math.min(lo, P[3 * i + 1]); }
+  for (let i = 0; i < n; i++) { const a = P[3 * i] - cx, b = P[3 * i + 2] - cz; xx += a * a; xz += a * b; zz += b * b; } const an = .5 * Math.atan2(2 * xz, xx - zz), ex = Math.cos(an), ez = Math.sin(an); let s0 = Infinity, s1 = -Infinity; for (let i = 0; i < n; i++) { const s = (P[3 * i] - cx) * ex + (P[3 * i + 2] - cz) * ez; s0 = Math.min(s0, s); s1 = Math.max(s1, s); }
+  const m = (s0 + s1) / 2, meia = (s1 - s0) / 2 - 5, o = new Float32Array(4 * n); for (let i = 0; i < n; i++) { const s = (P[3 * i] - cx) * ex + (P[3 * i + 2] - cz) * ez - m; o[4 * i] = s / meia; o[4 * i + 1] = meia; o[4 * i + 2] = P[3 * i + 1] - lo - .30; o[4 * i + 3] = 2; }
+  g.setAttribute('aC', new THREE.BufferAttribute(o, 4)); BSCC.eixo = { x: cx + ex * m, z: cz + ez * m, ex, ez, meia }; AGUAS.forEach(w => dentroDoBueiro(w.geometry));
+}
+function dentroDoBueiro(g) { const B = BSCC.eixo, C = g.attributes.aC, P = g.attributes.position; if (!B || !C) return; for (let i = 0; i < P.count; i++) { const a = P.getX(i) - B.x, b = P.getZ(i) - B.z; C.setXY(i, (a * B.ex + b * B.ez) / B.meia, (b * B.ex - a * B.ez) / 2.5); } C.needsUpdate = true; }
+function margemDaAgua(g) {   // distância de cada ponto à beira da lâmina (aresta que só um triângulo usa)
+  const P = g.attributes.position.array, n = P.length / 3, K = i => Math.round(P[3 * i] * 100) + '|' + Math.round(P[3 * i + 2] * 100), U = new Map(); for (let t = 0; t < n; t += 3) for (let k = 0; k < 3; k++) { const a = t + k, b = t + (k + 1) % 3, x = K(a), y = K(b); if (x === y) continue; const c = x < y ? x + '/' + y : y + '/' + x; U.has(c) ? U.set(c, null) : U.set(c, [a, b]); }
+  const B = [...U.values()].filter(Boolean).map(([a, b]) => [P[3 * a], P[3 * a + 2], P[3 * b], P[3 * b + 2]]), M = new Map(), o = new Float32Array(4 * n); for (let i = 0; i < n; i++) { const k = K(i); let d = M.get(k); if (d === undefined) { d = 9; const x = P[3 * i], z = P[3 * i + 2]; for (const s of B) { const u = s[2] - s[0], v = s[3] - s[1], f = Math.max(0, Math.min(1, ((x - s[0]) * u + (z - s[1]) * v) / (u * u + v * v || 1))), q = Math.hypot(s[0] + u * f - x, s[1] + v * f - z); if (q < d) d = q; } M.set(k, d); } o[4 * i] = 9; o[4 * i + 1] = 9; o[4 * i + 2] = d; o[4 * i + 3] = 1; }
+  g.setAttribute('aC', new THREE.BufferAttribute(o, 4)); dentroDoBueiro(g);
+}
 // ---------- one tile -> separate meshes in the discipline groups
 const tick = () => new Promise(r => setTimeout(r, 0));
 async function buildTile(T, meta) {
@@ -517,7 +531,7 @@ async function buildTile(T, meta) {
   for (const S of T.mesh || []) {
     if (!S || !S.p) continue; const tt = S.m === 'dren' && S.info && S.info.t || '', m = /^Poço/.test(tt) ? MAT.drenPV : /^(boca|BLETC|Caixa col)/i.test(tt) ? MAT.drenBL : SOLID[S.m] || MAT.guia; const pS = dec(S.p), iS = dec(S.i), g = triplanarGeo(unindex(pS, iS), m.userData.tile || 1);
     if (S.m === 'guia') g.setAttribute('aC', CH.atribuiGuia(pS, iS)); else if (m === MAT.muroE) { const ts = TOP.filter(e => !['muro', 'muroD', 'guia'].includes(e.mesh.userData.stype)); g.setAttribute('aC', CH.atribuiMuro(pS, iS, (x, y) => { const h = sampleTop(x, y, ts); return h ? h.z : NaN; })); } else if (S.m === 'rampa') CH.atribuiPista(g, null); else if (S.m === 'grelha' || S.m === 'tampa') MOBI.uvPorModulo(g, S.m);
-    const mesh = new THREE.Mesh(g, m); mesh.castShadow = !['vazio', 'agua'].includes(S.m); mesh.receiveShadow = true; if (S.m === 'agua') { mesh.renderOrder = 2; mesh.userData.noAO = true; mesh.geometry.computeBoundingSphere(); AGUAS.push(mesh); }
+    const mesh = new THREE.Mesh(g, m); mesh.castShadow = !['vazio', 'agua'].includes(S.m); mesh.receiveShadow = true; if (S.m === 'agua') margemDaAgua(g); if (/BSCC/.test(S.info && S.info.t || '')) escuroDoBueiro(g); if (S.m === 'agua') { mesh.renderOrder = 2; mesh.userData.noAO = true; mesh.geometry.computeBoundingSphere(); AGUAS.push(mesh); }
     if (['muro', 'muroD', 'dren', 'pedra'].includes(S.m)) mesh.userData.corta = true;   // no corte, o perfil desta malha sai cheio (corte.js)
     if (['guia', 'muro', 'muroD', 'tampa', 'grelha', 'rampa'].includes(S.m)) { mesh.userData.stype = S.m; regTop(mesh, 1.5); }
     addTo(GRP[S.g] ? S.g : 'geo', mesh, S.info || null);
@@ -628,7 +642,7 @@ async function loadEntorno() {
     addTo('ent', tm, info);
     const sk = new THREE.Mesh(geomFrom(E.skirt, MAT.sk_solo.userData.tile, false), MAT.sk_solo); sk.receiveShadow = true; addTo('ent', sk, null); sk.visible = false; porLonge([sk.geometry], triGrid(g.attributes.position.array, g.index ? g.index.array : null, true, 6));
     HQ.entOK = true; scene.traverse(o => { if (o.userData.sideSkirt) o.visible = false; }); invalidarSombra();
-    if (E.agua) { const wm = new THREE.Mesh(triplanarGeo(unindex(dec(E.agua.p), dec(E.agua.i)), SOLID.agua.userData.tile), SOLID.agua); wm.receiveShadow = true; wm.renderOrder = 2; wm.userData.noAO = true; wm.geometry.computeBoundingSphere(); AGUAS.push(wm);
+    if (E.agua) { const wm = new THREE.Mesh(triplanarGeo(unindex(dec(E.agua.p), dec(E.agua.i)), SOLID.agua.userData.tile), SOLID.agua); margemDaAgua(wm.geometry); wm.receiveShadow = true; wm.renderOrder = 2; wm.userData.noAO = true; wm.geometry.computeBoundingSphere(); AGUAS.push(wm);
       addTo('ent', wm, { disc: 'Córrego (fora do modelo)', t: 'Córrego – continuação', rows: [['Traçado', 'levantamento do córrego e, além dele, o curso do OpenStreetMap (waterway=stream)'], ['Água', 'nível do levantamento prolongado pela declividade média; canal de 2 m ilustrativo']], src: 'Lev Canal Teotonio · OpenStreetMap (ODbL)' }); }
     const A = dec(E.arv), S = dec(E.arb), arv = [], arb = [];
     for (let i = 0; i < A.length; i += 6) { const h = A[i + 3], k = i / 6; arv.push({ sp: ['_exist', '_gen', 'Grumixama', '_exist', 'Guaritá', 'Jangada-do-campo'][A[i + 4] % 6 | 0], p: [A[i], A[i + 1], A[i + 2]], H: h, cr: h * (.36 + (k % 7) * .02), rot: A[i + 5], info }); }
@@ -862,7 +876,7 @@ function goView(k, instant) {
   const v0 = VIEWS[k]; if (!v0) return;
   // o que a vista anterior escondeu (as árvores, na Drenagem) volta ao sair dela — antes do corte, que esconde o que estiver à vista
   if (goView.antes) { for (const id in goView.antes) if (GRP[id].visible === false) { GRP[id].visible = goView.antes[id]; $('L_' + id).checked = goView.antes[id]; } goView.antes = null; }
-  const v = { ...v0, ...camVista(k) }; if (k === 'drenagem') { v.layers = { ilus: false, est: false, ...v.layers }; v.opac = .46; } pressView(k); $('trechoSel').value = '';
+  const v = { ...v0, ...camVista(k) }; if (k === 'drenagem') { v.layers = { ilus: false, est: false, ilu: false, siv: false, ...v.layers }; v.opac = .44; } pressView(k); $('trechoSel').value = '';
   if (!instant && !RDO.sel) info.hidden = true;   // a ficha era do que estava à vista antes
   if (Object.keys(v.layers).length) { goView.antes = {}; for (const id in v.layers) if (GRP[id]) goView.antes[id] = GRP[id].visible; }
   setOpacity(v.opac); for (const l of LYR) { const want = v.layers[l.id] ?? (k === 'drenagem' ? l.on : null); if (want !== null && want !== undefined) { GRP[l.id].visible = want; $('L_' + l.id).checked = want; } }
@@ -1927,7 +1941,7 @@ function roteiroApresentacao() {
       // por baixo: a rede de drenagem e as camadas do pavimento, no mesmo lugar
       const vd = VIEWS.drenagem && camVista('drenagem'), cm = v => [v.x, -v.z, v.y];
       if (TUBOS.length && vd) { const p = { pos: cm(vd.pos), tgt: cm(vd.tgt) }, Lt = TUBOS.reduce((q, u) => q + Math.hypot(u.a[0] - u.b[0], u.a[1] - u.b[1]), 0);
-        P.push({ id: 'drenagem', dur: 6, corte: true, opac: .46, camadas: { est: false, ilus: false, pai: false }, cam: { pos: [recua(p, .25, 4), recua(p, -.12, 0)], alvo: [p.tgt, p.tgt] }, ease: [.1, .3], legenda: { t: 'A rede de drenagem', s: `${TUBOS.length} tubos no modelo · ${fmt(Lt, 0)} m`, k: 'Por baixo da pista' } }); }
+        P.push({ id: 'drenagem', dur: 6, corte: true, opac: .44, camadas: { est: false, ilus: false, pai: false, ilu: false, siv: false }, cam: { pos: [recua(p, .25, 4), recua(p, -.12, 0)], alvo: [p.tgt, p.tgt] }, ease: [.1, .3], legenda: { t: 'A rede de drenagem', s: `${TUBOS.length} tubos no modelo · ${fmt(Lt, 0)} m`, k: 'Por baixo da pista' } }); }
       const vf = (LUZ.VISTAS[OBRA_ID] || {}).corte, vc = vf && vf.fatia && camVista('corte');
       if (vc) { const p = { pos: cm(vc.pos), tgt: cm(vc.tgt) };
         P.push({ id: 'camadas', dur: 5.5, corte: true, camadas: { est: false, ilus: false }, fatia: { eixo: 'PD', ...vf.fatia }, cam: { pos: [recua(p, .9, 1.5), recua(p, .05, 0)], alvo: [p.tgt, p.tgt] }, ease: [.1, .5], legenda: { t: 'As camadas do pavimento', s: 'corte na PD ' + estStr(vf.fatia.m), k: 'Por baixo da pista' } }); }
