@@ -75,7 +75,7 @@ export function preparar(THREE) {
       #else
         float k = .00026;
       #endif
-      float t = pow(max(d - 25., 0.) * k * 2.1, 1.5) * dens; vec3 e = exp(-min(t, 9.) * vec3(.86, 1., 1.2));
+      float t = pow(max(d - 25., 0.) * k * 1.8, 1.5) * dens; vec3 e = exp(-min(t, 9.) * vec3(.86, 1., 1.2));
       return cor * e + horizonte(v) * fogColor * (1. - e);
     }
   #endif`;
@@ -291,6 +291,8 @@ export const VISTAS = {
     planta:    { d: [[-52.6, -136.5, 690], [-53.5, -136, 0]], r: [[-54, -136.9, 1030], [-53.5, -136, 0]] },
     corrego:   { d: [[-87, -39.5, 8.5], [-64, -58, 1.4]],        r: [[-86, -39.5, 8.5], [-66, -60, .8]] },
     aerea:     { d: [[-54.5, -145.4, 50], [34.8, 48.9, 4]],  r: [[-68, -140, 62], [30, 48, 2]] },
+    // só a apresentação usa: o fim da tarde, da ponta norte olhando para o sol que se põe
+    fecho:     { d: [[196, 262, 74], [40, 60, 0]],           r: [[186, 262, 84], [70, 90, 0]] },
   },
 };
 /* corte: a câmera é dada na estaca da fatia — [metros à frente, metros à direita, altura sobre o greide] */

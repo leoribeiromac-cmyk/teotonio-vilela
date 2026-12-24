@@ -1240,7 +1240,7 @@ $('closePrem').onclick = () => prem.hidden = true; prem.addEventListener('click'
 let tween = null, focusHint = null;
 const hint = (x, y) => { focusHint = { p: [x, y], t: performance.now() }; };
 function flyTo(p1, q1) { tween = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), p1, q1 }; hint(q1.x, -q1.z); }
-const VIEWNAME = { geral: 'Visão geral', pedestre: 'Esquina', motorista: 'Motorista', drenagem: 'Drenagem', corte: 'Corte das camadas', muro: 'Muro E', planta: 'Planta' };
+const VIEWNAME = { geral: 'Visão geral', pedestre: 'Esquina', motorista: 'Motorista', drenagem: 'Drenagem', corte: 'Corte das camadas', muro: 'Muro E', planta: 'Planta', corrego: 'Córrego' };
 const VIEWS = {};
 for (const [k, v] of Object.entries(M.views || {})) { if (!v || !v.pos || !v.tgt) continue; VIEWS[k] = { pos: V(...v.pos), tgt: V(...v.tgt), opac: v.opac ?? 1, layers: v.layers || {}, nome: v.nome || VIEWNAME[k] || (k[0].toUpperCase() + k.slice(1)) }; }
 if (!Object.keys(VIEWS).length) { const E = M.extent || { xmin: -50, xmax: 50, ymin: -50, ymax: 50 }; const cx = (E.xmin + E.xmax) / 2, cy = (E.ymin + E.ymax) / 2, R = Math.max(E.xmax - E.xmin, E.ymax - E.ymin); VIEWS.geral = { pos: V(cx - Uv[0] * R * .5 + Rv[0] * R * .45, cy - Uv[1] * R * .5 + Rv[1] * R * .45, R * .45), tgt: V(cx, cy, 3), opac: 1, layers: {}, nome: 'Visão geral' }; }
@@ -1252,7 +1252,7 @@ function pressView(k) { if (vistaFatia && k !== 'corte') { vistaFatia = false; f
    retrato e para paisagem (LUZ.VISTAS; sem ela, a do índice, recuada). */
 const emPe = () => stage.clientWidth < stage.clientHeight * .85;
 function camVista(k) {
-  const v = VIEWS[k], L = (LUZ.VISTAS[OBRA_ID] || {})[k], c = L && (emPe() ? L.r || L.d : L.d);
+  const v = VIEWS[k] || VIEWS.geral || Object.values(VIEWS)[0], L = (LUZ.VISTAS[OBRA_ID] || {})[k], c = L && (emPe() ? L.r || L.d : L.d);
   if (c && L.fatia && ALN.PD) {   // corte: a pista é aberta numa estaca e a câmera olha a face
     const m = L.fatia.m, p = ALN.PD.pos(m), d = ALN.PD.dir(m), z = ALN.PD.z(m), q = a => V(p[0] + d[0] * a[0] + d[1] * a[1], p[1] + d[1] * a[0] - d[0] * a[1], z + a[2]);
     return { pos: q(c[0]), tgt: q(c[1]), fatia: L.fatia };
@@ -1265,6 +1265,7 @@ function goView(k, instant) {
   const v0 = VIEWS[k]; if (!v0) return; const v = { ...v0, ...camVista(k) }; if (k === 'drenagem') { v.layers = { ilus: false, est: false, ...v.layers }; v.opac = Math.min(v.opac, .2); } pressView(k); $('trechoSel').value = '';
   // o que a vista anterior escondeu (as árvores, na Drenagem) volta ao sair dela
   if (goView.antes) { for (const id in goView.antes) if (GRP[id].visible === false) { GRP[id].visible = goView.antes[id]; $('L_' + id).checked = goView.antes[id]; } goView.antes = null; }
+  if (!instant && !RDO.sel) info.hidden = true;   // a ficha era do que estava à vista antes
   if (Object.keys(v.layers).length) { goView.antes = {}; for (const id in v.layers) if (GRP[id]) goView.antes[id] = GRP[id].visible; }
   setOpacity(v.opac); for (const l of LYR) { const want = v.layers[l.id] ?? (k === 'drenagem' ? l.on : null); if (want !== null && want !== undefined) { GRP[l.id].visible = want; $('L_' + l.id).checked = want; } }
   if (k === 'drenagem') { GRP.dre.visible = true; $('L_dre').checked = true; }
@@ -1791,7 +1792,7 @@ function setSun(regenEnv, hora, mes) {   // hora/mes: o cinema anda o sol sem o 
   const az = Math.atan2(-Math.sin(HA), Math.tan(decl) * Math.cos(lat) - Math.sin(lat) * Math.cos(HA));
   const e = Math.max(el, 0.02); sunDir.set(Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e)).normalize();
   CEU.hora(el, CEU.tinta); updSun(true);
-  sun.intensity = el > 0 ? SUN_I * Math.min(1, Math.sin(el) * 2.2) : 0.1;
+  sun.intensity = el > 0 ? SUN_I * Math.min(1, Math.sin(el) * 3.2) : 0.1;
   /* SOL BAIXO É DOURADO. A luz do fim da tarde atravessa mais atmosfera e chega
      alaranjada; com a mesma cor do meio-dia, as 17h30 pareciam meio-dia com
      sombra comprida. A cor vai do branco quente (acima de 30°) ao âmbar (4°). */
@@ -2311,7 +2312,7 @@ function roteiroApresentacao() {
     ks.forEach((k, i) => { const v = vv(k); P.push({ id: k, dur: 6, cam: { pos: [recua({ pos: v.pos, tgt: v.tgt }, .15, 4), v.pos], alvo: [v.tgt, v.tgt] }, ease: [.45, .45], legenda: { t: i ? VIEWS[k].nome : titulo, s: i ? '' : sub }, corte: i > 0 }); });
     return { planos: P };
   }
-  const FOV = emPe() ? 56 : 45, longe = emPe() ? .22 : .08, HORA = 16, k9 = i => `Trecho ${i + 1} de ${tr.length}`;
+  const FOV = emPe() ? 56 : 45, longe = emPe() ? .02 : .08, HORA = 16, k9 = i => `Trecho ${i + 1} de ${tr.length}`;
   const passa = (t, i) => {   // cada trecho: um arco lento em volta do assunto, sempre para o mesmo lado
     const a = recua(t, longe + .10, 3), l = lateral(t, dist(t.pos, t.tgt) * .20); return [a.map((v, j) => v - l[j]), recua(t, longe, 1), recua(t, longe - .08, 0).map((v, j) => v + l[j])];
   };
@@ -2344,8 +2345,8 @@ function roteiroApresentacao() {
   });
   // fecho: a luz do fim da tarde, a avenida inteira e, se o app mandou, o que o RDO já lançou
   if (geral) {
-    const temRDO = RDO.infos.length > 0, g1 = recua(geral, -.22, -10);
-    P.push({ id: 'fecho', dur: 9, corte: true, hora: 17.6, cam: { pos: [g1, lerp3(g1, geral.pos, .5), recua(geral, .06, 10)], alvo: [lerp3(geral.tgt, geral.pos, .12).map((v, i) => i === 2 ? geral.tgt[2] : v), geral.tgt] }, ease: [.08, .55],
+    const temRDO = RDO.infos.length > 0, cf = camVista((LUZ.VISTAS[OBRA_ID] || {}).fecho ? 'fecho' : 'geral'), fe = { pos: [cf.pos.x, -cf.pos.z, cf.pos.y], tgt: [cf.tgt.x, -cf.tgt.z, cf.tgt.y] }, g1 = recua(fe, -.45, -14);
+    P.push({ id: 'fecho', dur: 9, corte: true, hora: 17.25, mes: 2, exposicao: EXPO0 * 1.25, cam: { pos: [g1, lerp3(g1, fe.pos, .5), recua(fe, .10, 12)], alvo: [lerp3(fe.tgt, fe.pos, .2).map((v, i) => i === 2 ? fe.tgt[2] : v), fe.tgt] }, ease: [.08, .55],
       camadas: temRDO ? { rdo: true } : {}, legenda: temRDO ? { t: 'O que o RDO já lançou', s: String((RDO.dados && RDO.dados.resumo) || ''), k: titulo, fim: true } : { t: titulo, s: sub, k: 'A avenida inteira', fim: true } });
   }
   for (const p of P) { p.fov = p.fov ?? FOV; p.hora = p.hora ?? HORA; }
