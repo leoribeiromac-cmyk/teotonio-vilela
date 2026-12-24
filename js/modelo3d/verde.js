@@ -31,16 +31,16 @@ const G = 4, uvCel = n => { const i = CEL.indexOf(n); return [i % G / G, 1 - (Ma
    lobos = tufos da copa · lr = raio do tufo · folha = casas do atlas e o peso de cada uma · tam = lado do cartão (m)
    n = cartões na árvore inteira · tinta = tom da folha · casca = tom da casca · sobe = galho que sobe (1) ou abre (0) */
 export const ESPECIES = {
-  'Jangada-do-campo': { h: 7, tf: .30, w: 1.05, hy: .33, lobos: 15, lr: .92, folha: [['larga1', 3], ['jangada', 3], ['larga2', 2]], tam: 1.0, n: 400, tinta: [1, 1, .95], casca: [1.0, .95, .88], sobe: .5, longe: 'jangada' },
-  'Grumixama': { h: 6.5, tf: .22, w: .80, hy: .38, lobos: 17, lr: .85, folha: [['miuda', 1]], tam: .86, n: 480, tinta: [.92, .95, .9], casca: [1.2, 1.1, .95], sobe: .7, longe: 'miuda' },
-  'Ipê-amarelo': { h: 6.5, tf: .36, w: 1.22, hy: .27, lobos: 15, lr: .86, folha: [['ipe1', 7], ['ipe2', 2]], tam: 1.02, n: 380, tinta: [1, 1, 1], casca: [1.0, .98, .95], sobe: .75, longe: 'ipe1' },
-  'Manacá-da-serra': { h: 6.5, tf: .26, w: .82, hy: .36, lobos: 16, lr: .84, folha: [['manaca1', 5], ['manaca2', 2]], tam: .96, n: 430, tinta: [1.05, 1.02, 1], casca: [.95, .88, .80], sobe: .6, longe: 'manaca1' },
-  'Pau-cigarra': { h: 6.5, tf: .32, w: 1.25, hy: .26, lobos: 14, lr: .92, folha: [['cigarra', 4], ['pinada', 3]], tam: 1.05, n: 380, tinta: [1, 1, .95], casca: [1.1, 1.08, 1.0], sobe: .4, longe: 'cigarra' },
-  'Cerejeira-do-mato': { h: 5.5, tf: .25, w: .95, hy: .34, lobos: 15, lr: .86, folha: [['larga2', 3], ['miuda', 2]], tam: .84, n: 430, tinta: [1.05, 1.08, .92], casca: [1.25, 1.12, .92], sobe: .5, longe: 'larga2' },
-  'Açoita-cavalo': { h: 9, tf: .32, w: 1.32, hy: .31, lobos: 19, lr: 1.05, folha: [['acoita', 4], ['larga1', 3]], tam: 1.18, n: 520, tinta: [1.02, 1.02, .95], casca: [.9, .84, .76], sobe: .35, longe: 'acoita' },
-  'Guaritá': { h: 10, tf: .36, w: .85, hy: .31, lobos: 18, lr: 1.0, folha: [['pinada', 1]], tam: 1.18, n: 520, tinta: [.82, .90, .85], casca: [.85, .82, .78], sobe: .85, longe: 'pinada' },
-  _gen: { h: 6, tf: .28, w: 1, hy: .34, lobos: 15, lr: .9, folha: [['larga2', 1]], tam: .95, n: 420, tinta: [1.06, 1.06, .96], casca: [1, .95, .88], sobe: .5, longe: 'larga2' },
-  _exist: { h: 7.5, tf: .27, w: 1.12, hy: .34, lobos: 21, lr: .95, folha: [['larga1', 2], ['larga2', 3]], tam: .98, n: 560, tinta: [.90, .92, .86], casca: [.82, .78, .70], sobe: .35, longe: 'larga1' },
+  'Jangada-do-campo': { h: 7, tf: .30, w: 1.05, hy: .33, lobos: 15, lr: .92, folha: [['larga1', 3], ['jangada', 3], ['larga2', 2]], tam: 0.88, n: 490, tinta: [1, 1, .95], casca: [1.0, .95, .88], sobe: .5, longe: 'jangada' },
+  'Grumixama': { h: 6.5, tf: .22, w: .80, hy: .38, lobos: 17, lr: .85, folha: [['miuda', 1]], tam: 0.76, n: 590, tinta: [.92, .95, .9], casca: [1.2, 1.1, .95], sobe: .7, longe: 'miuda' },
+  'Ipê-amarelo': { h: 6.5, tf: .36, w: 1.22, hy: .27, lobos: 15, lr: .86, folha: [['ipe1', 7], ['ipe2', 2]], tam: 0.90, n: 460, tinta: [1, 1, 1], casca: [1.0, .98, .95], sobe: .75, longe: 'ipe1' },
+  'Manacá-da-serra': { h: 6.5, tf: .26, w: .82, hy: .36, lobos: 16, lr: .84, folha: [['manaca1', 5], ['manaca2', 2]], tam: 0.84, n: 520, tinta: [1.05, 1.02, 1], casca: [.95, .88, .80], sobe: .6, longe: 'manaca1' },
+  'Pau-cigarra': { h: 6.5, tf: .32, w: 1.25, hy: .26, lobos: 14, lr: .92, folha: [['cigarra', 4], ['pinada', 3]], tam: 0.92, n: 460, tinta: [1, 1, .95], casca: [1.1, 1.08, 1.0], sobe: .4, longe: 'cigarra' },
+  'Cerejeira-do-mato': { h: 5.5, tf: .25, w: .95, hy: .34, lobos: 15, lr: .86, folha: [['larga2', 3], ['miuda', 2]], tam: 0.74, n: 520, tinta: [1.05, 1.08, .92], casca: [1.25, 1.12, .92], sobe: .5, longe: 'larga2' },
+  'Açoita-cavalo': { h: 9, tf: .32, w: 1.32, hy: .31, lobos: 19, lr: 1.05, folha: [['acoita', 4], ['larga1', 3]], tam: 1.04, n: 630, tinta: [1.02, 1.02, .95], casca: [.9, .84, .76], sobe: .35, longe: 'acoita' },
+  'Guaritá': { h: 10, tf: .36, w: .85, hy: .31, lobos: 18, lr: 1.0, folha: [['pinada', 1]], tam: 1.04, n: 630, tinta: [.82, .90, .85], casca: [.85, .82, .78], sobe: .85, longe: 'pinada' },
+  _gen: { h: 6, tf: .28, w: 1, hy: .34, lobos: 15, lr: .9, folha: [['larga2', 1]], tam: 0.84, n: 510, tinta: [1.06, 1.06, .96], casca: [1, .95, .88], sobe: .5, longe: 'larga2' },
+  _exist: { h: 7.5, tf: .27, w: 1.12, hy: .34, lobos: 21, lr: .95, folha: [['larga1', 2], ['larga2', 3]], tam: 0.86, n: 680, tinta: [.90, .92, .86], casca: [.82, .78, .70], sobe: .35, longe: 'larga1' },
 };
 export const especieDe = nome => ESPECIES[nome] && nome[0] !== '_' ? nome : '_gen';
 
@@ -62,7 +62,7 @@ class Malha {
       const a = L[Math.max(0, k - 1)], c = L[Math.min(L.length - 1, k + 1)], t = un(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
       if (!b) b = un(...cruz(t, Math.abs(t[1]) < .9 ? [0, 1, 0] : [1, 0, 0]));
       const d = pt(b, t); b = un(b[0] - t[0] * d, b[1] - t[1] * d, b[2] - t[2] * d); const e = cruz(t, b);
-      s = k % 2;
+      s = [0, .5, 1, .5][k % 4];
       for (let j = 0; j <= lados; j++) { const w = j / lados * TAU, cw = Math.cos(w), sw = Math.sin(w), n = [b[0] * cw + e[0] * sw, b[1] * cw + e[1] * sw, b[2] * cw + e[2] * sw];
         const ao = .62 + .38 * lim(q[1] / .5) * (1 - .3 * lim((q[1] - 2) / 3)); this.vt([q[0] + n[0] * q[3], q[1] + n[1] * q[3], q[2] + n[2] * q[3]], n, cu + m + (1 / G - 2 * m) * j / lados, cv + m + (1 / G - 2 * m) * s, cor.map(v => v * ao), 0); }
     });
@@ -111,10 +111,10 @@ function arvore(THREE, sp, sem, alta) {
         // de frente para fora com folga; o cartão deitado do alto fecha o telhado da copa
         let z = [d[0] * .5 + g() * .9, .55 + g() * .5, d[2] * .5 + g() * .9]; const q = pt(z, y); z = un(z[0] - y[0] * q, z[1] - y[1] * q, z[2] - y[2] * q);
         const k = l.k * (1 + g() * .16), am = 1 + g() * .06, tt = [E.tinta[0] * k * am, E.tinta[1] * k, E.tinta[2] * k / am];
-        const nor = p => un((p[0] - l.c[0]) / l.s * .75 + (p[0] - cc[0]) / R * .7 + z[0] * .12, (p[1] - l.c[1]) / l.s * .75 + (p[1] - cc[1]) / hy * .6 + .22, (p[2] - l.c[2]) / l.s * .75 + (p[2] - cc[2]) / R * .7 + z[2] * .12);
+        const cel = casa(), nor = p => un((p[0] - l.c[0]) / l.s * .75 + (p[0] - cc[0]) / R * .7 + z[0] * .12, (p[1] - l.c[1]) / l.s * .75 + (p[1] - cc[1]) / hy * .6 + .22, (p[2] - l.c[2]) / l.s * .75 + (p[2] - cc[2]) / R * .7 + z[2] * .12);
         // luz de céu: o miolo e a barriga da copa são mais escuros, a ponta é clara
-        const cor = p => { const e = Math.hypot((p[0] - cc[0]) / R, (p[1] - cc[1]) / hy, (p[2] - cc[2]) / R), lo = Math.hypot(p[0] - l.c[0], p[1] - l.c[1], p[2] - l.c[2]) / l.s; const ao = (.30 + .70 * lim((e - .3) / .9)) * (.34 + .66 * lim((lo - .15) / 1.05)) * (.66 + .34 * lim((p[1] - cc[1]) / hy * .5 + .5)); return tt.map(v => v * ao * .92); };
-        M.carta(casa(), o, y, z, t, dobra, nor, cor, r() < .5);
+        const cor = p => { const e = Math.hypot((p[0] - cc[0]) / R, (p[1] - cc[1]) / hy, (p[2] - cc[2]) / R), lo = Math.hypot(p[0] - l.c[0], p[1] - l.c[1], p[2] - l.c[2]) / l.s; const ao = (.30 + .70 * lim((e - .3) / .9)) * (.34 + .66 * lim((lo - .15) / 1.05)) * (.66 + .34 * lim((p[1] - cc[1]) / hy * .5 + .5)); const f = /ipe|manaca1/.test(cel) ? ao * .72 + .28 : ao; return tt.map(v => v * f * .92); };
+        M.carta(cel, o, y, z, t, dobra, nor, cor, r() < .5);
       } }
   };
   const A = new Malha(), B = new Malha(); madeira(A, 9, 6, true); copa(A, E.n * (alta ? 1.35 : 1), E.tam, .28); madeira(B, 5, 3, false); copa(B, Math.round(E.n * (alta ? .55 : .34)), E.tam * 1.42, 0);
@@ -152,7 +152,9 @@ function tufo(THREE) {
 function materiais(THREE, tex, alta) {
   const lado = tex.userData.lado || 1536;
   const uvI = s => s.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv += celI * fol;');
-  const m = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: .92, envMapIntensity: .7, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }); m.name = 'folhagem';
+  const m = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: .92, envMapIntensity: .7, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide,
+    // a cobertura da borda vai no alfa só para o MSAA; o alfa da tela fica como estava (gravado, a página branca vazava em volta de cada folha)
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); m.name = 'folhagem';
   m.onBeforeCompile = sh => {
     sh.vertexShader = uvI(sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fol; attribute vec2 celI; varying float vFol;')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvFol = fol;');
     sh.fragmentShader = sh.fragmentShader

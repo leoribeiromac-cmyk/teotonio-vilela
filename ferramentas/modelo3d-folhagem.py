@@ -235,11 +235,11 @@ def casca():
     a, b = fractal(r, N, 6, 4), fractal(r, N, 5, 8)
     y = np.arange(N)
     fenda = np.zeros((N, N))
-    for k, amp in ((9, 1.), (17, .6), (31, .35)):
+    for k, amp in ((7, 1.), (13, .7), (23, .4)):
         x = np.arange(N) / N * 2 * np.pi * k
         fenda += amp * np.abs(np.sin(x[None, :] / 1 + a * 1.1 + np.sin(y[:, None] / N * 2 * np.pi * 2 + k) * .8))
     h = fenda / 1.95 + b * .10
-    c = np.stack([66 + 92 * h, 56 + 80 * h, 45 + 66 * h], -1)
+    c = np.stack([78 + 72 * h, 67 + 63 * h, 54 + 52 * h], -1)
     liq = np.clip((b - 1.0) * .8, 0, 1)[..., None] * .5
     c = c * (1 - liq) + np.array([150, 156, 128]) * liq
     return Image.fromarray(np.clip(np.dstack([c, np.full((N, N), 255)]), 0, 255).astype('uint8'), 'RGBA')
