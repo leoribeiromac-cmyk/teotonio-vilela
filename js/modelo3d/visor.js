@@ -2149,7 +2149,8 @@ if (carga && ALN.PD) {
   const k = 200 / Math.max(b - a, d - c), t = []; for (let i = 0; i < n; i += 6) t.push(((xy[2 * i] - (a + b) / 2) * k + 110).toFixed(1) + ' ' + (110 - (xy[2 * i + 1] - (c + d) / 2) * k).toFixed(1));
   for (const p of carga.querySelectorAll('.tr')) p.setAttribute('d', 'M' + t.join('L'));
 }
-function cargaPasso(f) { if (!carga) return; carga.style.setProperty('--p', Math.max(.04, f).toFixed(3)); $('loadingPc').textContent = Math.round(f * 100) + '%'; }
+function cargaPasso(f) { if (!carga || !carga.isConnected) return;   // a tela já saiu e os trechos seguem chegando
+  carga.style.setProperty('--p', Math.max(.04, f).toFixed(3)); $('loadingPc').textContent = Math.round(f * 100) + '%'; }
 function cargaFim() { if (!carga || carga.dataset.fim) return; carga.dataset.fim = '1'; carga.classList.add('sai'); setTimeout(() => carga.remove(), 600); }
 const prog = $('prog'), progT = $('progT'), progB = $('progB');
 function updProg() {
