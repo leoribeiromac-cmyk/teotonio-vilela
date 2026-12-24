@@ -52,7 +52,7 @@ export async function lerModulos(base, alta) {
 
 export function criarModulos(defs, C) {
   const E = defs.map(def => ({ def, st: 'fora', api: null, postos: [], falhas: 0, quer: false, preso: false }));
-  let dataISO = null, ultimo = 0;
+  let dataISO = null, ultimo = 0, pose = null, andou = false;
   const distancia = (d, p) => { const b = d.caixa; return b ? Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[2]), Math.max(b[1] + p.z, 0, -p.z - b[3]), Math.max(0, p.y - 60)) : 0; };
   const perto = d => Math.min(distancia(d, C.camera.position), distancia(d, C.controls.target));
   const ligado = d => !(d.camadas || []).length || d.camadas.some(c => C.grupo[c.id] && C.grupo[c.id].visible);
@@ -104,6 +104,8 @@ export function criarModulos(defs, C) {
       dataISO = iso || null; for (const e of E) if (e.api && e.api.data) e.api.data(dataISO); C.invalidar(3); C.invalidarSombra(); },
     vigia(agora) {   // a cada 400 ms: quem chegou perto entra, quem ficou longe sai
       if (agora - ultimo < 400) return; ultimo = agora;
+      // a vista de abertura cai em cima da escola: quem só abriu o modelo ainda não pediu nada. Vale a partir do primeiro movimento da câmera
+      if (!andou) { const p = C.camera.position; if (!pose) pose = p.clone(); else if (pose.distanceTo(p) > 2) andou = true; if (!andou) return; }
       for (const e of E) {
         const d = perto(e.def), r = e.def.raio || 250;
         if (e.st === 'fora' && d < r && ligado(e.def) && e.falhas < 4 && !(e.espera > agora)) abrir(e);
