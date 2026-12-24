@@ -148,7 +148,7 @@ function vestir(m, U, o = {}) {
             float rs = smoothstep(1.15, 1.45, c.r / max(c.g, .003)) * smoothstep(.75, .95, c.b / max(c.g, .003)) * (1. - smoothstep(1.25, 1.6, c.b / max(c.g, .003))); c.b = mix(c.b, c.g * .68, rs * .8); c.r *= 1. + .06 * rs; diffuseColor.rgb = c; }
           vec3 nP = normalize(cross(dFdx(vMundo), dFdy(vMundo))); vec4 yP = texelFetch(uAlt, ivec2(int(vEl+.5) & 1023, int(vEl+.5) >> 10), 0); float dP = distance(vMundo, cameraPosition), de = 1. - smoothstep(14., 45., dP), fP = uParede;
           #ifdef SEMFOTO
-          { vec3 nV = normalize(vNW); if (abs(dot(nV, nP)) > .985) nP = nV; }          // a normal do vértice não treme de um ponto para o outro; a tirada da derivada treme, e a telha virava chuvisco
+          { vec3 nV = normalize(vNW); if (abs(dot(nV, nP)) > .9) nP = nV * sign(dot(nV, nP)); }          // a normal do vértice não treme de um ponto para o outro; a tirada da derivada treme, e a telha virava chuvisco
           // sem a foto, a parede e o telhado são desenhados por js/modelo3d/casas.js em cima da cor medida de cada um
           if (abs(nP.y) > .35) diffuseColor.rgb = casaTelha(diffuseColor.rgb, vMundo, nP, -1., dP);
           #if SEMFOTO != 3
@@ -404,9 +404,17 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
     for (let t = 0; t < I.length; t += 3) { const r = raiz(I[t]); let c = M.get(r); if (!c) { const el = d.el[r] + (b.eb || 0), e = man.elementos[el]; M.set(r, c = { el, id: e.id, nome: e.nome, ca: b.ca, foto: !!man.materiais[b.m].im, cor: [0, 1, 2].map(j => (cor[(v0 + r) * 4 + j] / 255) ** 2.2), tri: [] }); } c.tri.push([pt(I[t]), pt(I[t + 1]), pt(I[t + 2])]); }
     for (const c of M.values()) cruas.push(c);
   }
+  // o chão de fora de cada parede (quadros de 1 m): a porta nasce na calçada, e não no pé da parede, que entra no solo
+  function chaoAoLado() {
+    const H = new Map(), k = (x, z) => x * 4096 + z, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), perto = new Set(); for (const c of cruas) for (const t of c.tri) for (const p of t) perto.add(k(Math.floor(p[0] / 24), Math.floor(p[2] / 24)));
+    const vale = (x, z) => { x = Math.floor(x / 24); z = Math.floor(z / 24); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (perto.has(k(x + i, z + j))) return true; return false; };
+    for (const m of malhas) { const I = m.userData.chao; if (!I) continue; const P = m.geometry.attributes.position; m.updateMatrix(); for (let t = 0; t < I.length; t += 3) { A.fromBufferAttribute(P, I[t]).applyMatrix4(m.matrix); if (!vale(A.x, A.z)) continue; B.fromBufferAttribute(P, I[t + 1]).applyMatrix4(m.matrix); C.fromBufferAttribute(P, I[t + 2]).applyMatrix4(m.matrix);
+      const d = (B.x - A.x) * (C.z - A.z) - (B.z - A.z) * (C.x - A.x); if (Math.abs(d) < 1e-5) continue; for (let x = Math.ceil(Math.min(A.x, B.x, C.x)); x <= Math.max(A.x, B.x, C.x); x++) for (let z = Math.ceil(Math.min(A.z, B.z, C.z)); z <= Math.max(A.z, B.z, C.z); z++) { const u = ((x - A.x) * (C.z - A.z) - (z - A.z) * (C.x - A.x)) / d, v = ((B.x - A.x) * (z - A.z) - (B.z - A.z) * (x - A.x)) / d; if (u < 0 || v < 0 || u + v > 1) continue; const y = A.y + u * (B.y - A.y) + v * (C.y - A.y), q = k(x, z), a = H.get(q); if (a === undefined || y > a) H.set(q, y); } } }
+    return (x, z) => H.get(k(Math.round(x), Math.round(z)));
+  }
   function esquadrias() {
-    if (!cruas.length) return; const mt = opcoes.casas.materiais(THREE, !leve);
-    for (const { g, els, m: qual } of opcoes.casas.esquadriasDoMedido(THREE, cruas.splice(0), { alta: !leve, rua: opcoes.rua })) {
+    if (!cruas.length) return; const chao = chaoAoLado(), L0 = cruas.splice(0), mt = opcoes.casas.materiais(THREE, !leve);
+    for (const { g, els, m: qual } of opcoes.casas.esquadriasDoMedido(THREE, L0, { alta: !leve, rua: opcoes.rua, chao })) {
       const n = els.length * 3, idx = n > 65535 ? new Uint32Array(n) : new Uint16Array(n), ev = new Uint16Array(n); for (let i = 0; i < n; i++) { idx[i] = i; ev[i] = els[i / 3 | 0]; } g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mt[qual]); m.name = 'edificacoes/esquadria_' + qual; m.receiveShadow = sombras; m.castShadow = sombras && qual === 'corpo'; if (qual === 'vao') m.renderOrder = 1; m.userData.material = qual; m.raycast = () => {};   // o toque atravessa e acha a parede medida
       const E = { m, todos: idx, els: ev, usa: n, seg: [{ ca: 'edificacoes', a: 0, b: n }] }; estat.push(E); lixo.push(g); cam('edificacoes'); (junta ? camJ : cam('edificacoes')).add(m); malha(E);

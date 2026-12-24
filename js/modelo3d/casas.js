@@ -133,7 +133,7 @@ export const GLSL_CASA = `
   vec3 casaTelha(vec3 c, vec3 P, vec3 n, float tipo, float dist) {
     if (n.y < 0.) n = -n; float q = length(n.xz); vec2 d = q > .012 ? n.xz / q : vec2(1., 0.); float u = dot(P.xz, vec2(-d.y, d.x)), v = dot(P.xz, d) / max(n.y, .3), T = smoothstep(.010, .03, q), ver = smoothstep(1.10, 1.32, c.r / max(c.b, .003));
     if (tipo > -.5) { T = tipo > .5 ? 1. : 0.; ver = tipo > 1.5 && tipo < 2.5 ? 1. : 0.; }
-    vec3 ex = vec3(-d.y, 0., d.x), k = c; float mu = cR(P.xz * .45) * .6 + cR(P.xz * 2.1 + 4.) * .4;
+    vec3 ex = vec3(-d.y, 0., d.x), k = mix(c, dot(c, vec3(.3, .6, .1)) * vec3(1.03, 1., .95), .65 * (1. - ver)); c = k; /* o lilás do cinza é o céu na foto */ float mu = cR(P.xz * .45) * .6 + cR(P.xz * 2.1 + 4.) * .4;
     if (T > .5 && ver > .5) {
       vec2 g = vec2(u / .24, v / .40), w = fwidth(g), f = fract(g); float pu = 1. - smoothstep(.3, .9, w.x), pv = 1. - smoothstep(.3, .9, w.y), t = cH(floor(g)), on = cos(f.x * 6.2832);
       k *= 1. + (.28 * on - .10) * pu; k *= 1. + (t - .5) * .55 * max(pu * pv, .0); k *= 1. - .55 * smoothstep(.80, 1., f.y) * pv; k = mix(k, k * vec3(1.25, .95, .72), step(.82, t) * pu * pv);
@@ -186,12 +186,13 @@ function caixa(K, W, x, y, l, h, s0, s1, cor, dono, cai = 0) {
 }
 function cilindro(K, cx, y, cz, r0, r1, h, cor, dono, n = 10, tampa = true) {
   const A = [], B = []; for (let i = 0; i < n; i++) { const a = -i / n * 6.2832; A.push([cx + Math.cos(a) * r0, y, cz + Math.sin(a) * r0]); B.push([cx + Math.cos(a) * r1, y + h, cz + Math.sin(a) * r1]); }
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n; face(K, [A[i], A[j], B[j], B[i]], cor, LISO, dono); } if (tampa) face(K, B, cor, LISO, dono);
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; const k0 = K.n.length; face(K, [A[i], A[j], B[j], B[i]], cor, LISO, dono); [i, j, j, i, j, i].forEach((q, m) => { const a = -q / n * 6.2832; K.n[k0 + m * 3] = Math.cos(a); K.n[k0 + m * 3 + 1] = 0; K.n[k0 + m * 3 + 2] = Math.sin(a); }); } if (tampa) face(K, B, cor, LISO, dono);
 }
 const srgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255].map(v => (v / 255) ** 2.2); };
 const TOLDOS = ['#1f6b3a', '#a51f1f', '#1d4f91', '#e2a81c', '#d9d6cc', '#6b2f1c', '#24767a'].map(srgb), ROLOS = ['#e8e8e4', '#cfd2d2', '#7fa3c4', '#b9c7a2', '#d7b24a', '#a34a37', '#8e9294', '#4f7b8f'].map(srgb), BRANCO = [1, 1, 1], CIMENTO = srgb('#a8a297');
 
 // W: { o:[x,y,z] pé esquerdo visto de fora, d:[dx,dz], n:[nx,nz], L, H, livre(x0,y0,x1,y1)? }
+const LET = { n: 3 };   // letreiros em rodízio: duas padarias vizinhas entregam a cópia
 export function fachada(V, K, W, tipo, chave, dono, o = {}) {
   const r = sorte(semente(chave)), L = W.L, H = W.H, livre = W.livre || (() => true), relevo = o.relevo !== false, um = a => a[r() * a.length | 0];
   const tom = () => { const t = .82 + r() * .18; return [t, t, t]; };
@@ -206,7 +207,7 @@ export function fachada(V, K, W, tipo, chave, dono, o = {}) {
       const porta = lw - w > 1.75; if (!porta) x = x0 + (lw - w) / 2;
       const ok = k < .40 ? poe(um(Q.loja), x, 0, w, h) : k < .62 ? poe(um(Q.vitrine), x, 0, w, h) : poe(um(Q.enrolar), x, 0, w, h, um(ROLOS));
       if (porta) poe(um(Q.porta), x0 + lw - 1.25, 0, .9, 2.12, tom());
-      if (ok && H > h + .75) { const sh = Math.min(.95, H - h - .3, andares > 1 ? pe - h + .55 : 9), sw = Math.min(lw - .3, w + .7); if (sh > .45 && r() < .86) { const q = um(Q.letreiro), sx = x + w / 2 - sw / 2, sy = h + .16; if (sx > .1 && sx + sw < L - .1 && livre(sx, sy, sx + sw, sy + sh)) { if (relevo) { caixa(K, W, sx, sy, sw, sh, 0, .16, [.25, .25, .25], dono); quadro(V, W, q, sx, sy, sw, sh, tom(), dono, .18); } else quadro(V, W, q, sx, sy, sw, sh, tom(), dono, .05); } } }
+      if (ok && H > h + .75) { const sh = Math.min(.95, H - h - .3, andares > 1 ? pe - h + .55 : 9), sw = Math.min(lw - .3, w + .7); if (sh > .45 && r() < .86) { const q = Q.letreiro[(LET.n = (LET.n + 7) % 16)], sx = x + w / 2 - sw / 2, sy = h + .16; if (sx > .1 && sx + sw < L - .1 && livre(sx, sy, sx + sw, sy + sh)) { if (relevo) { caixa(K, W, sx, sy, sw, sh, 0, .16, [.25, .25, .25], dono); quadro(V, W, q, sx, sy, sw, sh, tom(), dono, .18); } else quadro(V, W, q, sx, sy, sw, sh, tom(), dono, .05); } } }
       if (ok && relevo && r() < .5) { const t = um(TOLDOS), cai = .45, fora = 1.0 + r() * .35; caixa(K, W, x - .1, h + .02, w + .2, .05, .02, fora, t, dono, cai); caixa(K, W, x - .1, h - cai - .16, w + .2, .2, fora - .03, fora, t.map(v => v * .8), dono); }
       alto(x0, lw);
     }
@@ -234,8 +235,8 @@ function malhaCorpo(THREE, K) { const g = new THREE.BufferGeometry(); g.setAttri
    rua(x, z) → distância até o eixo da avenida (na origem do pacote) ou nada.
    ============================================================ */
 const COMERCIO = /comerc|loja|imóvel|sal[aã]o|ag[eê]ncia|dep[oó]sito|posto|conjunto|oficina|bar\b|mercad/i, GALPAO = /galp|telheiro|desmanche|estoque/i;
-export function esquadriasDoMedido(THREE, L, { alta, rua } = {}) {
-  const V = novoVao(), K = novoCorpo(), por = new Map();
+export function esquadriasDoMedido(THREE, L, { alta, rua, chao: solo } = {}) {
+  const V = novoVao(), K = novoCorpo(), por = new Map(); LET.n = 3;
   for (const c of L) {   // só o que está em pé e é plano
     const [a, b, d] = c.tri[0], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = Math.hypot(...n); if (m < .01 || Math.abs(n[1] / m) > .15) continue;
     const q = Math.hypot(n[0], n[2]); c.n = [n[0] / q, n[2] / q]; c.d = [c.n[1], -c.n[0]]; const P = c.tri.flat(), s = P.map(p => p[0] * c.d[0] + p[2] * c.d[1]), y = P.map(p => p[1]);
@@ -251,7 +252,7 @@ export function esquadriasDoMedido(THREE, L, { alta, rua } = {}) {
     const ordem = base.filter(c => c.ca !== 'muros' && c.y0 < pe + 2.2).sort((a, b) => nota(b) - nota(a)), frentes = new Set(ordem.slice(0, COMERCIO.test(nome) ? 2 : 1)); const feitos = [];
     base.forEach((c, i) => {
       const La = c.s1 - c.s0; if (feitos.some(f => Math.abs(f.f - c.f) < .45 && f.n[0] * c.n[0] + f.n[1] * c.n[1] > .97 && Math.min(f.s1, c.s1) - Math.max(f.s0, c.s0) > La * .3 && Math.min(f.y1, c.y1) - Math.max(f.y0, c.y0) > .8)) return; feitos.push(c);
-      const T = c.tri.map(t => t.map(p => [p[0] * c.d[0] + p[2] * c.d[1], p[1]])), chao = Math.max(c.y0, c.ca === 'muros' ? c.y0 : pe), perto = C.filter(o => o !== c && o.n[0] * c.n[0] + o.n[1] * c.n[1] > .95 && o.f - c.f > -.1 && o.f - c.f < 1.6 && area(o) < area(c) * .8 && area(o) > .05).map(o => [o.s0 - .1, o.y0 - .08, o.s1 + .1, o.y1 + .08]);
+      const T = c.tri.map(t => t.map(p => [p[0] * c.d[0] + p[2] * c.d[1], p[1]])), fora = [.2, .5, .8].map(k => solo && solo(c.d[0] * (c.s0 + La * k) + c.n[0] * (c.f + 1), c.d[1] * (c.s0 + La * k) + c.n[1] * (c.f + 1))).filter(y => y !== undefined).sort((a, b) => a - b), chao = Math.min(Math.max(c.y0, pe, fora.length ? fora[fora.length >> 1] + .02 : -1e9), c.y0 + (c.y1 - c.y0) * .6), perto = C.filter(o => o !== c && o.n[0] * c.n[0] + o.n[1] * c.n[1] > .95 && o.f - c.f > -.1 && o.f - c.f < 1.6 && area(o) < area(c) * .8 && area(o) > .05).map(o => [o.s0 - .1, o.y0 - .08, o.s1 + .1, o.y1 + .08]);
       const W = { o: [c.d[0] * c.s0 + c.n[0] * c.f, chao, c.d[1] * c.s0 + c.n[1] * c.f], d: c.d, n: c.n, L: La, H: c.y1 - chao, livre: (x0, y0, x1, y1) => { const a = c.s0 + x0, b = c.s0 + x1, e = chao + y0, h = chao + y1; return [[a, e], [b, e], [b, h], [a, h], [(a + b) / 2, h]].every(p => dentro(T, ...p)) && !perto.some(q => q[0] < b && q[2] > a && q[1] < h && q[3] > e); } };
       const frente = frentes.has(c), tipo = c.ca === 'muros' ? (semente(id + i) % 100 < 55 ? 'muro' : null) : frente ? (GALPAO.test(nome) ? 'galpao' : COMERCIO.test(nome) ? 'loja' : 'casa') : 'lado';
       if (tipo) fachada(V, K, W, tipo, id + '|' + i, el, { pinta: .12, peitoril: alta });
@@ -266,8 +267,8 @@ export function esquadriasDoMedido(THREE, L, { alta, rua } = {}) {
    OS PROVISÓRIOS (edif.json, camada `edi`): planta e altura do cadastro,
    aparência inventada de comércio de avenida.
    ============================================================ */
-const TINTAS = ['#e6d3a3', '#d9a441', '#c96b3c', '#7fa9a3', '#5f8fb4', '#e9e4d8', '#b9c58c', '#d48a86', '#a58bb0', '#e8c9a0', '#8fb0c4', '#d8d2c4', '#c1503c', '#e3b85c', '#6f9a7a', '#f0ebe0'].map(srgb), BLOCO = srgb('#a5a199'), BAIANO = srgb('#b9653f');
-const TELHAS = [[srgb('#a9a69e'), 11], [srgb('#8f908c'), 11], [srgb('#94573f'), 12], [srgb('#9aa4a8'), 13], [srgb('#b0aba0'), 10]], AZUL = srgb('#2c62ad');
+const TINTAS = ['#e6d3a3', '#d9a441', '#c96b3c', '#7fa9a3', '#5f8fb4', '#e9e4d8', '#b9c58c', '#d48a86', '#9c93a6', '#e8c9a0', '#8fb0c4', '#d8d2c4', '#c1503c', '#e3b85c', '#6f9a7a', '#f0ebe0'].map(srgb), BLOCO = srgb('#a5a199'), BAIANO = srgb('#b9653f');
+const TELHAS = [[srgb('#a9a69e'), 11], [srgb('#8f908c'), 11], [srgb('#94573f'), 12], [srgb('#9aa4a8'), 13], [srgb('#b0aba0'), 10]], AZUL = srgb('#33608f');
 // tira os vértices que não mudam o contorno (menos de 25 cm): a faixa da obra recorta a planta em pedacinhos
 function enxugar(o, tol = .25) {
   const P = o.slice(); if (P.length > 1 && Math.hypot(P[0][0] - P.at(-1)[0], P[0][1] - P.at(-1)[1]) < .05) P.pop(); let mudou = true;
@@ -276,7 +277,7 @@ function enxugar(o, tol = .25) {
 const areaS = P => P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 const noPoligono = (P, x, y) => { let d = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) d = !d; return d; };
 export function criarEdificacoes({ THREE, E, alta, rua, addInst }) {
-  const celas = new Map(), infos = [], f2 = v => String(Math.round(v * 100) / 100).replace('.', ','), lista = E.b.filter(b => alta || b.e), M = materiais(THREE, alta);
+  LET.n = 11; const celas = new Map(), infos = [], f2 = v => String(Math.round(v * 100) / 100).replace('.', ','), lista = E.b.filter(b => alta || b.e), M = materiais(THREE, alta);
   for (const b of lista) {
     const v = b.v || 0, r = sorte(semente(b.id)), di = infos.length, um = a => a[r() * a.length | 0]; if (!b.f || !b.f.length) continue;
     infos.push({ disc: 'Existente (OpenStreetMap)', t: b.nm || (b.c ? 'Cobertura existente' : 'Edificação existente'), rows: [['Altura', f2(b.h) + ' m — ' + b.hq], ...(b.a < 600 && !b.c ? [['Pavimentos (estimativa)', String(b.n)]] : []), ['Área do contorno', f2(b.a) + ' m²'], ['Situação', b.st], ['Aparência', 'ilustrativa: fachada, cor, letreiro e telhado são inventados'], ['Observação', 'planta e altura do mapa; não é cadastro']], src: 'OpenStreetMap (© colaboradores, ODbL) · mapa digital PMSP' });
