@@ -1034,7 +1034,7 @@ var M3D_VENDOR = ['vendor/three/three.module.min.js', 'vendor/three/addons/contr
   'vendor/three/addons/libs/fflate.module.js'];   // o gzip dos navegadores antigos
 window.M3D_VENDOR = M3D_VENDOR;
 /* As peças do visor (js/modelo3d/): todas levam a ?v= dele. Arquivo novo entra aqui. */
-var M3D_VISOR = ['visor', 'cine', 'modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz', 'escola-prevista'];
+var M3D_VISOR = ['visor', 'abertura', 'cine', 'modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz', 'escola-prevista'];
 /* Leve ou Alta: a escolha que o visor guardou neste aparelho (Ferramentas ›
    Tela › Qualidade) e, sem escolha, o mesmo palpite que ele faz. */
 function m3dAparelhoFraco() {
@@ -1054,7 +1054,7 @@ window.m3dGuardarOffline = async function () {
     var alta = !m3dAparelhoFraco();
     var arqs = ((idx.pacote && idx.pacote.arquivos) || []).filter(function (a) {
       if (/^renders\//.test(a.f)) return false;                       // galeria de imagens: abre com sinal
-      return alta || !/^(tex\/|entorno\.)/.test(a.f);                // só o modo Alta usa textura e entorno
+      return alta || !/^(tex\/|entorno\.|capa\/aerea)/.test(a.f);                // só o modo Alta usa textura e entorno
     }).map(function (a) { return pasta + a.f; });
     var ver = (document.querySelector('script[src*="js/modelo3d/tela.js"]') || { src: '' }).src.replace(/.*\?v=/, '');
     // o cinema (Apresentar a obra) é importado pelo visor com a mesma ?v= dele

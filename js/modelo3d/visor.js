@@ -43,7 +43,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 // os módulos do visor levam a mesma ?v= dele (e estão na lista do botão Offline, em tela.js)
 const VER = new URL(import.meta.url).search;
 const peca = n => import(new URL('./' + n + '.js' + VER, import.meta.url).href);
-const [{ lerModulos, criarModulos }, CHAO, VERDE, VIDA, MOBI, LUZ] = await Promise.all(['modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz'].map(peca));
+const [{ lerModulos, criarModulos }, CHAO, VERDE, VIDA, MOBI, LUZ, ABERTURA] = await Promise.all(['modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz', 'abertura'].map(peca));
 LUZ.preparar(THREE);   // névoa, curva de cor e beira da sombra: antes do primeiro material
 
 const $ = id => document.getElementById(id);
@@ -741,7 +741,9 @@ window.__mods = MODS;
 window.addEventListener('pagehide', e => { if (!e.persisted) MODS.descartar(); });
 
 // ---------- title, layers UI
-$('ttl').textContent = M.title || 'Modelo 3D'; $('sub').textContent = M.subtitle || '';
+// no celular o título cabe inteiro: o que vem depois do travessão desce para a linha de baixo
+const TITULO = (M.title || 'Modelo 3D').split(' — '), SUBT = telaDeCelular() ? [...TITULO.slice(1).map(t => t[0].toUpperCase() + t.slice(1)), ...(M.subtitle || '').split(' · ').filter(t => /^P[DE] /.test(t))].join(' · ') || M.subtitle || '' : M.subtitle || '';
+$('ttl').textContent = telaDeCelular() ? TITULO[0] : M.title || 'Modelo 3D'; $('ttl').title = M.title || ''; $('sub').textContent = SUBT;
 $('tbPD').textContent = ALN.PD ? `${estStr(ALN.PD.m0)} → ${estStr(ALN.PD.m1)}` : '—';
 $('tbPE').textContent = ALN.PE ? `${estStr(ALN.PE.m0)} → ${estStr(ALN.PE.m1)}` : '—';
 const lyrlist = $('lyrlist');
@@ -763,7 +765,9 @@ const verCamada = (id, on) => { GRP[id].visible = on; $('L_' + id).checked = on;
 });
 $('lyrTudo').onclick = () => { for (const l of LYR) verCamada(l.id, l.on); setOpacity(1); invalidarSombra(); };
 $('lyrProj').onclick = () => { for (const l of LYR) verCamada(l.id, l.on && LYR_GRUPO(l) !== 2 || l.id === 'ent'); invalidarSombra(); };
+let ABRE = null;   // a abertura (abertura.js), enquanto a imagem está na frente do 3D
 const hud = $('hud'); const tHud = $('toggleHud');
+function fecharPainel() { if (telaDeCelular() && !hud.classList.contains('collapsed')) tHud.click(); }   // o painel aberto tapa o 3D inteiro no celular: quem mandou ir a um lugar quer ver o lugar
 // a mesma condição do CSS (modelo3d.html): em pé pela largura, deitado pelo dedo e pela altura
 function telaDeCelular() { return window.matchMedia('(max-width:760px),(pointer:coarse) and (max-height:500px)').matches; }
 tHud.addEventListener('click', () => { const c = hud.classList.toggle('collapsed'); tHud.setAttribute('aria-expanded', String(!c)); $('toggleHudT').textContent = c || !telaDeCelular() ? 'Camadas' : 'Fechar'; });
@@ -797,6 +801,7 @@ $('closePrem').onclick = () => prem.hidden = true; prem.addEventListener('click'
 
 // ---------- views + trechos
 let tween = null, focusHint = null;
+const marker = new THREE.Group(); scene.add(marker);   // a estaca aonde se foi (Ir para estaca, Seção)
 const hint = (x, y) => { focusHint = { p: [x, y], t: performance.now() }; };
 function flyTo(p1, q1, noCorte) { if (corteLigado && !noCorte) pressView(null); tween = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), p1, q1 }; hint(q1.x, -q1.z); }
 const VIEWNAME = { geral: 'Visão geral', pedestre: 'Esquina', motorista: 'Motorista', drenagem: 'Drenagem', corte: 'Corte das camadas', muro: 'Muro E', planta: 'Planta', corrego: 'Córrego' };
@@ -804,7 +809,7 @@ const VIEWS = {};
 for (const [k, v] of Object.entries(M.views || {})) { if (!v || !v.pos || !v.tgt) continue; VIEWS[k] = { pos: V(...v.pos), tgt: V(...v.tgt), opac: v.opac ?? 1, layers: v.layers || {}, nome: v.nome || VIEWNAME[k] || (k[0].toUpperCase() + k.slice(1)) }; }
 if (!Object.keys(VIEWS).length) { const E = M.extent || { xmin: -50, xmax: 50, ymin: -50, ymax: 50 }; const cx = (E.xmin + E.xmax) / 2, cy = (E.ymin + E.ymax) / 2, R = Math.max(E.xmax - E.xmin, E.ymax - E.ymin); VIEWS.geral = { pos: V(cx - Uv[0] * R * .5 + Rv[0] * R * .45, cy - Uv[1] * R * .5 + Rv[1] * R * .45, R * .45), tgt: V(cx, cy, 3), opac: 1, layers: {}, nome: 'Visão geral' }; }
 const vbar = $('views');
-for (const [k, v] of Object.entries(VIEWS)) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.view = k; b.textContent = v.nome; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => goView(k)); vbar.appendChild(b); }
+ABERTURA.barraDeVistas(vbar, VIEWS, k => goView(k));   // os botões que já estavam na tela são adotados, com a miniatura
 let corteLigado = null, corteEscondeu = [], vistaCam = null;   // carro e placa de estaca cortados ao meio não ajudam a ler a camada: somem no corte e voltam depois
 /* CORTE DAS CAMADAS: a vista corta a pista de verdade numa estaca com pavimento rígido, asfalto,
    ciclovia e passeio (a tampaDaFatia desenha as camadas da mesma STRUCT da seção). Sai ao trocar
@@ -819,7 +824,21 @@ function corteDaVista(k) {
   corteLigado = f || null;
   fatiaConfig(f ? FATIA_VISTA(f) : null);
 }
-function pressView(k) { corteDaVista(k); vistaCam = null; for (const b of vbar.querySelectorAll('.chip[data-view]')) { const on = b.dataset.view === k; b.setAttribute('aria-pressed', on); if (on && vbar.scrollWidth > vbar.clientWidth) vbar.scrollTo({ left: b.offsetLeft - (vbar.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } }
+// o bairro de longe é inventado e, do alto, parece levantamento: as duas vistas do alto dizem isso
+const DO_ALTO = new Set(['geral', 'planta']);
+function marcarVista(k) { for (const b of vbar.querySelectorAll('.chip')) if (b.id !== 'apresBtn' || k == null) b.setAttribute('aria-pressed', b.dataset.view === k && k != null); $('ilusAviso').hidden = !DO_ALTO.has(k) || !GRP.ent && !GRP.edi; }
+/* O botão marcado é a vista em que a câmera ESTÁ: quem girou, andou ou parou a apresentação no meio saiu dela.
+   O corte e a drenagem são também um estado da cena (pista aberta, superfície transparente): valem enquanto ele valer. */
+function conferirVista() {
+  if (tween || APRES.on || drive.on || corteLigado || goView.antes) return;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(); let achada = null;
+  for (const k in VIEWS) { if (k === 'corte' || k === 'drenagem') continue; const c = camVista(k), d = c.pos.distanceTo(c.tgt);
+    if (camera.position.distanceTo(c.pos) < d * .05 && a.subVectors(c.tgt, c.pos).angleTo(b.subVectors(controls.target, camera.position)) < .05) { achada = k; break; } }
+  marcarVista(achada);
+}
+let _cv = 0; const conferirLogo = () => { clearTimeout(_cv); _cv = setTimeout(conferirVista, 450); };
+for (const ev of ['pointerup', 'wheel']) renderer.domElement.addEventListener(ev, conferirLogo, { passive: true });
+function pressView(k) { corteDaVista(k); vistaCam = null; marcarVista(k); if (k) marker.clear(); for (const b of vbar.querySelectorAll('.chip[data-view]')) { const on = b.dataset.view === k; if (on && vbar.scrollWidth > vbar.clientWidth) vbar.scrollTo({ left: b.offsetLeft - (vbar.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } }
 /* A tela em pé vê uma fatia estreita da cena: cada vista tem a sua câmera para
    retrato e para paisagem (LUZ.VISTAS; sem ela, a do índice, recuada). */
 const emPe = () => stage.clientWidth < stage.clientHeight * .85;
@@ -833,16 +852,17 @@ function camVista(k) {
   const pos = v.pos.clone(); if (emPe()) pos.sub(v.tgt).multiplyScalar(LUZ.DIST_RETRATO).add(v.tgt);
   return { pos, tgt: v.tgt.clone() };
 }
+function sairDaVista(opaca = true) { for (const id in goView.antes) if (GRP[id].visible === false) { GRP[id].visible = goView.antes[id]; $('L_' + id).checked = goView.antes[id]; } goView.antes = null; if (opaca) setOpacity(1); }
 function goView(k, instant) {
   const v0 = VIEWS[k]; if (!v0) return;
   // o que a vista anterior escondeu (as árvores, na Drenagem) volta ao sair dela — antes do corte, que esconde o que estiver à vista
-  if (goView.antes) { for (const id in goView.antes) if (GRP[id].visible === false) { GRP[id].visible = goView.antes[id]; $('L_' + id).checked = goView.antes[id]; } goView.antes = null; }
+  if (goView.antes) sairDaVista(false);
   const v = { ...v0, ...camVista(k) }; if (k === 'drenagem') { v.layers = { ilus: false, est: false, ...v.layers }; v.opac = Math.min(v.opac, .2); } pressView(k); $('trechoSel').value = '';
   if (!instant && !RDO.sel) info.hidden = true;   // a ficha era do que estava à vista antes
   if (Object.keys(v.layers).length) { goView.antes = {}; for (const id in v.layers) if (GRP[id]) goView.antes[id] = GRP[id].visible; }
   setOpacity(v.opac); for (const l of LYR) { const want = v.layers[l.id] ?? (k === 'drenagem' ? l.on : null); if (want !== null && want !== undefined) { GRP[l.id].visible = want; $('L_' + l.id).checked = want; } }
   if (k === 'drenagem') { GRP.dre.visible = true; $('L_dre').checked = true; }
-  vistaCam = k; invalidarSombra();
+  vistaCam = k; invalidarSombra(); if (ABRE && !instant) ABRE.destino(v0.nome, k);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (instant || reduce) { tween = null; camera.position.copy(v.pos); controls.target.copy(v.tgt); controls.update(); hint(v.tgt.x, -v.tgt.z); return; }
   flyTo(v.pos.clone(), v.tgt.clone(), true);
@@ -850,7 +870,7 @@ function goView(k, instant) {
 const TRECHOS = (M.trechos || []).filter(t => t && t.pos && t.tgt);
 { const ts = $('trechoSel'); ts.innerHTML = `<option value="">Ir para…</option>` + TRECHOS.map((t, i) => `<option value="${i}">${esc(t.nome)}${t.desc ? ' · ' + esc(t.desc) : ''}</option>`).join('');
   if (!TRECHOS.length) $('trechoRow').hidden = true;
-  ts.addEventListener('change', () => { const t = TRECHOS[+ts.value]; if (ts.value === '' || !t) return; pressView(null); flyTo(V(...t.pos), V(...t.tgt)); }); }
+  ts.addEventListener('change', () => { const t = TRECHOS[+ts.value]; if (ts.value === '' || !t) return; pressView(null); flyTo(V(...t.pos), V(...t.tgt)); if (ABRE) ABRE.destino(t.nome); fecharPainel(); }); }
 
 // ---------- picking + readout
 const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
@@ -1030,13 +1050,15 @@ function dot(p) { const m = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 8),
 function line(pts, closed) { const g = new THREE.BufferGeometry().setFromPoints(closed ? [...pts, pts[0]] : pts); const l = new THREE.Line(g, lMat); l.renderOrder = 10; mGroup.add(l); return l; }
 function tag(p, text) { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d'); g.fillStyle = 'rgba(20,24,27,.88)'; g.beginPath(); g.roundRect(2, 2, 508, 92, 14); g.fill(); g.fillStyle = '#fff'; g.font = '600 38px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.fillText(text, 256, 60);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.scale.set(3.6, .675, 1); sp.position.copy(p).add(new THREE.Vector3(0, .9, 0)); sp.renderOrder = 11; mGroup.add(sp); }
+const DEDO = window.matchMedia('(pointer:coarse)').matches;   // celular e tablet: nada de clique, cursor ou tecla nos textos
+function dicaMedir() { $('mHint').textContent = meas.mode === 'area' ? (DEDO ? 'Toque nos vértices; toque no primeiro ponto para fechar.' : 'Clique nos vértices; clique no primeiro ponto (ou Enter) para fechar.') : DEDO ? 'Toque em dois pontos do modelo.' : 'Clique em dois pontos do modelo. Esc cancela.'; if (DEDO && meas.mode) toast($('mHint').textContent, 5000); }
 function setMode(mode) {
   meas.mode = meas.mode === mode ? null : mode; meas.pts = [];
   $('mDist').setAttribute('aria-pressed', meas.mode === 'dist'); $('mArea').setAttribute('aria-pressed', meas.mode === 'area');
-  $('mHint').textContent = meas.mode === 'area' ? 'Clique nos vértices; clique no primeiro ponto (ou Enter) para fechar.' : 'Clique em dois pontos do modelo. Esc cancela.';
+  dicaMedir(); if (meas.mode) fecharPainel();
   renderer.domElement.style.cursor = meas.mode ? 'crosshair' : '';
 }
-$('mDist').onclick = () => setMode('dist'); $('mArea').onclick = () => setMode('area');
+dicaMedir(); $('mDist').onclick = () => setMode('dist'); $('mArea').onclick = () => setMode('area');
 $('mClear').onclick = () => { mGroup.clear(); meas.pts = []; $('mOut').innerHTML = ''; };
 let tempLine = null;
 function closeArea() {
@@ -1053,13 +1075,14 @@ window.__measureClick = hit => {
     if (meas.pts.length === 2) {
       const [a, b] = meas.pts; line([a, b]); const dh = Math.hypot(b.x - a.x, b.z - a.z), dz = b.y - a.y, d3 = a.distanceTo(b);
       tag(a.clone().lerp(b, .5), `${fmt(d3, 2)} m`);
+      if (DEDO) toast(`${fmt(d3, 2)} m · desnível ${dz >= 0 ? '+' : ''}${fmt(dz, 2)} m${dh > 0.001 ? ` · ${fmt(dz / dh * 100, 1)} %` : ''}`, 7000);
       $('mOut').innerHTML = `<span>Distância 3D: ${fmt(d3, 3)} m</span><span>Horizontal: ${fmt(dh, 3)} m</span><span>Desnível: ${dz >= 0 ? '+' : ''}${fmt(dz, 3)} m</span><span>Declividade: ${dh > 0.001 ? fmt(dz / dh * 100, 2) + ' %' : '—'}</span><span>Cotas: ${fmt(a.y + Z0)} → ${fmt(b.y + Z0)} m</span>`;
       meas.pts = [];
     }
   } else {
     if (meas.pts.length >= 3 && p.distanceTo(meas.pts[0]) < .6) { closeArea(); return true; }
     meas.pts.push(p); dot(p); if (tempLine) mGroup.remove(tempLine); if (meas.pts.length > 1) tempLine = line(meas.pts);
-    $('mOut').innerHTML = `<span>${meas.pts.length} vértice(s) — clique no primeiro ponto ou Enter para fechar</span>`;
+    $('mOut').innerHTML = `<span>${meas.pts.length} vértice(s) — ${DEDO ? 'toque no primeiro ponto' : 'clique no primeiro ponto ou Enter'} para fechar</span>`;
   }
   return true;
 };
@@ -1072,14 +1095,33 @@ window.addEventListener('keydown', e => {
 const AXNAME = { PD: 'PD', PE: 'PE', R1: 'R1 – retorno 1', R2: 'R2 – retorno 2' };
 { const sel = $('gPista'); sel.innerHTML = AXES.map(k => `<option value="${k}">${esc(AXNAME[k] || k)}</option>`).join('');
   const upd = () => { const P = sel.value; $('gRange').textContent = ALN[P] ? `Faixa do eixo ${P}: ${axisRange(P)}` : ''; }; sel.addEventListener('change', upd); upd(); }
-const marker = new THREE.Group(); scene.add(marker);
-function goStation(P, m) {
+/* AONDE CHEGOU: o anel no chão, a haste e a placa com a estaca, do mesmo tamanho na tela a qualquer distância. */
+function marcarEstaca(P, m, z, sub) {
+  const A = ALN[P], p = A.pos(m), chao = V(p[0], p[1], z), dedo = telaDeCelular(), alto = dedo ? 5 : 4;
+  marker.traverse(o => { if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } if (o.geometry && !o.isSprite) o.geometry.dispose(); }); marker.clear();
+  const cor = { color: 0xff7a1a, depthTest: false, fog: false, toneMapped: false };
+  const anel = new THREE.Mesh(new THREE.RingGeometry(.75, 1.15, 40), new THREE.MeshBasicMaterial({ ...cor, side: THREE.DoubleSide })); anel.rotation.x = -Math.PI / 2; anel.position.copy(chao); anel.position.y += .06; anel.renderOrder = 10;
+  const haste = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, alto, 8), new THREE.MeshBasicMaterial(cor)); haste.position.copy(chao); haste.position.y += alto / 2; haste.renderOrder = 10;
+  const t1 = `${P} ${estStr(m)}`, c = document.createElement('canvas'), g = c.getContext('2d'), f1 = '700 60px "Space Grotesk", Arial, sans-serif', f2 = '500 34px "Space Grotesk", Arial, sans-serif';
+  g.font = f1; let w = g.measureText(t1).width; g.font = f2; if (sub) w = Math.max(w, g.measureText(sub).width); c.width = Math.ceil(w + 74); c.height = sub ? 148 : 100;
+  g.fillStyle = 'rgba(16,20,23,.92)'; g.beginPath(); g.roundRect(0, 0, c.width, c.height, 20); g.fill(); g.fillStyle = '#ff7a1a'; g.beginPath(); g.roundRect(20, 24, 9, c.height - 48, 4); g.fill();
+  g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = f1; g.fillText(t1, 46, 71); if (sub) { g.fillStyle = '#d5dadc'; g.font = f2; g.fillText(sub, 46, 119); }
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter;
+  const placa = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, fog: false, toneMapped: false, sizeAttenuation: false })); placa.center.set(.5, 0); placa.position.copy(chao); placa.position.y += alto; placa.renderOrder = 12;
+  const px = (dedo ? .42 : .46) * 2 * Math.tan(camera.fov * Math.PI / 360) / stage.clientHeight; placa.scale.set(c.width * px, c.height * px, 1);
+  marker.add(anel, haste, placa); marker.children.forEach(o => { o.userData.noAO = true; }); marker.userData = { P, m }; invalidar();
+}
+function goStation(P, m, chave = '') {
   const A = ALN[P]; if (!A) return;
   if (!(m >= A.m0 - 1e-6 && m <= A.m1 + 1e-6)) { $('gOut').innerHTML = `<span>Fora da faixa do eixo ${esc(P)} (${axisRange(P)}).</span>`; return; }
   const p = A.pos(m), d = A.dir(m), r = [d[1], -d[0]]; let z = A.z(m); const hasG = fin(z); let zsrc = 'sup';
   if (!hasG) [z, zsrc] = groundZs(p[0], p[1]);
-  const tgt = V(p[0], p[1], z); flyTo(V(p[0] + r[0] * 20 - d[0] * 12, p[1] + r[1] * 20 - d[1] * 12, z + 11), tgt);
-  marker.clear(); const ring = new THREE.Mesh(new THREE.RingGeometry(.35, .55, 32), new THREE.MeshBasicMaterial({ color: 0xff7a1a, depthTest: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.copy(tgt).add(new THREE.Vector3(0, .05, 0)); ring.renderOrder = 10; marker.add(ring);
+  // nas pistas a câmera olha do canteiro, como na estaca do RDO: do lado de fora ela caía dentro das casas
+  const lado = P === 'PE' ? 1 : P === 'PD' ? -1 : 1, pe = emPe() ? 1.35 : 1, tgt = V(p[0], p[1], z);
+  if (corteLigado) pressView(null); marcarVista(null); $('trechoSel').value = '';
+  flyTo(V(p[0] + (r[0] * lado * 13 - d[0] * 21) * pe, p[1] + (r[1] * lado * 13 - d[1] * 21) * pe, z + 13 * pe), tgt);
+  marcarEstaca(P, m, z, [chave, hasG ? `greide ${fmt(z + Z0, 2)} m` : `cota ${fmt(z + Z0, 2)} m`].filter(Boolean).join(' · '));
+  if (ABRE) ABRE.destino(`${P} ${estStr(m)}`); fecharPainel();
   const tn = A.tnAt(m); const rows = [`<span>${esc(P)} ${estStr(m)}</span>`];
   rows.push(hasG ? `<span>Greide (LB≡LP): ${fmt(z + Z0)} m</span>` : `<span>Cota no eixo (${zsrc === 'sup' ? 'superfície do projeto' : zsrc === 'tin' ? 'terreno natural' : 'aproximada'}): ${fmt(z + Z0)} m</span>`);
   if (hasG && fin(tn)) rows.push(`<span>Terreno natural no eixo: ${fmt(tn + Z0)} m</span><span>${z - tn >= 0 ? 'Aterro' : 'Corte'} no eixo: ${fmt(Math.abs(z - tn), 3)} m</span>`);
@@ -1206,7 +1248,7 @@ function fitCanvas() { const r = dc.getBoundingClientRect(), k = Math.min(device
 let secM = null;
 if (ALN.PD) { const s = $('secS'); s.min = Math.ceil(ALN.PD.m0 * 2) / 2; s.max = Math.floor(ALN.PD.m1 * 2) / 2; }
 const tgtStationPD = () => ALN.PD ? Math.max(ALN.PD.m0, Math.min(ALN.PD.m1, ALN.PD.proj([controls.target.x, -controls.target.z])[0])) : 0;
-function setSec(m) { if (!ALN.PD) return; secM = Math.max(ALN.PD.m0, Math.min(ALN.PD.m1, m)); $('secS').value = secM; drawSection(); }
+function setSec(m) { if (!ALN.PD) return; secM = Math.max(ALN.PD.m0, Math.min(ALN.PD.m1, m)); $('secS').value = secM; drawSection(); if (dockMode === 'sec') secMostrar(false); }
 function secStationFor(P) { const mpd = secM ?? tgtStationPD(); if (P === 'PD' || !ALN.PD) return mpd; return ALN[P].proj(ALN.PD.pos(mpd))[0]; }
 let secData = null;
 function headNote(g, W, padL, padR, left, right, ink, muted, leftShort) { // title at left, note at right only when both fit
@@ -1306,9 +1348,18 @@ function openDock(mode) {
   $('dockT').textContent = mode === 'sec' ? 'Seção transversal' : 'Perfil longitudinal'; $('secCtl').hidden = mode !== 'sec'; $('perfCtl').hidden = mode !== 'perf';
   if (mode === 'sec') { if (secM == null) secM = tgtStationPD(); $('secS').value = secM; applyClip($('secClip').checked); drawSection(); } else { planeMesh.visible = false; applyClip(false); drawProfile(); }
 }
-$('oSec').onclick = () => openDock('sec'); $('oPerf').onclick = () => openDock('perf');
-$('dockX').onclick = () => { dock.hidden = true; dockMode = null; planeMesh.visible = false; applyClip(false); document.body.classList.remove('dock-open'); };
-$('secS').addEventListener('input', () => { secM = +$('secS').value; drawSection(); }); $('secSide').addEventListener('change', () => drawSection()); $('vex').addEventListener('change', () => dockMode === 'sec' ? drawSection() : drawProfile());
+/* A seção no celular: o painel recolhe, o desenho fica no pé e a câmera vai à estaca, acima dele; a placa anda com ela. */
+let secSegue = false;
+function secMostrar(voar) {
+  const A = ALN.PD; if (!A || secM == null) return; const p = A.pos(secM), d = A.dir(secM), r = [d[1], -d[0]]; let z = A.z(secM); if (!fin(z)) z = groundZs(p[0], p[1])[0];
+  marcarEstaca('PD', secM, z, 'seção transversal'); if (!secSegue) return;
+  const baixo = telaDeCelular() ? 7 : 3, pos = V(p[0] - d[0] * 34 - r[0] * 9, p[1] - d[1] * 34 - r[1] * 9, z + 20), alvo = V(p[0], p[1], z - baixo);
+  if (voar) { marcarVista(null); flyTo(pos, alvo); if (ABRE) ABRE.destino('a seção'); } else { tween = null; camera.position.copy(pos); controls.target.copy(alvo); controls.update(); }
+}
+$('oSec').onclick = () => { if (corteLigado) pressView(null); fecharPainel(); openDock('sec'); const P = ALN.PD && ALN.PD.pos(secM); secSegue = telaDeCelular() || !!P && camera.position.distanceTo(V(P[0], P[1], 5)) > 140; secMostrar(true); secSegue = telaDeCelular(); };
+$('oPerf').onclick = () => { fecharPainel(); openDock('perf'); };
+$('dockX').onclick = () => { marker.clear(); secSegue = false; dock.hidden = true; dockMode = null; planeMesh.visible = false; applyClip(false); document.body.classList.remove('dock-open'); };
+$('secS').addEventListener('input', () => { secM = +$('secS').value; drawSection(); secMostrar(false); }); $('secSide').addEventListener('change', () => drawSection()); $('vex').addEventListener('change', () => dockMode === 'sec' ? drawSection() : drawProfile());
 $('secPrev').onclick = () => setSec((secM ?? tgtStationPD()) - 1); $('secNext').onclick = () => setSec((secM ?? tgtStationPD()) + 1);
 $('secClip').addEventListener('change', e => { applyClip(e.target.checked); $('secSide').hidden = !e.target.checked; drawSection(); });
 const seg2 = (a, b, on) => { $(a).setAttribute('aria-pressed', on); $(b).setAttribute('aria-pressed', !on); };
@@ -1325,7 +1376,7 @@ window.addEventListener('resize', () => { if (dockMode === 'sec') drawSection();
 const drive = { on: false, P: 'PD', m: 0, last: 0, z: null };
 function stopDrive() { drive.on = false; controls.enabled = true; $('dGo').disabled = false; $('dStop').disabled = true; }
 $('dVel').addEventListener('input', e => $('dVelV').textContent = e.target.value + ' km/h');
-$('dGo').onclick = () => { drive.P = $('dPista').value; const A = ALN[drive.P]; if (!A) return; drive.m = drive.P === 'PD' ? A.m0 + 2 : A.m1 - 2; drive.z = null; drive.last = performance.now(); drive.on = true; tween = null; controls.enabled = false; $('dGo').disabled = true; $('dStop').disabled = false; info.hidden = true; };
+$('dGo').onclick = () => { drive.P = $('dPista').value; const A = ALN[drive.P]; if (!A) return; drive.m = drive.P === 'PD' ? A.m0 + 2 : A.m1 - 2; drive.z = null; drive.last = performance.now(); drive.on = true; tween = null; if (corteLigado) pressView(null); marcarVista(null); marker.clear(); fecharPainel(); if (ABRE) ABRE.abrir(false); controls.enabled = false; $('dGo').disabled = true; $('dStop').disabled = false; info.hidden = true; };
 $('dStop').onclick = stopDrive;
 function driveStep(now) {
   const dt = Math.min(.1, (now - drive.last) / 1000); drive.last = now; const v = +$('dVel').value / 3.6; const sgn = drive.P === 'PD' ? 1 : -1; drive.m += sgn * v * dt;
@@ -1635,7 +1686,7 @@ function voarParaFaixa(e) {
   let z = A.z(s); if (!fin(z)) z = groundZ(p[0], p[1]);
   const alvo = V(p[0] + r[0] * tc, p[1] + r[1] * tc, z);
   const cam = V(p[0] + r[0] * (tc + lado * 16) - d[0] * 22, p[1] + r[1] * (tc + lado * 16) - d[1] * 22, z + 18);
-  pressView(null); flyTo(cam, alvo);
+  pressView(null); marker.clear(); flyTo(cam, alvo); if (ABRE) ABRE.destino('a estaca');
 }
 function irPara(d) {   // {chave} de uma estaca com serviço, ou {eixo, m} de qualquer ponto do eixo
   const e = d.chave != null && RDO.porChave.get(String(d.chave));
@@ -1643,7 +1694,7 @@ function irPara(d) {   // {chave} de uma estaca com serviço, ou {eixo, m} de qu
     if (!GRP.rdo.visible) { GRP.rdo.visible = true; $('L_rdo').checked = true; }
     voarParaFaixa(e); RDO.sel = String(d.chave); marcarSel(); showInfo(RDO.infos[e.ii]);
   } else if (d.eixo && ALN[d.eixo] && fin(+d.m)) {
-    const A = ALN[d.eixo]; goStation(d.eixo, Math.max(A.m0, Math.min(A.m1, +d.m)));
+    const A = ALN[d.eixo]; goStation(d.eixo, Math.max(A.m0, Math.min(A.m1, +d.m)), d.chave != null ? 'E' + String(d.chave).split(':').reverse().join(' ') : '');
     // estaca sem faixa: o painel não pode ficar mostrando a estaca de ANTES
     if (d.chave != null) showInfo(null);
   }
@@ -1681,7 +1732,7 @@ window.addEventListener('message', e => {
   const d = e.data;
   if (d.tipo === 'execucao') {
     RDO.dados = d; RDO.rot = d.rotulos && typeof d.rotulos === 'object' ? d.rotulos : {};
-    $('sub').textContent = d.resumo ? String(d.resumo) : (M.subtitle || '');
+    $('sub').textContent = d.resumo ? String(d.resumo) : SUBT;
     for (const o of $('gPista').options) if (RDO.rot[o.value]) o.textContent = `${o.value} – ${RDO.rot[o.value]}`;
     // a data da linha do tempo (ou do dia de RDO), no alto do 3D
     const cb = d.carimbo && typeof d.carimbo === 'object' ? d.carimbo : null;
@@ -1720,21 +1771,28 @@ window.__rdo = { montar: montarRDO, ir: irPara, get n() { return RDO.infos.lengt
 
 // ---------- progressive tile loading (nearest to the camera target first)
 const TILES = (M.tiles || []).map(t => ({ ...t, st: 'pend' })); let tileVer = 0;
-/* A TELA DE CARREGAMENTO desenha o traçado de verdade da avenida (o eixo da PD),
-   que vai se enchendo conforme os trechos chegam. */
-const carga = $('loading');
-if (carga && ALN.PD) {
-  const xy = ALN.PD.xy, n = ALN.PD.n; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < n; i++) { a = Math.min(a, xy[2 * i]); b = Math.max(b, xy[2 * i]); c = Math.min(c, xy[2 * i + 1]); d = Math.max(d, xy[2 * i + 1]); }
-  const k = 200 / Math.max(b - a, d - c), t = []; for (let i = 0; i < n; i += 6) t.push(((xy[2 * i] - (a + b) / 2) * k + 110).toFixed(1) + ' ' + (110 - (xy[2 * i + 1] - (c + d) / 2) * k).toFixed(1));
-  for (const p of carga.querySelectorAll('.tr')) p.setAttribute('d', 'M' + t.join('L'));
+/* A ABERTURA (js/modelo3d/abertura.js): a imagem do modelo fica na frente até a cena que a câmera mostra estar inteira. */
+let quadrosFeitos = 0, texAndando = false;
+THREE.DefaultLoadingManager.onStart = () => { texAndando = true; };
+const medidoPronto = () => MODS.lista.every(e => { if (!e.def.abertura || e.falhas || e.def.caixa && Math.hypot(Math.max(e.def.caixa[0] - controls.target.x, 0, controls.target.x - e.def.caixa[2]), Math.max(e.def.caixa[1] + controls.target.z, 0, -controls.target.z - e.def.caixa[3])) > (e.def.raio || 250)) return true;
+  const g = (e.postos || []).find(o => o.userData.api && o.userData.api.tudoPronto); if (e.st !== 'dentro') return false; if (!g) return true;
+  if (!e.inteiro) { e.inteiro = 1; g.userData.api.tudoPronto.then(() => { e.inteiro = 2; }, () => { e.inteiro = 2; }); } return e.inteiro === 2; });
+ABRE = ABERTURA.criarAbertura({ $, N: TILES.length, invalidar, quadros: () => quadrosFeitos,
+  trechos: () => TILES.filter(t => t.st === 'ok' || t.st === 'fail').length,
+  resto: () => (window.__edifDone || window.__hqDone ? 0 : .4) + (medidoPronto() ? 0 : .4) + (texAndando ? .2 : 0),
+  perto: () => { const f = [controls.target.x, -controls.target.z], alto = camera.position.distanceTo(controls.target) > 260; return !tween && TILES.every(t => t.st === 'ok' || t.st === 'fail' || !alto && tileDist(t, f) > 150) && (alto || !texAndando); },
+  aoAbrir: () => { ABRE = null; soltosEsperam(); if (apresEspera) { const a = apresEspera; apresEspera = null; apresentar(a); } } });
+/* Passou do limite e ainda falta trecho: árvore, carro e pessoa de onde não há chão esperam por ele. */
+function soltosEsperam() {
+  if (window.__allTiles || !TILES.length) return; const L = ['ilus', 'pai', 'exi'].filter(id => GRP[id] && GRP[id].visible); L.forEach(id => { GRP[id].visible = false; }); invalidarSombra();
+  tilesDone.then(() => { L.forEach(id => { const c = $('L_' + id); GRP[id].visible = !c || c.checked; }); invalidarSombra(); invalidar(3); });
 }
-function cargaPasso(f) { if (!carga || !carga.isConnected) return;   // a tela já saiu e os trechos seguem chegando
-  carga.style.setProperty('--p', Math.max(.04, f).toFixed(3)); $('loadingPc').textContent = Math.round(f * 100) + '%'; }
-function cargaFim() { if (!carga || carga.dataset.fim) return; carga.dataset.fim = '1'; carga.classList.add('sai'); setTimeout(() => carga.remove(), 600); }
+let apresEspera = null;
+renderer.domElement.addEventListener('pointerdown', () => { if (ABRE) ABRE.abrir(false); }, true);   // só chega aqui com a avenida inteira na cena (antes, a imagem segura o toque)
 const prog = $('prog'), progT = $('progT'), progB = $('progB');
 function updProg() {
   tileVer++; const N = TILES.length; if (!N) { prog.hidden = true; return; }
-  const ok = TILES.filter(t => t.st === 'ok').length, fail = TILES.filter(t => t.st === 'fail').length, done = ok + fail; progB.style.width = (100 * done / N) + '%'; cargaPasso(done / N);
+  const ok = TILES.filter(t => t.st === 'ok').length, fail = TILES.filter(t => t.st === 'fail').length, done = ok + fail; progB.style.width = (100 * done / N) + '%';
   if (done < N) { prog.hidden = false; prog.classList.remove('warn'); progT.textContent = `Carregando trechos ${Math.min(N, done + 1)}/${N}`; return; }
   if (fail) { prog.hidden = false; prog.classList.add('warn'); progT.textContent = `${ok} de ${N} trechos carregados · ${fail} com falha`; prog.title = 'Falharam: ' + TILES.filter(t => t.st === 'fail').map(t => t.id).join(', '); }
   else { progT.textContent = `${N}/${N} trechos carregados`; setTimeout(() => prog.hidden = true, 2500); }
@@ -1758,8 +1816,7 @@ function porLonge(saias, extra) {
   } catch (e) { console.warn('Terreno de longe não montado:', e && e.message); }
 }
 function firstTileDone() {
-  if (firstDone) return; firstDone = true; if (carga) carga.style.pointerEvents = 'none'; window.__ready = true;
-  setTimeout(cargaFim, 2200);   // sinal bom: o traçado se completa; sinal ruim: abre com o que já chegou
+  if (firstDone) return; firstDone = true; window.__ready = true;
 }
 async function loadTiles() {
   updProg();
@@ -1775,7 +1832,7 @@ async function loadTiles() {
     }
     updProg(); firstTileDone(); if (dockMode === 'sec') drawSection(); await tick();
   }
-  firstTileDone(); cargaFim();
+  firstTileDone();
   if (!Q_ALTA) { const sd = []; scene.traverse(o => { if (o.userData.sideSkirt) sd.push(o.geometry); }); porLonge(sd); }
   window.__allTiles = true;
 }
@@ -1816,7 +1873,7 @@ const _d = new THREE.Vector3();
    no modo Alta e com o córrego dentro do quadro. */
 controls.addEventListener('change', () => invalidar());
 THREE.DefaultLoadingManager.onProgress = () => invalidar();
-THREE.DefaultLoadingManager.onLoad = () => { invalidar(3); invalidarSombra(); };   // textura de folha (alphaTest) muda a sombra
+THREE.DefaultLoadingManager.onLoad = () => { texAndando = false; invalidar(3); invalidarSombra(); };   // textura de folha (alphaTest) muda a sombra
 for (const ev of ['pointerdown', 'pointerup', 'keydown', 'wheel', 'input', 'change', 'click'])
   document.addEventListener(ev, () => invalidar(), { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) invalidar(3); });
@@ -1968,7 +2025,8 @@ function legendaAparece(L) {   // entra subindo; sai esmaecendo (no voo entre tr
 }
 window.__roteiro = roteiroApresentacao;   // para conferir os planos quadro a quadro
 async function apresentar({ gravar = false } = {}) {
-  if (corteLigado) pressView(null);
+  // tocada antes de a avenida chegar, ela espera: o voo passaria por cima do vazio
+  if (ABRE) { if (!window.__allTiles) { apresEspera = { gravar }; $('loadingSub').textContent = 'Preparando a apresentação'; return; } ABRE.abrir(false); }
   // dois toques seguidos em "Gravar" abriam duas apresentações (o módulo vem por import, e o "on" só valia depois)
   if (APRES.on || APRES.abrindo) return;
   APRES.abrindo = true;
@@ -1984,7 +2042,7 @@ async function apresentar({ gravar = false } = {}) {
   let R;
   try { R = c.carregar(roteiro); }
   catch (e) { if (APRES.grav) gravacaoFim(false); APRES.abrindo = false; MODS.soltar(); toast('Não foi possível montar a apresentação: ' + (e && e.message || e)); return; }
-  stopDrive(); tween = null; info.hidden = true;
+  stopDrive(); tween = null; info.hidden = true; if (goView.antes) sairDaVista(); if (corteLigado) pressView(null);   // a transparência da Drenagem é da vista, não uma escolha: não volta no fim
   /* O que é ferramenta de quem usa — a seção cortada e o plano laranja, o
      anel do "Ir para estaca", as medidas, a transparência escolhida — não
      entra no filme, e volta como estava no fim (soltar() devolvia a
@@ -1993,6 +2051,7 @@ async function apresentar({ gravar = false } = {}) {
                   opac: +$('opac').value / 100, plano: planeMesh.visible, clip: clipOn, anel: marker.visible, med: mGroup.visible };
   planeMesh.visible = false; marker.visible = false; mGroup.visible = false; if (clipOn) applyClip(false);
   MODS.fecharBotoes(); if (RDO.data) MODS.data(null);   // o filme mostra a obra pronta, e não a escola na data da linha do RDO
+  pressView(null);
   APRES.on = true; APRES.abrindo = false; APRES.t0 = performance.now(); APRES.ult = 0; APRES.pausaEm = 0; APRES.dur = R.dur; APRES.planos = c.planos; APRES.leg = -1;
   controls.enabled = false; document.documentElement.classList.add('cine-on'); cineUI.hidden = false;
   $('cineGrav').hidden = !APRES.grav;
@@ -2011,7 +2070,7 @@ function pararApresentacao(fim) {
   setSun(true);   // o fecho é às 17h30: a hora de quem usa volta
   document.documentElement.classList.remove('cine-on'); cineUI.hidden = true; legendaAparece(null);
   if (APRES.grav) gravacaoFim(!!fim);
-  telaAcesa(false);
+  telaAcesa(false); conferirVista();   // parou no meio do voo: nenhum botão marcado, a não ser que a câmera esteja mesmo numa vista
   avisarApp({ tipo: 'apresentacao', on: false });
   invalidar(3); invalidarSombra();
 }
@@ -2119,7 +2178,7 @@ renderer.setAnimationLoop(() => {
   sujo--; ultimoQuadro = now;
   prepararQuadro(now);
   if (MODS.passo(now)) invalidar(1);
-  renderNow();
+  renderNow(); quadrosFeitos++;
   if (APRES.grav) gravacaoQuadro();
   // o aviso de "pesada" mede quadros SEGUIDOS (câmera andando), não o intervalo entre dois toques
   if (Q_ALTA && window.__hqDone && FT.n < 90) { if (quadroAnterior && FT.last) { FT.t.push(now - FT.last); FT.n++; } FT.last = now;
@@ -2128,12 +2187,16 @@ renderer.setAnimationLoop(() => {
 });
 const FT = { t: [], n: 0, last: 0 };
 setSun(true);
-const firstView = Q_ALTA && VIEWS.aerea ? 'aerea' : VIEWS.geral ? 'geral' : Object.keys(VIEWS)[0];
-goView(firstView, true); updSun(true);
+const firstView = Q_ALTA && VIEWS.aerea && !emPe() ? 'aerea' : VIEWS.geral ? 'geral' : Object.keys(VIEWS)[0];
+{ // o toque dado enquanto o visor ainda baixava: é por aquela vista que ele abre
+  const quer = ABRE && ABRE.pedida, mod = /^mod:(.+)/.exec(quer || '');
+  goView(VIEWS[quer] ? quer : firstView, true); updSun(true);
+  if (VIEWS[quer] && quer !== firstView) ABRE.destino(VIEWS[quer].nome, quer);
+  else if (quer === '*') apresentar(); else if (mod && $('modBtn_' + mod[1])) $('modBtn_' + mod[1]).click();
+}
 window.__goto = (pos, tgt) => { tween = null; camera.position.copy(V(...pos)); controls.target.copy(V(...tgt)); controls.update(); hint(tgt[0], tgt[1]); };
 window.__tiles = () => TILES.map(t => ({ id: t.id, st: t.st }));
 window.__cam = () => { const x = camera.position.x, y = -camera.position.z; const n = nearestAxis(x, y); return { pos: [x, y, camera.position.y].map(v => +v.toFixed(2)), axis: n && `${n.P} ${estStr(n.m)} D=${n.D.toFixed(2)}` }; };
-$('loadingSub').textContent = TILES.length ? 'Chegando trecho a trecho' : '';
 const tilesDone = loadTiles();
 $('qBtn').textContent = 'Qualidade: ' + (Q_ALTA ? 'Alta' : 'Leve') + ' → mudar para ' + (Q_ALTA ? 'Leve' : 'Alta');
 $('qBtn').onclick = () => { try { localStorage.setItem(Q_KEY, Q_ALTA ? 'leve' : 'alta'); } catch { } const u = new URL(location.href); u.searchParams.delete('q'); try { location.replace(u.toString()); } catch { location.reload(); } };

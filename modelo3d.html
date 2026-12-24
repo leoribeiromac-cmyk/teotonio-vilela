@@ -148,17 +148,34 @@ body.mm-off #mini{display:none}
 .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border-radius:3px;margin-right:6px}
 .tag.ok{background:#2f7d4a;color:#fff}.tag.est{background:#b7791f;color:#fff}.tag.ad{background:#6b7280;color:#fff}
 #toggleHud{display:none;white-space:nowrap;flex:0 0 auto}
-#loading{position:fixed;inset:0;display:grid;place-items:center;z-index:20;background:radial-gradient(120% 80% at 50% 32%,#2b3338,#14181b 70%);color:#f3f4f1;text-align:center;transition:opacity .5s;--p:.04}
+/* ABERTURA: a imagem do próprio modelo, na câmera da primeira vista, até a cena estar inteira (js/modelo3d/abertura.js).
+   Fica ENTRE o 3D e os painéis: a barra de vistas e o título já valem antes de o 3D aparecer. */
+#loading{position:fixed;inset:0;z-index:2;overflow:hidden;background:linear-gradient(#a9bccb 0,#b9c6c8 34%,#8d9a80 62%,#6f7d5c);color:#fff;transition:opacity .85s ease;--p:.03}
 #loading.sai{opacity:0;pointer-events:none}
-#loading .cx{display:grid;justify-items:center;gap:4px;padding:24px}
-#loading svg{width:min(58vw,250px);height:auto;margin-bottom:10px;overflow:visible}
-#loading .tr{fill:none;stroke-linecap:round;stroke-linejoin:round}
-#loading .leito{stroke:#0b0d0f;stroke-width:15}#loading .via{stroke:#4a5257;stroke-width:11}
-#loading .feito{stroke:#f0893c;stroke-width:11;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p));transition:stroke-dashoffset .6s ease-out}
-#loading .faixa{stroke:#fff;stroke-width:1;stroke-dasharray:5 6;opacity:.75}
-#loading b{font-size:20px;font-weight:700;letter-spacing:-.005em}
-#loading small{font-size:14.5px;color:#b9c1c3}
-#loading .pc{font-family:"JetBrains Mono",monospace;font-size:15px;font-weight:600;color:#ffb27a;margin-top:6px;font-variant-numeric:tabular-nums}
+#loading img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;opacity:0;transition:opacity .3s}
+#loading img.ok{opacity:1}
+#loading.outro img{filter:blur(16px) brightness(.8);transform:scale(1.1)}
+#capaMini{display:none}
+#loading.mini img{display:none}
+#loading.mini #capaMini{display:block;position:absolute;inset:-8%;filter:blur(9px) brightness(.88);background-image:var(--capa-v);background-size:calc(var(--n)*100%) 100%;background-position:calc(100%*var(--i)/(var(--n) - 1)) 0}
+#loading .cx{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(98px + env(safe-area-inset-bottom,0px));width:min(290px,calc(100vw - 48px));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;align-items:baseline;padding:10px 14px 12px;border-radius:12px;background:rgba(14,18,20,.62);text-align:left}
+#loading small{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#loading .pc{font-family:"JetBrains Mono",monospace;font-size:13px;font-weight:600;color:#ffc79b;font-variant-numeric:tabular-nums}
+#loading .bar{grid-column:1/-1;height:3px;border-radius:2px;background:rgba(255,255,255,.26);overflow:hidden}
+#loading .bar i{display:block;height:100%;background:#f0893c;transform-origin:left;transform:scaleX(var(--p));transition:transform .8s ease-out}
+body.abrindo #prog,body.abrindo #compass,body.abrindo #mini,body.abrindo #readout{display:none}
+/* CARTÕES DAS VISTAS: a miniatura da própria vista (capa/vistas.webp, uma tira só) com o nome por cima */
+#views .chip{position:relative;box-sizing:border-box;flex:0 0 auto;width:98px;aspect-ratio:12/7;min-height:0;padding:0 7px 5px;border:0;border-radius:8px;display:flex;align-items:flex-end;text-align:left;white-space:normal;line-height:1.08;font-size:13px;font-weight:600;color:#fff;background:#3b464b;text-shadow:0 1px 3px rgba(0,0,0,.75);overflow:hidden}
+#views .chip[style]{background-image:linear-gradient(to top,rgba(8,11,13,.86),rgba(8,11,13,.5) 34%,rgba(8,11,13,0) 68%),var(--capa-v);background-size:100% 100%,calc(var(--n)*100%) 100%;background-position:0 0,calc(100%*var(--i)/(var(--n) - 1)) 0}
+#views .chip[aria-pressed=true]{color:#fff;box-shadow:0 0 0 3px var(--panel-solid),inset 0 0 0 3px var(--accent)}
+#views .chip[aria-pressed=true]::after{content:"";position:absolute;right:8px;top:8px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px #fff}
+#views .chip.apres{background:var(--accent);color:var(--accent-ink);text-shadow:none;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:9px 8px 6px;gap:0}
+#views .chip.apres svg{width:19px;height:19px}
+@media (hover:hover){#views .chip:hover{filter:brightness(1.1)}}
+#ilusAviso{align-self:flex-start;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:500;color:#fff;background:rgba(14,18,20,.56);pointer-events:none}
+#hud:not(.collapsed) #ilusAviso{order:9}
+.so-dedo{display:none}
+@media (pointer:coarse){.so-dedo{display:revert}.so-mouse{display:none!important}}
 /* Telas médias (1366×768): a barra de vistas, centrada, entrava por baixo
    do painel do cursor (#readout, à direita) — "Planta", "Córrego" e "Aérea"
    ficavam cobertos e não recebiam o clique. Acima do celular, a barra se
@@ -166,6 +183,8 @@ body.mm-off #mini{display:none}
 @media (min-width:761px) and (min-height:501px),(min-width:761px) and (pointer:fine){
   #views{left:16px;right:calc(16px + 292px);max-width:calc(100vw - 32px - 292px)}
   body.dock-open #views{right:0;left:0;max-width:calc(100vw - 32px)}
+  #views{flex-wrap:nowrap}
+  #views .chip{flex:1 1 98px;min-width:70px;max-width:112px}
 }
 /* dedo: nada menor que 44 px; e na tela de 760 px para baixo, o 3D é a tela */
 @media (pointer:coarse){
@@ -201,8 +220,8 @@ body.mm-off #mini{display:none}
     -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),rgba(0,0,0,.25));mask-image:linear-gradient(90deg,#000 calc(100% - 34px),rgba(0,0,0,.25))}
   #views::after{content:"";flex:0 0 22px}
   #views::-webkit-scrollbar{display:none}
-  #views .chip{font-size:14.5px;border-radius:10px;flex:0 0 auto}
-  #prog{left:10px;bottom:calc(80px + env(safe-area-inset-bottom,0px));min-width:0;font-size:13px}
+  #views .chip{border-radius:10px;scroll-margin:40px}
+  #prog{left:10px;bottom:calc(92px + env(safe-area-inset-bottom,0px));min-width:0;font-size:13px}
   .hint{font-size:13.5px}
 }
 
@@ -269,7 +288,7 @@ body.dock-open #readout,body.dock-open #compass,body.dock-open #mini{display:non
 @media (max-width:760px){#gal header{flex-wrap:wrap}#gal header b{flex:1 1 60%;min-width:0;order:-2}#gal #galX{order:-1}#gal header span{flex:1 1 100%;order:0}#gal #galS{margin-left:auto}}
 #toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:12;padding:8px 14px;font-size:14px;font-weight:600;max-width:calc(100vw - 32px)}
 @media (max-width:1100px){#secS{width:180px}}
-@media (max-width:760px),(pointer:coarse) and (max-height:500px){#dock{left:16px;height:320px;bottom:calc(72px + env(safe-area-inset-bottom,0px))}#dock header{gap:6px;padding:6px 8px}#dock header h3,.vext{display:none}#secCtl{flex:1 1 auto;min-width:0}#secS{flex:1;width:auto;min-width:80px}#secLbl{min-width:0;font-size:12px}#dock .x{margin-left:auto}}
+@media (max-width:760px),(pointer:coarse) and (max-height:500px){body.dock-open #views,body.dock-open #prog{display:none}#dock{left:10px;right:10px;height:min(300px,46%);bottom:calc(10px + env(safe-area-inset-bottom,0px))}#secClipRot{white-space:nowrap}#dock header{gap:6px;padding:6px 8px}#dock header h3,.vext{display:none}#secCtl{flex:1 1 auto;min-width:0}#secS{flex:1;width:auto;min-width:80px}#secLbl{min-width:0;font-size:12px}#dock .x{margin-left:auto}}
 
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 
@@ -361,13 +380,32 @@ html.cine-rec body > *:not(#stage){display:none!important}
 </script>
 </head>
 <body>
-<div id="loading" role="status"><div class="cx"><svg viewBox="0 0 220 220" aria-hidden="true"><path class="tr leito" d="M20 200L200 20"/><path class="tr via" d="M20 200L200 20"/><path class="tr feito" pathLength="1" d="M20 200L200 20"/><path class="tr faixa" d="M20 200L200 20"/></svg><b>Montando a avenida</b><small id="loadingSub">Lendo o índice do modelo</small><span class="pc" id="loadingPc">0%</span></div></div>
 <div id="stage"></div>
+<div id="loading" role="status"><div id="capaMini"></div><div class="cx"><small id="loadingSub">Carregando o modelo 3D</small><span class="pc" id="loadingPc">1%</span><span class="bar"><i></i></span></div></div>
+<script>
+  /* A primeira coisa que se vê é a avenida: a imagem da vista de abertura, em pé ou deitada (a tela mostra a altura
+     inteira da imagem, como a câmera do 3D mostra a cena). Feita por ferramentas/modelo3d-capas.mjs. */
+  (function () {
+    var Q = new URLSearchParams(location.search), obra = (Q.get('obra') || 'teotonio').replace(/[^a-z0-9-]/gi, '') || 'teotonio';
+    var q = Q.get('q'); try { q = q || localStorage.getItem('tv3d_qualidade'); } catch (e) {}
+    // o mesmo palpite do visor.js (WEAK / Q_ALTA): a Alta abre em outra vista
+    var fraco = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.deviceMemory && navigator.deviceMemory < 4) || Math.min(screen.width, screen.height) < 600;
+    var pasta = 'modelo3d/' + obra + '/capa/', deitada = (q ? q === 'alta' : !fraco) ? 'aerea-d' : 'geral-d';
+    window.__capa = { pasta: pasta, pedida: null };
+    var L = document.getElementById('loading');
+    if (Q.get('cine') === '1' || Q.get('capa') === '0') { return; }
+    document.documentElement.style.setProperty('--capa-v', 'url("' + new URL(pasta + 'vistas.webp', location.href).href + '")');
+    var p = document.createElement('picture'), s = document.createElement('source'), i = new Image();
+    s.media = '(max-aspect-ratio: 849/1000)'; s.srcset = pasta + 'geral-r.webp'; i.alt = ''; i.fetchPriority = 'high'; i.decoding = 'async';
+    i.onload = function () { i.className = 'ok'; }; p.appendChild(s); p.appendChild(i); i.src = pasta + deitada + '.webp'; L.insertBefore(p, L.firstChild);
+    requestAnimationFrame(function () { L.style.setProperty('--p', .12); });
+  })();
+</script>
 
 <div id="hud" class="collapsed">
   <div id="titleblock" class="panel">
     <div class="topo">
-      <div class="nomes"><h1 id="ttl">Teotônio Vilela</h1><div class="sub" id="sub"></div></div>
+      <div class="nomes"><h1 id="ttl">Av. Sen. Teotônio Vilela</h1><div class="sub" id="sub"></div></div>
       <button id="toggleHud" class="chip" aria-expanded="false" aria-controls="layers"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg><span id="toggleHudT">Camadas</span></button>
     </div>
     <button class="chip" id="galBtn" hidden>Imagens fotorrealistas</button>
@@ -378,6 +416,7 @@ html.cine-rec body > *:not(#stage){display:none!important}
       <dt>Fontes</dt><dd>5F · 5P · 5H · 5U/5L · 5S · CET · 4E · 5T</dd>
     </dl>
   </div>
+  <div id="ilusAviso" hidden>Bairro ao fundo: ilustrativo</div>
   <div id="carimbo" class="panel" hidden><b id="carimboT"></b><span id="carimboS"></span></div>
   <div id="layers" class="panel">
     <div class="tabs" role="tablist" aria-label="Painel">
@@ -398,12 +437,15 @@ html.cine-rec body > *:not(#stage){display:none!important}
       </div>
     </section>
     <section class="tp" id="t-tools" role="tabpanel" aria-labelledby="tb-tools" hidden>
-      <div class="tool"><h4>Mouse (padrão AutoCAD)</h4>
+      <div class="tool so-dedo"><h4>Mexer no modelo</h4>
+        <div class="hint">Um dedo gira · dois dedos arrastam e aproximam · um toque abre a ficha da peça</div>
+      </div>
+      <div class="tool so-mouse"><h4>Mouse (padrão AutoCAD)</h4>
         <div class="hint">Roda: zoom no ponto do cursor · Botão esquerdo ou Shift + roda pressionada: girar em volta do ponto clicado · Botão direito ou roda pressionada: arrastar</div>
       </div>
       <div class="tool"><h4>Medir</h4>
         <div class="row"><button class="btn" id="mDist" aria-pressed="false">Distância e declividade</button><button class="btn" id="mArea" aria-pressed="false">Área</button><button class="btn" id="mClear">Limpar</button></div>
-        <div class="hint" id="mHint">Clique em dois pontos do modelo. Esc cancela.</div>
+        <div class="hint" id="mHint"></div>
         <div class="out" id="mOut"></div>
       </div>
       <div class="tool"><h4>Ir para estaca</h4>
@@ -430,7 +472,7 @@ html.cine-rec body > *:not(#stage){display:none!important}
         <input id="sunH" type="range" min="6" max="18" step="0.25" value="16" aria-label="Hora do dia" style="accent-color:var(--accent)">
       </div>
       <div class="tool"><h4>Tela</h4>
-        <div class="row"><button class="btn" id="shotBtn">Capturar imagem</button><button class="btn" id="fsBtn">Tela cheia</button><button class="btn" id="mmBtn" aria-pressed="true">Mini-mapa</button></div>
+        <div class="row"><button class="btn" id="shotBtn">Capturar imagem</button><button class="btn" id="fsBtn">Tela cheia</button><button class="btn so-mouse" id="mmBtn" aria-pressed="true">Mini-mapa</button></div>
         <div class="row"><button class="btn" id="gravBtn" title="Grava a apresentação da obra, com as legendas, num vídeo para mandar a quem não tem o app.">Gravar vídeo da apresentação</button></div>
         <div class="row"><button class="btn" id="qBtn" title="Alta: texturas fotográficas, árvores detalhadas, nuvens e oclusão de ambiente. Leve: para celular e computador mais simples.">Qualidade: …</button></div>
       </div>
@@ -465,7 +507,7 @@ html.cine-rec body > *:not(#stage){display:none!important}
 </div>
 
 <div id="gal" hidden role="dialog" aria-modal="true" aria-label="Imagens fotorrealistas"><header><b id="galT"></b><span id="galD"></span><button class="nav" id="galP" aria-label="Anterior">‹</button><button class="nav" id="galN" aria-label="Próxima">›</button><button class="btn" id="galS">Baixar</button><button class="btn" id="galX">Fechar</button></header><div class="big"><img id="galI" alt=""></div><div class="th" id="galTh"></div></div>
-<div id="shot" hidden><div class="box panel"><b>Imagem da vista</b><span class="hint">Clique com o botão direito (ou toque e segure) para salvar.</span><img id="shotImg" alt="Captura da vista atual do modelo"><button class="btn" id="shotX" style="justify-self:start">Fechar</button></div></div>
+<div id="shot" hidden><div class="box panel"><b>Imagem da vista</b><span class="hint so-mouse">Clique com o botão direito para salvar.</span><span class="hint so-dedo">Toque e segure a imagem para salvar.</span><img id="shotImg" alt="Captura da vista atual do modelo"><button class="btn" id="shotX" style="justify-self:start">Fechar</button></div></div>
 <div id="toast" class="panel" role="status" hidden></div>
 <div id="cineUI" hidden>
   <div id="cineVeu"></div>
@@ -476,6 +518,26 @@ html.cine-rec body > *:not(#stage){display:none!important}
 <div id="gravPronto" class="panel" role="status" hidden><span>Vídeo pronto <small id="gravMB"></small></span><a class="btn" id="gravLink" href="#" download>Baixar o vídeo</a><button class="x" id="gravX" aria-label="Fechar" style="border:0;background:transparent;font-size:20px;cursor:pointer;color:var(--muted)">×</button></div>
 
 <div id="views" class="panel" role="group" aria-label="Vistas"><button class="chip apres" id="apresBtn" title="Um voo guiado pela obra, trecho a trecho, com legendas. Qualquer toque devolve a câmera."><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5 10 6l-7.5 4.5z" fill="currentColor"/></svg>Apresentar</button></div>
+<script>
+  /* A barra de vistas nasce com a página: as miniaturas chegam em meio segundo, o three.js em vários. O toque dado antes
+     de o visor existir fica guardado (__capa.pedida) e é por ele que o modelo abre. */
+  (function () {
+    var C = window.__capa, barra = document.getElementById('views'), ap = document.getElementById('apresBtn');
+    function pede(k, b) { C.pedida = k; [].forEach.call(barra.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); document.getElementById('loadingSub').textContent = 'Abrindo ' + (b.title || b.textContent); }
+    ap.onclick = function () { pede('*', ap); document.getElementById('loadingSub').textContent = 'Preparando a apresentação'; };
+    if (/[?&](cine=1|capa=0)/.test(location.search)) return;
+    fetch(C.pasta + 'vistas.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (J) {
+      if (!J || !Array.isArray(J.v) || barra.querySelector('[data-view]')) return;   // o visor chegou antes
+      C.n = J.v.length; C.i = {};
+      J.v.forEach(function (v, i) {
+        C.i[v[0]] = i; var b = document.createElement('button'), m = /^mod:(.+)/.exec(v[0]); b.type = 'button'; b.className = 'chip'; b.textContent = v[1]; b.title = v[2] || v[1];
+        if (m) b.dataset.mod = m[1]; else b.dataset.view = v[0];
+        b.style.setProperty('--i', i); b.style.setProperty('--n', J.v.length); b.setAttribute('aria-pressed', String(!C.pedida && v[0] === 'geral'));
+        b.onclick = function () { pede(v[0], b); }; barra.appendChild(b);
+      });
+    }).catch(function () {});
+  })();
+</script>
 
 <div id="info" class="panel" hidden>
   <button class="x" id="infoX" aria-label="Fechar">×</button>
@@ -490,7 +552,7 @@ html.cine-rec body > *:not(#stage){display:none!important}
 
 <div id="compass" class="panel" aria-hidden="true"><svg viewBox="-20 -20 40 40"><g id="needle"><path d="M0,-15 L5,2 L0,-2 L-5,2 Z" fill="var(--accent)"/><path d="M0,15 L5,2 L0,-2 L-5,2 Z" fill="var(--muted)" opacity=".6"/></g></svg></div>
 <div id="mini" class="panel"><canvas id="miniC" aria-label="Mini-mapa em planta: clique para levar a câmera ao ponto"></canvas><span class="lbl">Planta</span><button class="x" id="mmX" aria-label="Ocultar mini-mapa">×</button></div>
-<div id="readout" class="panel mono"><span class="k">Cursor</span><span id="roA">Passe o cursor sobre o modelo</span><span id="roB"></span></div>
+<div id="readout" class="panel mono"><span class="k">Cursor</span><span id="roA" class="so-mouse">Passe o cursor sobre o modelo</span><span id="roB"></span></div>
 <div id="prog" class="panel" role="status" aria-live="polite" hidden><span id="progT">Carregando trechos</span><span class="bar"><i id="progB"></i></span></div>
 
 <div id="premissas" hidden>
@@ -504,5 +566,13 @@ html.cine-rec body > *:not(#stage){display:none!important}
 
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
 <script type="module" src="js/modelo3d/visor.js?v=71"></script>
+<script>
+  /* as peças do visor e o índice já vão descendo junto com ele, em vez de um esperar o outro */
+  (function () {
+    var v = document.querySelector('script[type=module][src*="visor.js"]').getAttribute('src').replace(/^[^?]*/, ''), add = function (rel, href, as) { var l = document.createElement('link'); l.rel = rel; l.href = href; if (as) { l.as = as; l.crossOrigin = 'anonymous'; } document.head.appendChild(l); };
+    ['abertura', 'modulos', 'chao', 'verde', 'vida', 'mobiliario', 'luz'].forEach(function (n) { add('modulepreload', 'js/modelo3d/' + n + '.js' + v); });
+    add('preload', window.__capa.pasta.replace('capa/', 'index.json'), 'fetch');
+  })();
+</script>
 </body>
 </html>

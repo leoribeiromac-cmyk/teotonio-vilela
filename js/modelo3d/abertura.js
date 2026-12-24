@@ -1,0 +1,74 @@
+/*
+ * Sistema de controle de obra — Av. Senador Teotônio Vilela
+ * Copyright © 2026 Leonardo Maciel. Todos os direitos reservados.
+ *
+ * Software proprietário. O código estar visível não autoriza uso, cópia
+ * nem obra derivada — ver LICENSE, na raiz do repositório.
+ */
+/* ============================================================
+   ABERTURA DO VISOR E BARRA DE VISTAS
+   ------------------------------------------------------------
+   A tela abre com uma imagem do próprio modelo (modelo3d/<obra>/capa/, feita por
+   ferramentas/modelo3d-capas.mjs com a câmera da primeira vista) e o 3D só entra, por
+   cima dela, quando a cena está inteira: antes aparecia uma ilha recortada no vazio, com
+   carro e árvore soltos no ar enquanto os trechos chegavam.
+
+   Três tempos:
+   1. o modelo3d.html põe a imagem e a barra de vistas (capa/vistas.json) antes de o
+      three.js chegar; o toque dado ali fica em window.__capa.pedida;
+   2. o visor adota os botões que já estão na tela (os MESMOS elementos: não somem debaixo
+      do dedo) e começa pela vista pedida;
+   3. esta peça confere, 4 vezes por segundo, se o que a câmera mostra já chegou, espera
+      dois quadros desenhados e dissolve a imagem. Passou de LIMITE, mostra o que tem.
+   ============================================================ */
+export const LIMITE = 25000;   // ms desde que a página começou a abrir
+const NOME = { corte: 'Corte da pista' };   // na barra o nome é curto; o inteiro fica no título do botão
+
+/** Põe (ou adota) os botões das vistas, com a miniatura de cada uma. */
+export function barraDeVistas(barra, vistas, irPara) {
+  const antes = new Map([...barra.querySelectorAll('.chip[data-view]')].map(b => [b.dataset.view, b]));
+  for (const [k, v] of Object.entries(vistas)) {
+    let b = antes.get(k); antes.delete(k);
+    if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.view = k; }
+    b.textContent = NOME[k] || v.nome; b.title = v.nome; if (!b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => irPara(k); barra.appendChild(b);
+  }
+  for (const b of antes.values()) b.remove();   // vista que o modelo não tem mais
+  // o botão de um módulo (a escola) toma o lugar que já estava guardado para ele
+  for (const g of barra.querySelectorAll('.chip[data-mod]')) { const b = document.getElementById('modBtn_' + g.dataset.mod); if (b) { b.classList.add('mini'); b.style.cssText = g.style.cssText; g.replaceWith(b); } else g.remove(); }
+}
+
+export function criarAbertura(C) {   // C: { $, N, trechos(), perto(), resto(), quadros(), invalidar, aoAbrir(completo) }
+  const { $ } = C, tela = $('loading'), capa = window.__capa || {};
+  let fora = !tela, outro = false, prontoEm = 0, q0 = 0, relogio = 0;
+  const txt = $('loadingSub'), pc = $('loadingPc');
+  function abrir(completo) {
+    if (fora) return; fora = true; clearInterval(relogio); window.__aberto = completo ? 'inteiro' : 'parcial';
+    if (tela) { tela.style.setProperty('--p', 1); tela.classList.add('sai'); setTimeout(() => tela.remove(), 1000); }
+    document.body.classList.remove('abrindo'); C.aoAbrir(completo); C.invalidar(3);
+  }
+  function confere() {
+    if (fora) return;
+    const feitos = C.trechos(), falta = C.resto(), agora = performance.now();
+    const f = Math.min(.99, .14 + .62 * feitos / Math.max(1, C.N) + (feitos >= C.N ? .23 * (1 - falta) : 0));
+    tela.style.setProperty('--p', f.toFixed(3)); pc.textContent = Math.round(f * 100) + '%';
+    // a avenida inteira já está na cena: quem quer mexer antes do resto pode (o toque abre o 3D na hora e vale)
+    if (feitos >= C.N) tela.style.pointerEvents = 'none';
+    const pronto = outro ? C.perto() : feitos >= C.N && !falta;
+    if (!pronto) { prontoEm = 0; if (agora > LIMITE && feitos) abrir(false); return; }
+    if (!prontoEm) { prontoEm = agora; q0 = C.quadros(); C.invalidar(4); return; }
+    if (C.quadros() - q0 >= 2 || agora - prontoEm > 1500) abrir(feitos >= C.N && !falta);
+  }
+  if (!fora) { document.body.classList.add('abrindo'); relogio = setInterval(confere, 250); }
+  return {
+    get on() { return !fora; }, abrir, confere,
+    /** a câmera vai para outro lugar antes de o 3D aparecer: a imagem da abertura deixa de valer */
+    destino(nome, k) {
+      if (fora) return; outro = true; prontoEm = 0;
+      const b = k && document.querySelector(`#views .chip[data-view="${k}"]`), m = $('capaMini');
+      tela.classList.add('outro'); if (b && b.style.getPropertyValue('--i')) { m.style.cssText = b.style.cssText; tela.classList.add('mini'); } else tela.classList.remove('mini');
+      txt.textContent = 'Abrindo ' + nome; confere();
+    },
+    pedida: capa.pedida || null,
+  };
+}

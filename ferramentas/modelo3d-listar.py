@@ -29,5 +29,5 @@ P['arquivos'] = arqs
 P['bytes'] = sum(a['b'] for a in arqs)
 P['tex'] = {os.path.splitext(a['f'])[0].split('/', 1)[1]: a['f'] for a in arqs if a['f'].startswith('tex/')}
 json.dump(M, open(idx, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-leve = sum(a['b'] for a in arqs if not a['f'].startswith(('tex/', 'entorno.', 'renders/')))
+leve = sum(a['b'] for a in arqs if not a['f'].startswith(('tex/', 'entorno.', 'renders/', 'capa/aerea')))
 print(f"{len(arqs)} arquivos, {sum(a['b'] for a in arqs) / 1e6:.2f} MB; no celular {leve / 1e6:.2f} MB (fora o index.json, {os.path.getsize(idx) / 1e6:.2f} MB)")
