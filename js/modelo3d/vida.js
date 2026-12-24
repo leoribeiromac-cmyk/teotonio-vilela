@@ -24,7 +24,7 @@
      sombra, então a sombra parada não muda quando um carro troca de nível.
    · As posições vêm do index.json (camada ilustrativa). O que esta peça muda
      nelas está em FROTA e em pessoas(): parte dos hatches vira moto, três vans
-     viram caminhão, dois ônibus viram articulados, e quem estaria em cima
+     viram caminhão, o ônibus da baia mais comprida vira articulado, e quem estaria em cima
      de outro objeto é afastado ou não entra. */
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -442,7 +442,7 @@ const corDe = (r, L = CORES) => { let t = r * L.reduce((s, c) => s + c[1], 0); f
 function frota(carros, onibus) {
   const F = []; let nv = 0, nh = 0;
   const bate = (a, b) => { const R = q => { const z = q.az * Math.PI / 180, d = [Math.sin(z), Math.cos(z)], n = [d[1], -d[0]], [L, W] = LANC[q.t]; return [q.p, d, n, L / 2 + .35, W / 2 + .15]; }, A = R(a), B = R(b), dx = B[0][0] - A[0][0], dy = B[0][1] - A[0][1]; return [A[1], A[2], B[1], B[2]].every(e => { const pr = q => q[3] * Math.abs(q[1][0] * e[0] + q[1][1] * e[1]) + q[4] * Math.abs(q[2][0] * e[0] + q[2][1] * e[1]); return Math.abs(dx * e[0] + dy * e[1]) < pr(A) + pr(B); }); };
-  onibus.forEach((o, i) => { if (o && o.p) F.push({ p: o.p, az: o.az || 0, pitch: o.pitch || 0, t: i % 2 ? 'onibus' : 'articulado', cor: ['#1c62ae', '#2f9fd0', '#1c62ae', '#7d1f3a'][i % 4] }); });
+  onibus.forEach((o, i) => { if (o && o.p) F.push({ p: o.p, az: o.az || 0, pitch: o.pitch || 0, t: i === 2 ? 'articulado' : 'onibus', cor: ['#1c62ae', '#2f9fd0', '#1c62ae', '#7d1f3a'][i % 4] }); });
   const nb = F.length;
   carros.forEach((c, i) => { if (!c || !c.p) return; const r = aleat(i * 131 + 7); let t = LANC[c.tipo] ? c.tipo : 'sedan'; if (t === 'van' && ++nv % 3 === 2) t = 'caminhao'; if (t === 'hatch' && ++nh % 5 === 3) t = 'moto';
     const q = { p: c.p, az: c.az || 0, pitch: c.pitch || 0, t, cor: t === 'caminhao' ? '#e9ebe9' : t === 'van' ? corDe(r(), [['#eceeec', 7], ['#b7bcbf', 2], ['#54595e', 1]]) : t === 'moto' ? corDe(r(), [['#a3150f', 4], ['#15171a', 4], ['#1b3a6e', 2]]) : corDe(r()) };
