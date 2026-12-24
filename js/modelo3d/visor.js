@@ -692,7 +692,8 @@ function treeProto(sp, seed) {
     const hx = Math.sqrt(w), hy = .82 * vh;
     for (let j = 0; j < pos.count; j++) { const x = pos.getX(j), y = pos.getY(j), z = pos.getZ(j); const n = vnoise(x * 1.6 + off, y * 1.6, z * 1.6 + i) - .5; const s = 1 + n * .6; pos.setXYZ(j, x * s * hx, y * s * hy, z * s * hx);
       const wy = (cy + y * s * hy - H * .4) / (cr * 1.4); const shade = .66 + .42 * Math.min(1, Math.max(0, wy)); const fn = vnoise(x * 2.3 + 11 + off, y * 2.3, z * 2.3 + i * 3);
-      let c = leaf.clone(); if (sp.fr && fn > 1 - sp.fr * .9) c = (sp.flower2 && vnoise(x * 4, y * 4, z * 4 + 7) > .55 ? fl2 : fl).clone(); c.multiplyScalar(shade * (0.9 + hash(x, y, z) * .2)); col.set([c.r, c.g, c.b], 3 * j); }
+      let c = leaf.clone(); if (sp.fr && fn > 1 - sp.fr * .9) c.lerp(sp.flower2 && vnoise(x * 4, y * 4, z * 4 + 7) > .55 ? fl2 : fl, sp.fr < .3 ? .07 : sp.fr < .6 ? .2 : .8);   // a flor tinge a folha: cor cheia nesta malha grossa virava mancha branca de meio metro
+      c.multiplyScalar(shade * (0.9 + hash(x, y, z) * .2)); col.set([c.r, c.g, c.b], 3 * j); }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.translate(cx, cy, cz); g.computeVertexNormals(); parts.push(g);
   }
   return { trunk: mergeGeometries(tparts), crown: mergeGeometries(parts), H, cr };
