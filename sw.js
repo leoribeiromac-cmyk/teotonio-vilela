@@ -47,7 +47,7 @@ const VERSAO_PRANCHAS = 'teotonio-pranchas-v2';
 // no Alta, que não podem ser baixados de novo a cada linha de código mudada.
 // Suba este número ao REIMPORTAR um modelo (ferramentas/modelo3d-importar.py):
 // os nomes dos arquivos não mudam, e sem isso o celular segue com o modelo velho.
-const VERSAO_MODELO3D = 'teotonio-modelo3d-v1';
+const VERSAO_MODELO3D = 'teotonio-modelo3d-v2';
 const BALDES = [VERSAO, VERSAO_VENDOR, VERSAO_PRANCHAS, VERSAO_MODELO3D];
 // Quadrado de prancha: o conteúdo de cada URL nunca muda dentro de uma versão.
 // Idem os arquivos do modelo 3D — revalidar 40 arquivos em segundo plano a cada

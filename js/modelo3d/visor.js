@@ -15,7 +15,7 @@
    · DADOS DE modelo3d/<obra>/ — o índice deixou de vir embutido no HTML e
      os trechos vêm compactados (.bin, ver desempacotar() e
      ferramentas/modelo3d-importar.py): 2,4 MB no lugar de 15 MB de JSON.
-   · SEM CDN — three.js, os complementos e o ez-tree vêm de vendor/three/,
+   · SEM CDN — three.js e os complementos vêm de vendor/three/,
      como todo o resto do app (o canteiro abre sem sinal).
    · DESENHA SÓ QUANDO ALGO MUDA — a página original pintava 60 quadros por
      segundo parada; no celular isso é bateria e calor à toa. Agora a cena
