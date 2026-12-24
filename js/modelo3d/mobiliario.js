@@ -183,7 +183,7 @@ export function montar(ctx) {
       b.p('peca', cil(.12, .12, .42, 10, 0, 8.45, 0), 0x7d868b); b.p('peca', tuboPts([v3(0, 8.3, -.09), v3(0, 8.62, -.35), v3(0, 8.86, -.95), v3(0, 8.93, -1.95)], .031, S(8, 6), S(14, 7)), 0x9aa3a8);
       const c = new THREE.Shape(); c.moveTo(-.12, -.36); c.quadraticCurveTo(-.17, 0, -.15, .30); c.quadraticCurveTo(0, .42, .15, .30); c.quadraticCurveTo(.17, 0, .12, -.36); c.closePath();
       const lum = new THREE.ExtrudeGeometry(c, { depth: .055, bevelEnabled: true, bevelThickness: .02, bevelSize: .015, bevelSegments: 1, curveSegments: S(6, 3) }); lum.rotateX(-Math.PI / 2).translate(0, 8.86, -2.2); b.p('peca', lum, 0x4a5257);
-      for (let i = 0; i < 5; i++) b.p('peca', cx(.014, .05, .42, -.08 + i * .04, 8.96, -2.14), 0x3c4347);
+      if (alta) for (let i = 0; i < 5; i++) b.p('peca', cx(.014, .05, .42, -.08 + i * .04, 8.96, -2.14), 0x3c4347);
       b.p('peca', cil(.035, .035, .06, 8, 0, 8.985, -2.36), 0x20272b);
       const ln = new THREE.PlaneGeometry(.2, .44); ln.rotateX(Math.PI / 2); b.p('lente', ln.translate(0, 8.838, -2.24));
       s.juntar(b.mover(new THREE.Matrix4().makeRotationY(k * Math.PI))); }
@@ -337,11 +337,11 @@ export function montar(ctx) {
     const mB = new THREE.MeshStandardMaterial({ map: tB, transparent: true, alphaTest: .04, depthWrite: false, side: THREE.DoubleSide, roughness: .5, metalness: .35 }); mB.name = 'mob_barras';
     const TINTA = 0x7f8d93;
     for (const P of feat('gradil')) { if (!P || P.length < 2) continue; const h = 1.1, pos = [], uv = [], idx = [], s = saco(); let acc = 0;
-      const rail = (i, y, w, a) => { const A = V(...P[i - 1]), B = V(...P[i]), q = B.clone().sub(A), n = q.length(); if (n < .02) return; const g = cx(w, a, n + .01); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v3(0, 0, 1), q.normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2 + y, (A.z + B.z) / 2); s.p('metal', g, TINTA); };
+      const rail = (i, y, w, a) => { const A = V(...P[i - 1]), B = V(...P[i]), q = B.clone().sub(A), n = q.length(); if (n < .02) return; const g = alta ? cx(w, a, n + .01) : new THREE.CylinderGeometry(w * .62, w * .62, n + .01, 4, 1, true).rotateY(Math.PI / 4).rotateX(Math.PI / 2); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v3(0, 0, 1), q.normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2 + y, (A.z + B.z) / 2); s.p('metal', g, TINTA); };
       let falta = 0; for (let i = 0; i < P.length; i++) { const p = P[i], l = i ? Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0; acc += l; falta -= l;
         const a = V(p[0], p[1], p[2] + .15), b = V(p[0], p[1], p[2] + .12 + h); pos.push(a.x, a.y, a.z, b.x, b.y, b.z); uv.push(acc / .96, 0, acc / .96, 1);
         if (i) { const k = 2 * (i - 1); idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); rail(i, .15 + h - .025, .05, .05); rail(i, .15 + .1, .03, .035); }
-        if (falta <= .3 || i === P.length - 1) { falta = 2; const w = V(...p), o = P[Math.min(i + 1, P.length - 1)], q = P[Math.max(i - 1, 0)], g = cx(.06, h + .19, .06, 0, (h + .19) / 2 - .02, 0); g.rotateY(Math.atan2(o[0] - q[0], -(o[1] - q[1]))); g.translate(w.x, w.y, w.z); s.p('metal', g, TINTA); s.p('metal', cx(.15, .015, .15, w.x, w.y + .015, w.z), 0x6c797f); } }
+        if (falta <= .3 || i === P.length - 1) { falta = 2; const w = V(...p), o = P[Math.min(i + 1, P.length - 1)], q = P[Math.max(i - 1, 0)], g = cx(.06, h + .19, .06, 0, (h + .19) / 2 - .02, 0); g.rotateY(Math.atan2(o[0] - q[0], -(o[1] - q[1]))); g.translate(w.x, w.y, w.z); s.p('metal', g, TINTA); if (alta) s.p('metal', cx(.15, .015, .15, w.x, w.y + .015, w.z), 0x6c797f); } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
       const grp = s.grupo(), bar = new THREE.Mesh(g, mB); bar.castShadow = true; grp.add(bar); addTo('urb', grp, { disc: 'Urbanismo', t: 'Gradil de proteção', rows: [['Altura', '1,10 m (típica)'], ['Montantes', 'espaçamento ilustrativo']], src: '5L-105 (URB)' }); } }
 
@@ -354,7 +354,7 @@ export function montar(ctx) {
   /* ---------- TUBOS: ponta e bolsa a cada 2,5 m, parede com espessura, boca escura ---------- */
   const TUBOS = ((M.dren || {}).tubos || []).filter(t => t && t.a && t.b);
   for (const t of TUBOS) {
-    const A = V(...t.a), B = V(...t.b), d = B.clone().sub(A), L = d.length(), ri = t.d / 2, ro = ri + (t.wall || .08), n = S(28, 14), pos = [], nor = [], col = [];
+    const A = V(...t.a), B = V(...t.b), d = B.clone().sub(A), L = d.length(), ri = t.d / 2, ro = ri + (t.wall || .08), n = S(28, 12), pos = [], nor = [], col = [];
     const C1 = new THREE.Color(0x8c887d), C2 = new THREE.Color(0xa19d91), C3 = new THREE.Color(0x07080a);
     const faixa = (y0, r0, y1, r1, ca, cb, dentro) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, dy = y1 - y0, dr = r1 - r0, q = Math.hypot(dy, dr) || 1, nr = dy / q, ny = -dr / q, sg = dentro ? -1 : 1;
       const pt = (an, y, r, c) => [Math.cos(an) * r, y, Math.sin(an) * r, sg * Math.cos(an) * nr, sg * ny, sg * Math.sin(an) * nr, c]; const p00 = pt(a, y0, r0, ca), p01 = pt(b, y0, r0, ca), p10 = pt(a, y1, r1, cb), p11 = pt(b, y1, r1, cb);
@@ -386,7 +386,7 @@ export function montar(ctx) {
       const P = V(e.p[0], e.p[1], e.p[2] + 1.95), u0 = x / c.width, u1 = (x + cw) / c.width, v1 = 1 - y / c.height, v0 = 1 - (y + ch) / c.height; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(P.x, P.y, P.z); can.push(a * W / 2, b * H / 2); uv.push(a < 0 ? u0 : u1, b < 0 ? v0 : v1); } const k = 4 * i; idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
       const grp = new THREE.Group(), s = new THREE.Sprite(mudo), ln = new THREE.Mesh(gL, mL); s.scale.set(W, H, 1); s.position.copy(P); ln.position.copy(V(e.p[0], e.p[1], e.p[2] + .9)); grp.add(s, ln); addTo('est', grp, { disc: 'Geometria', t: `Estaca ${e.pista} ${e.lab}`, rows: [['Cota do greide (LB≡LP)', `${fmt(e.cota)} m`]], src: 'Perfil 5F-352-B/353-1' }); });
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setAttribute('canto', new THREE.Float32BufferAttribute(can, 2)); gg.setIndex(idx); gg.computeBoundingSphere();
-    const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false }); m.name = 'mob_rotulos';
+    const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .25, toneMapped: false, fog: false }); m.name = 'mob_rotulos';
     // de longe o rótulo cresce um pouco (até 2,2×) para continuar legível; passado de 330 m some
     m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 canto; varying float vD;').replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); vD = -mvPosition.z; mvPosition.xy += canto * clamp(vD / 38., .8, 2.2); gl_Position = projectionMatrix * mvPosition;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vD;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= smoothstep(330., 190., vD);'); };
     const o = new THREE.Mesh(gg, m); o.name = 'rotulos'; o.userData.noAO = true; o.raycast = () => { }; o.renderOrder = 3; grupo.est.add(o); } }
