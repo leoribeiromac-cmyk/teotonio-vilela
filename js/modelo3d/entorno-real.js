@@ -704,7 +704,6 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
             const l = c[0] * .2126 + c[1] * .7152 + c[2] * .0722 + .004, verde = barro ? 1.7 : M.piso === 'grama' ? 1 : Math.max(0, Math.min(1, (c[1] - Math.max(c[0] * .97, c[2] * 1.05)) / l * 6 + .1)); if (q > verde * Math.max(0, m * 1.7 - .55)) continue;
             const e = Math.max(.045, Math.min(.11, l)) / l * .5, mv = [.085, .105, .036]; S.push(x + DES.x, A.y * w + B.y * u + C.y * v + DES.y - .01, z + DES.z, (.10 + .26 * r() * m) * (barro ? 1 + 1.6 * r() : 1), ...c.map((s, j) => s * e + mv[j] * .5)); } } }
       return new Float32Array(S); },
-    escondido: i => i < nE && some[i] > 0,
     contagem() { const c = {}; for (const e of man.elementos) c[e.sit] = (c[e.sit] || 0) + 1; return c; },
     dispor() { morto = true; for (const r of regs) r.api?.dispor(); for (const m of fanta) { m.geometry.dispose(); m.material.dispose(); } grupo.removeFromParent(); for (const x of lixo) x.dispose(); }
   };
@@ -863,9 +862,8 @@ const SUPOSTOS = [];
 function cobre(g, ctx, des) {
   const { THREE, GRP } = { ...ctx, GRP: ctx.grupo };
     const L = .5, x0 = -420, z1 = 420, W = 1680, H = 2240, a = new Uint8Array(W * H), b = new Uint8Array(W * H), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-    const apiDe = o => { while (o && !o.userData.api) o = o.parent; return (o || g).userData.api; };   // o elemento que o estado de projeto esconde não tira o chão do modelo de baixo dele: sobrava uma fresta sem chão nenhum
     const M0 = a, fichasDe = o => { while (o && !o.userData.api) o = o.parent; return (o || g).userData.api.manifesto.elementos; };   // cada região conta os elementos do zero
-    g.traverse(o => { if (!o.isMesh || !o.geometry.index) return; const P = o.geometry.attributes.position; o.updateMatrix(); const el = o.geometry.attributes.aEl, E = fichasDe(o), A = apiDe(o), vale = I => el ? I.filter((_, i) => { const k = el.getX(I[i - i % 3]); return !A.escondido(k) && !SUPOSTOS.includes((E[k] || {}).id); }) : I;
+    g.traverse(o => { if (!o.isMesh || !o.geometry.index) return; const P = o.geometry.attributes.position; o.updateMatrix(); const el = o.geometry.attributes.aEl, E = fichasDe(o), vale = I => el ? I.filter((_, i) => !SUPOSTOS.includes((E[el.getX(I[i - i % 3])] || {}).id)) : I;
       for (const [I, a] of [[o.userData.chao, null], [o.userData.fundo, b]]) if (I) pinta(P, a ? vale(I) : I, o.matrix, a || M0); });
     function pinta(P, I, matriz, a) { for (let i = 0; i < I.length; i += 3) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, I[i + k]).applyMatrix4(matriz); const [A, B, C] = v.map(p => [(p.x - x0) / L, (z1 - p.z) / L]), d = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if (Math.abs(d) < 1e-6) continue;
         for (let y = Math.max(0, Math.ceil(Math.min(A[1], B[1], C[1]) - .5)); y <= Math.min(H - 1, Math.floor(Math.max(A[1], B[1], C[1]) - .5)); y++) for (let x = Math.max(0, Math.ceil(Math.min(A[0], B[0], C[0]) - .5)); x <= Math.min(W - 1, Math.floor(Math.max(A[0], B[0], C[0]) - .5)); x++) { const px = x + .5, py = y + .5, s = ((px - A[0]) * (C[1] - A[1]) - (py - A[1]) * (C[0] - A[0])) / d, t = ((B[0] - A[0]) * (py - A[1]) - (B[1] - A[1]) * (px - A[0])) / d; if (s >= 0 && t >= 0 && s + t <= 1) a[y * W + x] = 255; } } }
