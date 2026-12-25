@@ -611,7 +611,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
     get fichasProntas() { return !man.fichas || !!man.fichas.ok; },
     noCaminho(liga) { fanLiga = !!liga; fantasma(); for (const r of regs) r.api?.noCaminho(liga); invalidar(); },   // os volumes translúcidos do estado 'projeto'
     // regiões: [{ nome, pasta, caixa, dist, b, perto, pronta }]. `chegou(camera)` pede as que estão a menos de `dist` metros; `trazer(nome)` pede uma. As duas devolvem promessas
-    get regioes() { return regs.map(r => ({ nome: r.nome, pasta: r.pasta, caixa: r.caixa, dist: r.dist, b: r.b, pedida: !!r.pede, pronta: !!r.api })); },
+    get regioes() { return regs.map(r => ({ nome: r.nome, pasta: r.pasta, caixa: r.caixa, dist: r.dist, b: r.b, pedida: !!r.pede, pronta: !!r.api, inteira: !!r.inteira })); },
     trazer(nome) { return Promise.all(regs.filter(r => r.nome === nome).map(trazRegiao)); },
     longe(camera) { const p = aqui(camera); for (const r of regs) { const d = longeDe(r, p.x, p.z); const L = opcoes.regiaoLonge || 240; r.longe = d > (r.longe ? L - 30 : L); } ajeita(); },
     chegou(camera) { this.longe(camera); const p = aqui(camera); for (const r of regs) if (!r.pede && longeDe(r, p.x, p.z) < (opcoes.regiaoPerto || r.dist)) { const q = trazRegiao(r); q.catch(() => {}); } },
