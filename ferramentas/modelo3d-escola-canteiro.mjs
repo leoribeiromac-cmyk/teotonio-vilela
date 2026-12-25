@@ -60,7 +60,17 @@ const fios = le(path.join(obra, 'entorno-real/real.json')).fios, atr = (L, k) =>
 const arvsApp = ARVORES.map(([x, z]) => ({ g: { visible: true, position: { x, y: 8, z } }, q: 0 }));
 
 /* ---------- quem trabalha onde ---------- */
-const { canteiro } = await mod(path.join(de, 'canteiro.js')), FOCO = D.foco, G4 = D.grid.TW.map(w => w), clamp = lim;
+/* o que o app pede a mais do planejador: equipe maior nas frentes de terra e no tapume (são os primeiros dias que se vê), máquina recuada do
+   muro novo no reaterro e guarda-corpo em toda a crista perto de quem trabalha, não só na etapa do dia. A sequência e as datas não são daqui */
+const planejador = (() => { let s = fs.readFileSync(path.join(de, 'canteiro.js'), 'utf8'); const troca = (a, b) => { if (s.split(a).length !== 2) throw new Error('canteiro.js mudou: ' + a); s = s.replace(a, () => b); };
+  troca("A01: [['g_carpinteiro', 2, .45, 1.3, 'f'], ['g_tabua', 1, 1.2, 7, 'a']", "A01: [['g_carpinteiro', 4, .45, 2.4, 'f'], ['g_tabua', 2, 1.2, 7, 'a'], ['g_varre', 1, 1, 6, 'a'], ['g_anda', 1, 1, 6, 'a'], ['tabuas', 1, 1.2, 6, 'm']");
+  troca("dem: [['esc', 1], ['cam', 1], ['entulho', 1, 3, 11, 'm'], ['g_pa', 2, 1, 7, 'f'], ['g_carrinho', 1, 2, 10, 'a']", "dem: [['esc', 1], ['cam', 1], ['entulho', 1, 3, 11, 'm'], ['g_pa', 4, 1, 8, 'f'], ['g_carrinho', 2, 2, 11, 'a']");
+  troca("patio: [['esc', 1], ['g_pa', 2, .8, 6, 'f']", "patio: [['esc', 1], ['g_pa', 3, .8, 7, 'f'], ['g_varre', 1, 1, 8, 'a']");
+  troca("esc: [['esc', 1], ['cam', 1], ['g_sinal', 1, 0, 0, 'via'], ['g_nivel', 1, 4, 12, 'a'], ['g_pa', 1, 2.5, 9, 'a']", "esc: [['esc', 1], ['cam', 1], ['g_sinal', 1, 0, 0, 'via'], ['g_nivel', 1, 4, 12, 'a'], ['g_pa', 3, 2, 10, 'a'], ['g_carrinho', 1, 2.5, 12, 'a']");
+  troca("A08: { on: [cx(-8.2, -40, -2.6, -4)]", "A08: { on: [cx(-6.7, -40, -2.2, -4)]"); troca("A14: { on: [cx(-8.6, 0, -2.6, 29)]", "A14: { on: [cx(-6.7, 0, -2.2, 29)]");
+  troca("f.B.some(b => perto(b, x, z)[0] < 9))", "f.B.some(b => perto(b, x, z)[0] < 18))");
+  troca("from './segura.js'", "from 'data:text/javascript;base64," + fs.readFileSync(path.join(de, 'segura.js')).toString('base64') + "'"); return import('data:text/javascript;base64,' + Buffer.from(s).toString('base64')); })();
+const { canteiro } = await planejador, FOCO = D.foco, G4 = D.grid.TW.map(w => w), clamp = lim;
 const novo = () => canteiro({ G: { D: { ...D, elems: ELS }, PX, tri, aE, alt, est, W, sp }, arv: arvsApp, RP, GU: borda, yv: nivelRua, U: { uFx: { value: 1 } }, EX: VJ.ex, cid: cidade });
 function equipes(pl, t, chao) {   // a mesma leitura do dia que o 4D faz: peças em execução, frente de terra, concretagem
   const BY = pl.B, prog = w => { const a = BY[w[0]]; return clamp(((t - a.es) / a.dur - w[1]) / Math.max(1e-6, w[2] - w[1])); }, winP = w => { const a = BY[w.a0], b = BY[w.a1], s = a.es + w.f0 * a.dur, e = b.es + w.f1 * b.dur; return clamp((t - s) / Math.max(1e-6, e - s)); };
@@ -73,19 +83,33 @@ function equipes(pl, t, chao) {   // a mesma leitura do dia que o 4D faz: peças
 
 /* o plano é o do meio do dia. Nos outros quartos do dia o chão e as peças são outros: quem ali ficaria no ar, enterrado
    ou dentro de peça leva a marca 8 (começo do dia), 16 (primeiro quarto) ou 32 (último quarto) e não aparece naquela hora */
-const cens = [];
+const firme = (C, g) => [g.a, g.b].every(p => { const x = p[0] - (g.garra ? g.fora[0] * .15 : 0), z = p[2] - (g.garra ? g.fora[1] * .15 : 0), k = C.em(x, z); return k >= 0 && C.cl[k] !== C.NAO && Math.abs(C.topo[k] - p[1]) < .4; });
+const cens = [], MAQ = /^(esc|cacamba|betoneira)$/;
+/* caminhão encostado na avenida: a faixa fecha por inteiro, com fila contínua de cones e fita (entrada enviesada, lado e saída), dois cavaletes
+   na ponta e o sinaleiro ATRÁS da fila, de frente para o tráfego, que vem do lado de z maior */
+function canaliza(C, out, c = out.find(a => a.id === 'cam' && !a.lote)) { if (!c) return out; const L = out.filter(a => !/^cone\d/.test(a.id) && a.n !== 'g_sinal'), larg = z => Math.max(2.9, C.guia(c.z) - c.x + 1.95), F = []; let k = 0;
+  const poe = (z, d) => { const x = C.guia(z) - d; F.push([x, z]); L.push({ n: 'cone', id: 'fila' + k++, x, y: C.leito(z, x), z, f: [1, 0, 0], fita: 1, s: 0 }); }, W = larg(c.z), z0 = c.z - 6.6, z1 = Math.min(c.z + 7.2, 45), zf = Math.min(z1 + 9, 47.5);
+  for (let i = 0; i <= 3; i++) poe(z0 - 1.6 + i * .8, .35 + (W - .35) * i / 3); const n = Math.ceil((z1 - z0 - .8) / 2.1); for (let i = 1; i <= n; i++) poe(z0 + .8 + (z1 - z0 - .8) * i / n, W); const m = Math.max(3, Math.ceil((zf - z1) / 2)); for (let i = 1; i <= m; i++) poe(z1 + (zf - z1) * i / m, W + (.35 - W) * i / m);
+  for (const u of [.3, .68]) { const z = z1 + (zf - z1) * u - .9, x = C.guia(z) - W * (1 - u) + .75; L.push({ n: 'cavalete', id: 'cavfila' + u, x, y: C.leito(z, x), z, f: [1, 0, 0], s: 0 }); }
+  const E = out.filter(a => a.n === 'esc'); let x, z, bom = false; busca: for (const folga of [1, .3]) for (z = z1 + .6; z < zf - 1; z += .5) for (const d of [Math.min(1.3, W * .5), W * (1 - (z - z1) / (zf - z1)) - .6]) if (d > .3) { x = C.guia(z) - d; if (!E.some(e => Math.hypot(e.x - x, e.z - z) < e.rg + folga)) { bom = true; break busca; } } if (bom) L.push({ n: 'g_sinal', id: 'sinal', x, y: C.leito(z, x), z, f: [-.25, 0, 1], ob: true, s: .37 }); return L; }
+/* de cada frente, um só de prancheta; e ninguém no raio de giro da escavadeira, nem no caminho de ida e volta */
+function confere(out) { const P = [], E = out.filter(a => a.n === 'esc'); return out.filter(a => { if (a.n === 'g_prancheta' || a.n === 'g_nivel') { if (P.some(p => p.n === a.n && Math.hypot(p.x - a.x, p.z - a.z) < 14)) return false; P.push(a); } return !a.ob || !(a.tr ? [0, a.tr.L / 2, a.tr.L] : [0]).some(l => E.some(e => !e.para && Math.hypot(a.x + (a.tr ? a.tr.dx * l : 0) - e.x, a.z + (a.tr ? a.tr.dz * l : 0) - e.z) < e.rg)); }); }
+/* os primeiros dias são de sinalização e cerquite, e o cerquite sobe na beira da rua, ao pé da escada: a faixa já fecha com cones, e a equipe trabalha dentro dela */
+function comeco(C, out) { const z = 1, x = C.guia(z), y = (x, z) => C.leito(z, x), a = (n, id, x, z, fx, fz, tr) => ({ n, id: 'A01c' + id, x, y: y(x, z), z, f: [fx, 0, fz], ob: n[1] === '_', s: (id * .377 + .11) % 1, tr }), ca = (x, z0, L) => ({ L, dx: 0, dz: 1, p: .25, ys: Array.from({ length: L * 4 + 1 }, (_, i) => y(x, z0 + i / 4)) });
+  return [...canaliza(C, out.filter(q => !(q.x < x + 1.5 && Math.abs(q.z - 1) < 9)), { x: x - 1.5, z }), a('tabuas', 0, x - 1.1, .1, 0, 1), a('g_carpinteiro', 1, x - 1.0, -2.35, 0, 1), a('g_carpinteiro', 2, x - 1.75, 2.45, .35, -.94), a('g_carpinteiro', 3, x - .5, 3.2, .1, 1), a('g_prancheta', 4, x - 2.5, -1.2, .8, .6), a('g_varre', 5, x - .2, -2.9, .5, -.86), a('g_tabua', 6, x - 2.75, -3.6, 0, 1, ca(x - 2.75, -3.6, 7)), a('cavalete', 7, x - 2.0, -4.3, 1, 0)]; }
+const arruma = (C, plano, A01) => { const out = confere(A01 ? comeco(C, plano.map(a => ({ ...a }))) : canaliza(C, plano.map(a => ({ ...a })))); return Object.assign(out, { guarda: (plano.guarda || []).map(g => ({ ...g, nao: 0 })) }); };
 /* pedreiro que assenta bloco em cima do muro não alcança do chão: sobe num andaime, com os pés 1,1 m abaixo da fiada do dia */
 const andaimes = out => { for (const a of out) { if (a.n !== 'g_pedreiro') continue; const X = a.x + a.f[0] * .7, Z = a.z + a.f[2] * .7; let y = null, m = 1.2; ELS.forEach((e, k) => { const on = aE[k * 4], b = e.bb; if (!/^(bloco|alvenaria|reboco_cinza)$/.test(e.mat) || on <= 0 || on >= 1) return; const d = Math.hypot(Math.max(0, b[0] - X, X - b[3]), Math.max(0, b[2] - Z, Z - b[5])); if (d < m) { m = d; y = e.y0 + (e.y1 - e.y0) * on; } }); a.fiada = y; const h = y === null ? 0 : y - 1.1 - a.y; if (h > .35) { a.and = Math.round(Math.min(h, 4) / .25) * .25; } } };
 for (const { id: cen } of api.cenarios) {
   api.trocarCenario(cen); const pl = planoPrevisto(J.cronograma, cen), C = novo(), dias = []; const estadoEm = (t, zera) => { api.mostrarDia(t); chaoDoDia(zera); return equipes(pl, t, C.chao)(); };
-  for (let d = 0; d < pl.total; d++) { const t0 = Date.now(), t = d + .5, fr = estadoEm(t, !d), plano = C.planeja(fr, { obra: t > pl.B.A01.ef * .6 && t < pl.total - .5 }), out = plano.map(a => ({ ...a })), guarda = plano.guarda || [], falta = [...C.falta];
+  for (let d = 0; d < pl.total; d++) { const t0 = Date.now(), t = d + .5, fr = estadoEm(t, !d), plano = C.planeja(fr, { obra: t > pl.B.A01.ef * .6 && t < pl.total - .5 }), out = arruma(C, plano, fr.some(f => f.id === 'A01')), guarda = out.guarda, falta = [...C.falta];
     andaimes(out); for (const a of out) { const k = C.em(a.x, a.z); a.solo = k >= 0 && C.cl[k] === C.SOLO && Math.abs(C.chao(a.x, a.z) - a.y) < .25; a.nao = 0; }
-    for (const [q, bit] of [[.02, 8], [.27, 16], [.8, 32]]) { estadoEm(d + q); C.estado(); for (const a of out) if (!C.valido(a)) a.nao |= bit; }
+    for (const [q, bit] of [[.02, 8], [.27, 16], [.8, 32]]) { estadoEm(d + q); C.estado(); for (const a of out) if (!C.valido(a)) a.nao |= bit; for (const g of guarda) if (!firme(C, g)) g.nao |= bit; }
     /* o quarto do dia em que o chão muda tanto que a máquina, ou quase toda a gente, do meio do dia não cabe tem o seu próprio
        plano (o dia inteiro na barra é o primeiro quarto: sem isto, dia de escavação abria sem escavadeira) */
-    const MAQ = /^(esc|cacamba|betoneira)$/; for (const [q, bit] of [[.1, 8], [.35, 16], [.85, 32]]) { if (out.filter(a => a.ob && !(a.nao & bit)).length > 1 && !out.some(a => MAQ.test(a.n) && !(a.nao & 64) && a.nao & bit)) continue;
-      const t2 = d + q, f2 = estadoEm(t2), L = C.planeja(f2, { obra: t2 > pl.B.A01.ef * .6 && t2 < pl.total - .5 }).map(a => ({ ...a, nao: 120 & ~bit })); if (!L.some(a => a.ob) && out.some(a => a.ob && !(a.nao & bit))) continue;
-      estadoEm(d + (bit === 8 ? .02 : q)); C.estado(); const V = L.filter(a => C.valido(a)); if (!V.some(a => a.ob)) continue; estadoEm(t2); for (const a of out) a.nao |= bit; andaimes(V); for (const a of V) { const k = C.em(a.x, a.z); a.solo = k >= 0 && C.cl[k] === C.SOLO && Math.abs(C.chao(a.x, a.z) - a.y) < .25; } out.push(...V); }
+    for (const [q, bit] of [[.1, 8], [.35, 16], [.85, 32]]) { if (out.filter(a => a.ob && !(a.nao & bit)).length > 1 && !out.some(a => MAQ.test(a.n) && !(a.nao & 64) && a.nao & bit)) continue;
+      const t2 = d + q, f2 = estadoEm(t2), L = arruma(C, C.planeja(f2, { obra: t2 > pl.B.A01.ef * .6 && t2 < pl.total - .5 })); for (const a of [...L, ...L.guarda]) a.nao = 120 & ~bit; if (!L.some(a => a.ob) && out.some(a => a.ob && !(a.nao & bit))) continue;
+      estadoEm(d + (bit === 8 ? .02 : q)); C.estado(); const V = L.filter(a => C.valido(a)); if (!V.some(a => a.ob)) continue; estadoEm(t2); for (const a of [...out, ...guarda]) a.nao |= bit; guarda.push(...L.guarda); andaimes(V); for (const a of V) { const k = C.em(a.x, a.z); a.solo = k >= 0 && C.cl[k] === C.SOLO && Math.abs(C.chao(a.x, a.z) - a.y) < .25; } out.push(...V); }
     dias.push({ acts: fr.map(f => f.id), out, guarda, falta }); process.stdout.write(`${cen} ${d} ${fr.map(f => f.id).join(',')}: ${out.filter(a => a.ob).length} gente (${[8, 16, 32].map(b => out.filter(a => a.ob && !(a.nao & b)).length).join('/')}), ${out.filter(a => /esc|cacamba|betoneira$/.test(a.n)).map(a => a.n).join('+')} falta ${falta.join(' ')} ${Date.now() - t0}ms\n`); }
   cens.push({ cen, dias }); }
 if (resto[0] === '--plano') fs.writeFileSync(resto[1], JSON.stringify(cens));

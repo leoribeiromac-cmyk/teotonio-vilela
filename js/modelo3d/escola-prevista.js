@@ -16,6 +16,9 @@
      se veio ver é a obra. Texto comprido (a atividade tocada, a lista do dia) sai num balão, por cima.
    · A câmera enquadra a obra na parte LIVRE da tela: o centro da imagem sobe metade do painel
      (setViewOffset) e a distância é a que faz a obra caber ali, em pé ou deitado.
+   · A CÂMERA SEGUE O TRABALHO: abre perto da frente do dia e, no play ou arrastando a régua, vai de frente em
+     frente (paradas escolhidas a olho, em modulos.json: botao.seguir). Um toque no 3D a solta, e ela só volta
+     pelo botão "Seguir a obra". No fim, a vista do conjunto. Parada, não pede quadro.
    · A imagem capturada e o vídeo levam PREVISTO e a data escritos (ctx.selo, desenhado pelo visor).
    Quem fecha por fora (Esc, Voltar, linha do RDO, apresentação, "ir para a estaca") é o modulos.js. */
 const br = s => s.split('-').reverse().join('/');
@@ -60,17 +63,24 @@ const CSS = `
 #previsto .nota[hidden]{display:none}
 #previsto .nota span{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:8px;align-items:baseline;font-weight:600}
 #previsto .nota small{grid-column:2;font-size:13px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+#previsto .segue{position:absolute;right:0;bottom:calc(100% + 11px);min-width:44px;height:44px;padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:22px;border:1px solid var(--line);background:var(--panel-solid);box-shadow:var(--shadow);font-size:14px;font-weight:600;white-space:nowrap}
+#previsto .segue[hidden]{display:none}
+#previsto .segue svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+#previsto .segue[aria-pressed=true]{background:var(--az);border-color:var(--az);color:#fff}
+#previsto .segue[aria-pressed=true] span{display:none}
+#previsto .segue[aria-pressed=true]~.nota{right:52px}
+#previsto .segue[aria-pressed=false]:not([hidden])~.nota{bottom:calc(100% + 63px)}
 #previsto.grava .play{background:#b3261e}
 .prev-on #views,.prev-on #carimbo,.prev-on #readout,.prev-on #mini,.prev-on #compass,.prev-on #prog,.prev-on #hud.collapsed #trechoRow,.cine-on #previsto{display:none!important}
 .prev-on #hud,.embed.prev-on #hud{max-height:calc(100% - var(--prev-h,140px) - 40px)}
 .prev-on #dock{bottom:calc(var(--prev-h,140px) + 20px)}
-@media (max-width:760px){.prev-on #info{bottom:calc(var(--prev-h,140px) + 18px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:760px){.prev-on #info{bottom:calc(var(--prev-h,140px) + 70px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:411px){#previsto .quando strong{font-size:19px}#previsto .cen button{min-width:62px;padding:0 5px}}
 @media (max-width:379px){#previsto .quando strong{font-size:18px}#previsto .quando strong small,#previsto .quando p span{display:none}#previsto .cen button{min-width:60px;padding:0 4px}}
 @media (min-width:860px){#previsto{padding:6px 12px 4px;column-gap:12px}#previsto .largo{display:inline}#previsto .curto{display:none}#previsto .quando strong{font-size:24px;line-height:27px}#previsto .cen button{padding:0 12px}#previsto .faz{font-size:14px}}
 @media (max-height:400px){#previsto .faz{display:none}}
 @media (max-height:400px) and (min-width:560px){#previsto{grid-template-columns:44px auto minmax(0,1fr) auto 44px;grid-template-areas:"p q t c x";max-width:none}#previsto .largo{display:none}#previsto .curto{display:inline}#previsto .quando strong{font-size:19px}#previsto .cen button{padding:0 6px}}`;
-const TOCA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>', PARA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>';
+const TOCA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>', SEGUE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM15 10.5l6-3.5v10l-6-3.5"/></svg>', PARA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>';
 const no = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
 export function criarPainel(api, ctx, aoFechar) {
@@ -79,9 +89,9 @@ export function criarPainel(api, ctx, aoFechar) {
   el.innerHTML = `<div class="quando"><p><b>PREVISTO</b><span class="curto"></span><span class="largo">Cronograma da escola, não é o executado</span></p><strong><small></small><span></span> <small class="largo"></small></strong></div>
     <div class="cen" role="group" aria-label="Cenário do cronograma"></div><button type="button" class="x" aria-label="Fechar o cronograma previsto">×</button>
     <button type="button" class="play" aria-label="Tocar">${TOCA}</button><div class="tira"><canvas></canvas><u></u><i></i><input type="range" min="0" step="0.25" aria-label="Dia do cronograma previsto"></div>
-    <button type="button" class="faz" aria-label="O que está em andamento neste dia"></button><button type="button" class="nota" hidden></button>`;
+    <button type="button" class="faz" aria-label="O que está em andamento neste dia"></button><button type="button" class="segue" aria-pressed="false" aria-label="Seguir a obra" title="Seguir a obra">${SEGUE}<span>Seguir a obra</span></button><button type="button" class="nota" hidden></button>`;
   document.body.appendChild(el);
-  const q = s => el.querySelector(s), dSem = q('strong small'), data = q('strong span'), sub = [q('p .curto'), q('strong .largo')], play = q('.play'), tira = q('.tira'), cv = q('canvas'), resto = q('.tira u'), marca = q('.tira i'), faixa = q('input'), faz = q('.faz'), cen = q('.cen'), nota = q('.nota');
+  const q = s => el.querySelector(s), dSem = q('strong small'), data = q('strong span'), sub = [q('p .curto'), q('strong .largo')], play = q('.play'), tira = q('.tira'), cv = q('canvas'), resto = q('.tira u'), marca = q('.tira i'), faixa = q('input'), faz = q('.faz'), cen = q('.cen'), nota = q('.nota'), segue = q('.segue');
   const FR = api.frentes, cor = Object.fromEntries(FR.map(f => [f.id, f.cor])), calmo = matchMedia('(prefers-reduced-motion: reduce)');
   let t = 0, toca = false, ult = 0, quadro = 0, feito = '', aberto = false, sel = null, grava = false, fimGrava = 0, aviso = 0, escondi = [], dy = 0, dyAnim = 0, semObra = false;
 
@@ -113,7 +123,7 @@ export function criarPainel(api, ctx, aoFechar) {
   function mostra() {
     const P = api.plano(), fim = t >= P.total, k = Math.min(P.total - 1, Math.floor(t)), d = br(P.dias[k]);
     api.mostrarDia(t).then(() => { semObra = false; }, () => { if (aberto && !semObra) { semObra = true; falar('Sem sinal para trazer a obra em andamento: por enquanto, só as datas mudam.'); } });
-    canteiro?.dia(t);   // depois do chão do dia: é nele que a gente pisa
+    canteiro?.dia(t, toca); leva();   // depois do chão do dia: é nele que a gente pisa
     dSem.textContent = semana(P.dias[k]); data.textContent = d; const n = `${k + 1} de ${P.total}`; sub[0].textContent = fim ? 'fim' : `dia ${k + 1}/${P.total}`; sub[1].textContent = fim ? 'obra pronta, pelo previsto' : 'dia útil ' + n;
     faixa.value = t; faixa.setAttribute('aria-valuetext', `${d}, dia útil ${n}`); marca.style.left = resto.style.left = t / P.total * 100 + '%';
     const c = api.cenarios.find(x => x.id === P.id);
@@ -163,14 +173,34 @@ export function criarPainel(api, ctx, aoFechar) {
   }
   function vaiPara(v) { cancelAnimationFrame(dyAnim); const a = dy, t0 = performance.now(); if (calmo.matches || Math.abs(v - a) < 1) return desloca(v); const f = n => { const k = Math.min(1, Math.max(0, n - t0) / 350); desloca(a + (v - a) * (1 - (1 - k) ** 3)); if (k < 1) dyAnim = requestAnimationFrame(f); }; dyAnim = requestAnimationFrame(f); }
   const sobe = () => { const l = livre(); return l.H / 2 - (l.topo + l.H - l.base) / 2; };
-  function enquadrar() {
+  function conjunto() {   // a obra inteira na parte livre da tela, na direção escolhida: é a vista do fim (e a única, sem as paradas)
     const B = ctx.def.botao, l = livre(), pe = l.H > l.W && B.posEmPe, V3 = ctx.THREE.Vector3, alvo = ctx.V(...(pe && B.alvoEmPe || B.alvo)), fora = ctx.V(...(pe || B.pos)).sub(alvo), D0 = fora.length(); fora.normalize();
     let D = D0; if (B.cabe) {   // a menor distância em que os oito cantos da obra cabem no retângulo livre
       const dir = new V3().crossVectors(new V3(0, 1, 0), fora).normalize(), cima = new V3().crossVectors(fora, dir), tv = Math.tan(ctx.camera.fov * Math.PI / 360), ly = tv * (l.H - l.topo - l.base) / l.H, lx = tv * (l.W - 20) / l.H, [x0, y0, z0, x1, y1, z1] = B.cabe; D = 12;
       for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) { const c = ctx.V(x, y, z).sub(alvo), f = c.dot(fora); D = Math.max(D, f + Math.abs(c.dot(dir)) / lx, f + Math.abs(c.dot(cima)) / ly); }
     }
-    const p = fora.multiplyScalar(D).add(alvo); ctx.voar([p.x, -p.z, p.y], [alvo.x, -alvo.z, alvo.y]);
+    const p = fora.multiplyScalar(D).add(alvo); return { p, q: alvo };
   }
+  /* ---------- a câmera que segue o trabalho ---------- */
+  const PS = ctx.def.botao.seguir, tela = ctx.renderer.domElement; let seguir = false, vez = '', voo = null, posto = null, postoEm = 0; segue.hidden = !PS;
+  const noModelo = p => { const g = api.grupo.position; return ctx.V(p[0] + g.x, -(p[2] + g.z), p[1] + g.y); };
+  function liga(v) { seguir = v; if (!v) voo = null; segue.setAttribute('aria-pressed', String(v)); }
+  /** a parada do dia: [dia em que começa, câmera, alvo e, se a tela deitada pedir outra, câmera e alvo dela], em metros do desenho da escola */
+  function parada() { const P = api.plano(), L = PS[P.id] || [], pe = innerHeight > innerWidth; if (t >= P.total) return PS.fim && { k: 'fim' + P.id + pe, p: noModelo(!pe && PS.fim[2] || PS.fim[0]), q: noModelo(!pe && PS.fim[3] || PS.fim[1]) }; let k = 0; while (k + 1 < L.length && L[k + 1][0] <= t) k++; const e = L[k]; return e && { k: P.id + k + pe, p: noModelo(!pe && e[3] || e[1]), q: noModelo(!pe && e[4] || e[2]) }; }
+  function leva(primeira) {
+    if (!seguir || !aberto || !PS) return; const c = ctx.camera, o = ctx.controls.target, e = parada(), k = e ? e.k : 'fim' + api.plano().id + (innerHeight > innerWidth), agora = performance.now(); if (k === vez) return;
+    if (posto && agora > postoEm && c.position.distanceTo(posto) > 1.5) return liga(false);   // outra coisa levou a câmera (busca, tecla): ela é de quem mexeu
+    vez = k; const d = e || conjunto(), L = d.p.distanceTo(c.position), ms = calmo.matches ? 0 : Math.min(2800, 1300 + L * 45); posto = d.p.clone(); postoEm = agora + (primeira ? 1300 : ms) + 400;
+    if (calmo.matches) { voo = null; c.position.copy(d.p); o.copy(d.q); c.lookAt(o); if (!primeira) { ctx.controls.update(); ctx.invalidar(3); ctx.invalidarSombra(); } }
+    if (primeira) return ctx.voar([d.p.x, -d.p.z, d.p.y], [d.q.x, -d.q.z, d.q.y]);   // o voo do visor: também tira a vista em corte e a direção ligada
+    if (ms) { voo = { t0: agora, ms, p0: c.position.clone(), q0: o.clone(), ...d, sobe: Math.min(5, L * .14) }; ctx.invalidar(2); }
+  }
+  function voa(agora) {   // chamado antes de cada quadro: parte e chega devagar, e sobe um pouco no meio para passar por cima da cerca e da máquina
+    if (!voo) return false; const v = voo, u = Math.min(1, Math.max(0, (agora - v.t0) / v.ms)), k = u * u * u * (u * (u * 6 - 15) + 10), c = ctx.camera, o = ctx.controls.target; c.position.lerpVectors(v.p0, v.p, k); c.position.y += v.sobe * Math.sin(Math.PI * k); o.lerpVectors(v.q0, v.q, k); c.lookAt(o); if (u >= 1) { voo = null; ctx.invalidarSombra(); ctx.invalidar(2); } return true;
+  }
+  const solta = () => { if (aberto && seguir) liga(false); }; for (const n of ['pointerdown', 'wheel']) tela.addEventListener(n, solta, { capture: true, passive: true });
+  segue.onclick = () => { if (seguir) return liga(false); liga(true); vez = ''; posto = null; leva(); };
+
   const medir = () => { if (!aberto) return; document.documentElement.style.setProperty('--prev-h', Math.round(el.offsetHeight) + 'px'); desenhar(); feito = ''; mostra(); };
   const tam = new ResizeObserver(() => { if (!aberto) return; medir(); vaiPara(sobe()); }); tam.observe(el);
 
@@ -188,16 +218,16 @@ export function criarPainel(api, ctx, aoFechar) {
     // o que foi LANÇADO (faixas e fotos do RDO) sai da cena: na tela, só o previsto
     escondi = ['rdo', 'fot'].filter(id => ctx.grupo[id] && ctx.grupo[id].visible); for (const id of escondi) ctx.esconder(id, true);
     const inf = document.getElementById('info'); if (inf) inf.hidden = true;
-    trazCanteiro(); t = 0; sel = null; nota.hidden = true; medir(); vaiPara(sobe()); enquadrar(); el.focus({ preventScroll: true });
+    trazCanteiro(); t = 0; sel = null; nota.hidden = true; medir(); vaiPara(sobe()); vez = ''; posto = null; if (PS) { liga(true); leva(true); } else { const c = conjunto(); ctx.voar([c.p.x, -c.p.z, c.p.y], [c.q.x, -c.q.z, c.q.y]); } el.focus({ preventScroll: true });
     if (!q('p .largo').offsetWidth) { falar('Cronograma da escola: não é o executado.'); nota.dataset.aviso = '1'; aviso = setTimeout(calar, 7000); }   // no celular a frase não cabe no painel
   }
   function sair() {
-    parar(); clearTimeout(aviso); aberto = false; semObra = false; sel = null; nota.hidden = true; el.hidden = true; raiz.classList.remove('prev-on'); raiz.style.removeProperty('--prev-h');
+    parar(); clearTimeout(aviso); aberto = false; liga(false); semObra = false; sel = null; nota.hidden = true; el.hidden = true; raiz.classList.remove('prev-on'); raiz.style.removeProperty('--prev-h');
     for (const id of escondi) if (!ctx.grupo[id].visible) ctx.esconder(id, false); escondi = [];
     ctx.selo(null); ctx.avisarApp({ tipo: 'previsto', on: false }); canteiro?.esconder();
   }
   function fechar() { if (!aberto) return; sair(); vaiPara(0); aoFechar(); }
   return { abrir, fechar, irPara(v) { parar(); calar(); t = v; mostra(); }, get aberto() { return aberto; }, get dia() { return t; },
-    passo: agora => !!canteiro && canteiro.passo(agora, toca), get canteiro() { return canteiro; },
-    dispor() { morto = true; if (aberto) sair(); if (canteiro) canteiro.dispor(); canteiro = null; cancelAnimationFrame(dyAnim); desloca(0); tam.disconnect(); el.remove(); st.remove(); } };
+    passo: agora => { const v = voa(agora), c = !!canteiro && canteiro.passo(agora, toca); return v || c; }, get seguindo() { return seguir; }, get voando() { return !!voo; }, get canteiro() { return canteiro; },
+    dispor() { morto = true; if (aberto) sair(); if (canteiro) canteiro.dispor(); canteiro = null; cancelAnimationFrame(dyAnim); desloca(0); for (const n of ['pointerdown', 'wheel']) tela.removeEventListener(n, solta, { capture: true }); tam.disconnect(); el.remove(); st.remove(); } };
 }
