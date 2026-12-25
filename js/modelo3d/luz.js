@@ -343,7 +343,7 @@ export function criarLonge(THREE, { saias, z, az = 0, alta = false, CID, ar, med
   const livre = (x, y) => !mundo.ocupado(x, y) && !noMedido(x, y, -6);
   const volumes = soChao ? [] : CID.levantar(THREE, { plano, ar: mundo, H: (x, y) => { const m = z(x, y); return Number.isFinite(m) ? m : H(x, y)[0]; }, livre, eixo, mata, alta });
   const arv = []; for (let i = 0; !soChao && i < 9000 && arv.length < (alta ? 420 : 40); i++) { const a = rnd() * 6.283, d = 10 + rnd() * 45, q = am[(rnd() * am.length) | 0], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (mundo.classe(x, y) === 1 || !livre(x, y) || Number.isFinite(z(x, y))) continue; arv.push({ sp: rnd() < .6 ? '_exist' : '_gen', p: [x, y, H(x, y)[0] - .1], H: 6 + rnd() * 5, cr: 2.6 + rnd() * 2, rot: rnd() * 6.28 }); }
-  return { chao, volumes, unis, arvores: arv, info: { disc: 'Ilustrativo', t: 'Arredores (ilustrativo)', rows: [['Observação', 'ruas, lotes, casas e copas desenhados só para dar contexto — não é levantamento nem projeto'], ['Relevo e ocupação', ar ? 'supostos: onde é bairro, mata ou campo segue o entorno do modelo' : 'supostos, a partir da borda do modelo']], src: 'modelo' } };
+  return { chao, volumes, unis, plano, arvores: arv, info: { disc: 'Ilustrativo', t: 'Arredores (ilustrativo)', rows: [['Observação', 'ruas, lotes, casas e copas desenhados só para dar contexto — não é levantamento nem projeto'], ['Relevo e ocupação', ar ? 'supostos: onde é bairro, mata ou campo segue o entorno do modelo' : 'supostos, a partir da borda do modelo']], src: 'modelo' } };
 }
 
 /* ---------- VISTAS: a câmera de cada vista no computador (deitada) e no celular em
