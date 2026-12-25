@@ -326,7 +326,7 @@ export function criarEdificacoes({ THREE, E, alta, rua, addInst }) {
 /* ============================================================
    DE PERTO, A PAREDE MEDIDA GANHA ACABAMENTO (com a foto do voo na cena)
    ------------------------------------------------------------
-   A foto do voo tem um palmo por ponto: a poucos metros a parede em pé é uma mancha. Entre 62 e 42 m entra por cima dela um
+   A foto do voo tem um palmo por ponto: a poucos metros a parede em pé é uma mancha. Entre 120 e 92 m entra por cima dela um
    acabamento desenhado aqui, que nasce aos poucos:
    · a PINTURA: as cores e o lugar delas são lidos da foto (até quatro tintas por parede) e desenhados de novo com contorno
      limpo; degradê e ruído viram uma tinta só, a que mais aparece; o mato que tapava a parede na foto sai. Letreiro continua
@@ -338,7 +338,7 @@ export function criarEdificacoes({ THREE, E, alta, rua, addInst }) {
    As CASAS DO FUNDO (volume suposto, sem foto) ganham parede pintada, beiral, janela e porta de uma vez, para se ler de longe.
    Volume, posição e altura são os medidos; nada disso é tocável: o toque atravessa e abre a ficha da parede.
    ============================================================ */
-const PERTO = 62, CHEIO = 42, ALCANCE = 65, LADO_AT = 1024;
+const PERTO = 120, CHEIO = 92, ALCANCE = 123, LADO_AT = 1024;
 const PAREDE_ID = /^(casa|esc|t2ncasas)_/, LETREIRO = /totem|letreiro|centro comercial|placa|cartaz|painel|bandeira/i;
 export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar, MODS }) {
   const med = GRP.med; if (!med) return null;
@@ -387,7 +387,9 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
         w.ar += ar; const P = v => [v.x * w.d[0] + v.z * w.d[1], v.y], U = i => foto ? [uv.getX(i), uv.getY(i)] : [0, 0]; w.t.push([P(A), P(B), P(C), U(a), U(b), U(c)]);
       }
     }
-    const R = [...por.values()].flat(); for (const w of R) { const S = w.t.flatMap(t => [t[0], t[1], t[2]]); w.s0 = Math.min(...S.map(p => p[0])); w.s1 = Math.max(...S.map(p => p[0])); w.y0 = Math.min(...S.map(p => p[1])); w.y1 = Math.max(...S.map(p => p[1])); }
+    // portas e janelas recuadas caem no mesmo plano: cada uma vira uma parede
+    const partes = w => { const C = []; for (const t of w.t) { let c = { b: [Math.min(t[0][0], t[1][0], t[2][0]), Math.min(t[0][1], t[1][1], t[2][1]), Math.max(t[0][0], t[1][0], t[2][0]), Math.max(t[0][1], t[1][1], t[2][1])], t: [t] }; for (let i = C.length - 1; i >= 0; i--) { const o = C[i]; if (o.b[0] <= c.b[2] + .03 && o.b[2] >= c.b[0] - .03 && o.b[1] <= c.b[3] + .03 && o.b[3] >= c.b[1] - .03) { c = { b: [Math.min(o.b[0], c.b[0]), Math.min(o.b[1], c.b[1]), Math.max(o.b[2], c.b[2]), Math.max(o.b[3], c.b[3])], t: c.t.concat(o.t) }; C.splice(i, 1); i = C.length; } } C.push(c); } return C; };
+    const R = [...por.values()].flat().flatMap(w => { if (w.muro || !w.foto || w.ar > 40 || w.t.length < 4 || w.t.length > 60) return [w]; const C = partes(w); return C.length < 2 ? [w] : C.map(c => ({ ...w, t: c.t, ar: c.t.reduce((s, q) => s + Math.abs((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0])) / 2, 0) })); }); for (const w of R) { const S = w.t.flatMap(t => [t[0], t[1], t[2]]); w.s0 = Math.min(...S.map(p => p[0])); w.s1 = Math.max(...S.map(p => p[0])); w.y0 = Math.min(...S.map(p => p[1])); w.y1 = Math.max(...S.map(p => p[1])); }
     return R;
   }
   // a cota do chão de fora, em casas de 1 m, só em volta das paredes: a porta nasce na calçada
@@ -459,13 +461,14 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
       // mancha escura: o vão é o retângulo do miolo dela
       if (ne) { const I = m.q.map(q => q % nx), J = m.q.map(q => q / nx | 0), i0 = pc(I, .03), i1 = pc(I, .97) + 1, j0 = pc(J, .03), j1 = pc(J, .97) + 1, l = (i1 - i0) * cel, h = (j1 - j0) * cel; if (l > .45 && h > .35 && l < 14 && h < 4.8 && l / h < 9 && h / l < 5 && m.n / ((i1 - i0) * (j1 - j0)) > .55) { vaos.push({ x: i0 * cel, y: j0 * cel - h0, l, h }); continue; } }
       // pintura: um quadrilátero de lados retos, se a mancha couber num; o que não cabe é borrão e some
-      if (ruim || w.muro && area(m.n) < .8) continue; const best = quadrado(m, nx, ny); if (best && best.iou > (w.muro ? .66 : .6) && best.fino * cel > .3) for (const q of best.q) if (ha[q]) novo[q] = m.c; }
+      const cz = t => t.map(v => v - lum(t)), a1 = cz(T[m.c]), a0 = cz(main); if (ruim || area(m.n) < .8 || Math.hypot(a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]) < 26 && Math.abs(c - lm) < 90) continue;   // sombra e sujeira da foto não são pintura
+      const best = quadrado(m, nx, ny); if (best && best.iou > .66 && best.fino * cel > .3) for (const q of best.q) if (ha[q]) novo[q] = m.c; }
     if (!letreiro) R.set(novo);
     // na foto, a parede em sombra vem escura e azulada: a tinta principal volta a ter corpo
     const cores = T.map(t => t.map(v => lin(papel(v)))), tinta = cores[0], WW = { o: [w.d[0] * w.s0 + w.n[0] * w.f, pe, w.d[1] * w.s0 + w.n[1] * w.f], d: w.d, n: w.n, L, H: w.y1 - pe };
     // plano recuado, do tamanho de um vão, dentro de outra parede do mesmo prédio: é a própria folha da porta ou da janela, já no lugar medido
     if (!letreiro && !w.muro && w.foto && L > .45 && L < 5.6 && H > .4 && H < 3.7 && w.ar > L * H * .8) { const m = W.find(o => o !== w && o.id === w.id && o.n[0] * w.n[0] + o.n[1] * w.n[1] > .97 && o.f - w.f > .02 && o.f - w.f < 1.1 && o.s0 < w.s0 + .1 && o.s1 > w.s1 - .1 && o.y1 > w.y1 - .05 && o.ar > w.ar * 1.5); if (m) {
-      const noPe = w.y0 - Math.max(pe, m.y0) < .55 && H > 1.7, t = lm < 95; let q, cor = [1, 1, 1], n = 1; if (noPe) { if (t) q = L < 1.5 ? Q.porta[4] : um(Q.enrolar), cor = t && L >= 1.5 ? tinta.map(v => Math.min(1, v * 1.6 + .02)) : cor; else { q = L < 1.4 ? Q.porta[1] : L < 3.2 ? Q.portao[1] : um(Q.enrolar); cor = tinta.map(v => Math.min(1, v * 1.15)); } } else { q = H < .75 && L < 1.1 ? Q.vent : janQ0(w); n = Math.max(1, Math.round(L / 2.2)); }
+      const noPe = w.y0 - Math.max(pe, m.y0) < 1.05 && H > 1.7, t = lm < 95; let q, cor = [1, 1, 1], n = 1; if (noPe) { if (t) q = L < 1.5 ? Q.porta[4] : um(Q.enrolar), cor = t && L >= 1.5 ? tinta.map(v => Math.min(1, v * 1.6 + .02)) : cor; else { q = L < 1.4 ? Q.porta[1] : L < 3.2 ? Q.portao[1] : um(Q.enrolar); cor = tinta.map(v => Math.min(1, v * 1.15)); } } else { q = H < .75 && L < 1.1 ? Q.vent : janQ0(w); n = Math.max(1, Math.round(L / 2.2)); }
       const O = { o: [w.d[0] * w.s0 + w.n[0] * w.f, w.y0, w.d[1] * w.s0 + w.n[1] * w.f], d: w.d, n: w.n }; for (let i = 0; i < n; i++) quadro(V, O, q, i * L / n, 0, L / n, H, cor, 0, .018);
       return w.v = { K, V, tl: null, cores: [tinta, tinta, tinta, tinta], sd: .1, bloco: 0, pe, cel, nx, ny, info: { id: w.id, L: +L.toFixed(1), H: +H.toFixed(1), recuado: true } }; } }
     const cheia = (x0, y0, x1, y1) => { for (let k = 0; k < 15; k++) { const x = x0 + (x1 - x0) * (k % 5) / 4, y = y0 + (y1 - y0) * (k / 5 | 0) / 2 + h0, i = Math.floor(x / cel), j = Math.floor(y / cel); if (i < 0 || j < 0 || i >= nx || j >= ny || !ha[j * nx + i]) return false; } return true; };
@@ -492,7 +495,7 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
     }
     // a pintura em pesos: cada tinta é um canal, com a borda amolecida (o contorno limpo sai no fragmento)
     const lisa = !R.some((v, q) => v && ha[q]) && !G.fica.some(v => v), tl = lisa ? null : { l: nx, a: ny, d: new Uint8Array(nx * ny * 4) };
-    if (tl) { const F = [1, 2, 3].map(c => Float32Array.from(R, (v, q) => v === c ? 1 : 0)); F.push(Float32Array.from(G.fica, v => 1 - v)); const bor = X => { const Y = X.slice(); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let s = 0, p = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= nx || v >= ny || !ha[v * nx + u]) continue; const k = (2 - Math.abs(a)) * (2 - Math.abs(b)); s += X[v * nx + u] * k; p += k; } if (p) Y[j * nx + i] = s / p; } return Y; }; F.forEach((X, c) => { const Y = bor(bor(X)); for (let q = 0; q < nx * ny; q++) tl.d[q * 4 + c] = Y[q] * 255; }); }
+    if (tl) { const F = [1, 2, 3].map(c => Float32Array.from(R, (v, q) => v === c ? 1 : 0)); F.push(Float32Array.from(G.fica, v => 1 - v)); const bor = X => { const Y = X.slice(); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let s = 0, p = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= nx || v >= ny || !ha[v * nx + u]) continue; const k = (2 - Math.abs(a)) * (2 - Math.abs(b)); s += X[v * nx + u] * k; p += k; } if (p) Y[j * nx + i] = s / p; } return Y; }; F.forEach((X, c) => { const Y = bor(X); for (let q = 0; q < nx * ny; q++) tl.d[q * 4 + c] = Y[q] * 255; }); }
     while (cores.length < 4) cores.push(tinta);
     let sd = r(); for (let k = 0; k < 40 && ((sd * 3.77) % 1) > .4; k++) sd = r();   // o barrado sorteado do bairro não entra: a cor de baixo é a da foto
     const bloco = w.muro && Math.max(...main) - Math.min(...main) < 26 && lm < 165 && ruim ? 1 : 0;
@@ -541,7 +544,7 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
       if (!L.length) return; if (fu !== assinaF) { assinaF = fu; api.fundo = casasDoFundo(); }
       if (a !== assina) { const R = await levantar(L); if (!R) return; const velhas = new Map(W.filter(w => w.v).map(w => [[w.id, w.f.toFixed(2), w.s0.toFixed(2), w.y0.toFixed(2), w.t.length].join(), w])); W = R; for (const w of W) { const o = velhas.get([w.id, w.f.toFixed(2), w.s0.toFixed(2), w.y0.toFixed(2), w.t.length].join()); if (o && o.foto === w.foto) w.v = o.v; } chao = await levantarChao(W); assina = a; vestidas = ''; olho.setScalar(1e9); }
       if (olho.distanceTo(camera.position) < 2.5) return; olho.copy(camera.position);
-      const L2 = W.filter(w => w.ar > .5 && (w.foto || w.ar > 5)).map(w => [distancia(w, olho), w]).filter(q => q[0] < ALCANCE).sort((p, q) => p[0] - q[0]).slice(0, 120).map(q => q[1]); let t0 = performance.now();
+      const L2 = W.filter(w => w.ar > .5 && (w.foto || w.ar > 5)).map(w => [distancia(w, olho), w]).filter(q => q[0] < ALCANCE).sort((p, q) => p[0] - q[0]).slice(0, 220).map(q => q[1]); let t0 = performance.now();
       for (const w of L2) if (!w.v) { vestir(w); if (performance.now() - t0 > 7) { await respira(); if (morto) return; t0 = performance.now(); } }
       const k = L2.map(w => W.indexOf(w)).sort((a, b) => a - b).join(); if (k !== vestidas) { vestidas = k; montar(L2); } imgs.clear();
     } catch (e) { console.warn('Acabamento das fachadas não montado:', e && e.message); morto = true; } finally { ocupado = false; }
