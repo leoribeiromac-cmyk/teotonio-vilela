@@ -25,7 +25,7 @@
 // v4: conjunto de ícones redesenhado + marca do app. Trocar a versão é o que
 // descarta o cache antigo — sem isso o aparelho seguiria servindo os ícones
 // e o js/ui/icones.js anteriores até a revalidação em segundo plano rodar.
-const VERSAO = 'teotonio-v73'; // v73: Modelo 3D com mata de árvores, frota de São Paulo, calçada nítida de perto, horas do dia com luz própria e postes acesos
+const VERSAO = 'teotonio-v74'; // v74: Modelo 3D com o bairro e a mata até o horizonte, abertura sem troca de cena, mata de folhas e fachadas nítidas de perto
 // As bibliotecas do vendor/ têm balde PRÓPRIO, que NÃO é descartado quando o
 // app muda de versão. Antes, cada atualização do sistema jogava fora 1,2 MB de
 // Chart.js, jsPDF, xlsx, PDF.js e fontes — e o aparelho baixava tudo de novo no
@@ -47,7 +47,7 @@ const VERSAO_PRANCHAS = 'teotonio-pranchas-v2';
 // no Alta, que não podem ser baixados de novo a cada linha de código mudada.
 // Suba este número ao REIMPORTAR um modelo (ferramentas/modelo3d-importar.py):
 // os nomes dos arquivos não mudam, e sem isso o celular segue com o modelo velho.
-const VERSAO_MODELO3D = 'teotonio-modelo3d-v4';
+const VERSAO_MODELO3D = 'teotonio-modelo3d-v5';
 const BALDES = [VERSAO, VERSAO_VENDOR, VERSAO_PRANCHAS, VERSAO_MODELO3D];
 // Quadrado de prancha: o conteúdo de cada URL nunca muda dentro de uma versão.
 // Idem os arquivos do modelo 3D — revalidar 40 arquivos em segundo plano a cada
