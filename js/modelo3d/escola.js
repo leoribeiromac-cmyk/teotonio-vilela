@@ -363,6 +363,7 @@ export async function abrir(ctx) {
     tocar: raio => api.tocar(raio),
     async botao() { if (!painel) { const m = await import(new URL('./escola-prevista.js' + ctx.versao, import.meta.url).href); painel = painel || m.criarPainel(api, ctx, assenta); } limpaFrente(true); painel.abrir(); },
     fecharBotao() { if (painel) painel.fechar(); },
+    passo: agora => !!painel && painel.passo(agora), get canteiro() { return painel && painel.canteiro; },   // o canteiro vivo do previsto (escola-canteiro.js)
     descartar() { if (painel) painel.dispor(); if (frente) frente(); desfaz(); for (const o of saem) o.visible = true; api.dispor(); },
   };
 }
