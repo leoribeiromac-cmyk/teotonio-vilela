@@ -71,9 +71,20 @@ const modulo = f => import('data:text/javascript;base64,' + fs.readFileSync(path
       for (let d = 0; d < pl.total; d++) for (const b of bits) { const L = []; for (let i = c.ini[d]; i < c.ini[d + 1]; i++) if (!(inteiro(c.a[i * 7 + 6]) & b)) L.push(N[inteiro(c.a[i * 7])]); const g = L.filter(n => /^g_/.test(n)).length, q = n => L.filter(x => x === n).length;
         if (!g || g > 40 || q('esc') > 2 || q('cacamba') > 1 || q('betoneira') > 1 || q('esc') + q('cacamba') + q('betoneira') > 4) ruim.push([d, b, g, q('esc'), q('cacamba'), q('betoneira')].join('/')); }
       ok(id + ': todo quarto de dia tem gente, e cabe nas vagas do desenho', !ruim.length, ruim.slice(0, 8)); }
+    // segurança: ninguém no raio de giro da máquina (nem no vaivém), um de prancheta por frente, fila de cones sem buraco ao lado do caminhão na rua
+    for (const id of ['sim', 'seq']) { const c = C.cen[id], X = new Map(c.extra.map(e => [e[0] + e[1], e])), giro = [], pran = [], fila = []; for (let d = 0; d + 1 < c.ini.length; d++) for (const b of [8, 16, 64, 32]) { const L = []; for (let i = c.ini[d]; i < c.ini[d + 1]; i++) { const m = inteiro(c.a[i * 7 + 6]); if (!(m & b)) L.push({ i, m, n: N[inteiro(c.a[i * 7])], x: c.a[i * 7 + 1], z: c.a[i * 7 + 3] }); }
+        const D = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), g = L.filter(a => a.n.startsWith('g_')); for (const e of L.filter(a => a.n === 'esc')) { const v = X.get(e.i + 'e'); if (v[13]) continue; const r = Math.max(v[7], v[9]) / 1e3; for (const a of g) { const t = X.get(a.i + 't'); for (const l of t ? [0, t[2] / 200, t[2] / 100] : [0]) if (D(e, { x: a.x + (t ? t[3] / 1e3 * l : 0), z: a.z + (t ? t[4] / 1e3 * l : 0) }) < r) giro.push([d, b, a.n].join('/')); } }
+        const p = g.filter(a => a.n === 'g_prancheta'); if (p.some((a, i) => p.some((q, j) => j < i && D(a, q) < 14))) pran.push(d + '/' + b);
+        const cam = L.find(a => /^(cacamba|betoneira)$/.test(a.n) && a.x < -14.4), co = L.filter(a => a.n === 'cone' && a.m & 1); if (cam && !(co.filter(q => Math.abs(q.z - cam.z) < 7 && q.x < cam.x).length > 4 && g.some(a => a.n === 'g_sinal'))) fila.push([d, b, cam.n, cam.x, cam.z, co.length].join('/')); }
+      ok(id + ': ninguém no raio da escavadeira', !giro.length, giro.slice(0, 6)); ok(id + ': um de prancheta por frente', !pran.length, pran.slice(0, 6)); ok(id + ': caminhão na rua, fila de cones e sinaleiro', !fila.length, fila.slice(0, 6)); }
     // concreto só chega em dia de concreto, e quem escava só está onde há escavação, demolição ou reaterro
     const tem = (id, d, n) => { const c = C.cen[id]; for (let i = c.ini[d]; i < c.ini[d + 1]; i++) if (N[inteiro(c.a[i * 7])] === n) return true; return false; }, dia = a => A.B[a].es;
     ok('escavadeira na escavação do muro D, betoneira na concretagem', [0, 1, 2, 3, 4].some(k => tem('sim', dia('A05') + k, 'esc')) && Array.from({ length: 86 }, (_, d) => d).some(d => tem('sim', d, 'betoneira'))); }
+
+  // a câmera que segue nunca chega a menos de 12 m de máquina ou caminhão, em pé e deitada
+  { const C = bin('escola/canteiro.bin'), S = JSON.parse(fs.readFileSync(path.join(DIR, 'modulos.json'), 'utf8')), L = JSON.stringify(S).includes('seguir') && (function acha(o) { if (!o || typeof o !== 'object') return null; if (o.seguir) return o.seguir; for (const v of Object.values(o)) { const r = acha(v); if (r) return r; } return null; })(S), ruim = [];
+    for (const id of ['sim', 'seq']) { const c = C.cen[id]; for (let d = 0; d + 1 < c.ini.length; d++) { let k = 0; while (k + 1 < L[id].length && L[id][k + 1][0] <= d) k++; const e = L[id][k]; for (let i = c.ini[d]; i < c.ini[d + 1]; i++) if (/^(esc|cacamba|betoneira)$/.test(C.nomes[Math.round(c.a[i * 7] * 1000)])) for (const p of [e[1], e[3] || e[1]]) { const D = Math.hypot(c.a[i * 7 + 1] - p[0], c.a[i * 7 + 2] + 1.5 - p[1], c.a[i * 7 + 3] - p[2]); if (D < 12) ruim.push([id, d, D.toFixed(1)].join('/')); } } }
+    ok('a câmera que segue fica a 12 m ou mais de máquina e caminhão', !ruim.length, ruim.slice(0, 8)); }
 
   console.log('\nENTORNO MEDIDO');
   const R = JSON.parse(fs.readFileSync(path.join(DIR, 'entorno-real/real.json'), 'utf8'));

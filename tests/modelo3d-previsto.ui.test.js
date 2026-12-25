@@ -64,9 +64,11 @@ async function visor(b, base) {
   ok('o painel é baixo (até 28% da tela, também na altura que o 3D tem dentro do app)', m.h <= .28 && m.px <= .28 * 496 && m.cabe, m);
   ok('alvos de 44 px e letra de 12,5 px ou mais', m.alvo >= 44 && m.letra >= 12.5, m);
   await E(() => { window.__pause = false; }); await espera(() => !window.__rdo.voando, 20000); await E(() => { window.__pause = true; });
-  const cab = await E(() => { const c = window.__dbg.camera, V = window.__dbg.THREE.Vector3, P = document.getElementById('previsto').getBoundingClientRect().top, T = document.getElementById('titleblock').getBoundingClientRect().bottom; c.updateMatrixWorld(); const [x0, y0, z0, x1, y1, z1] = window.__mods.lista.find(e => e.def.id === 'escola').def.botao.cabe, r = [];
-    for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) { const q = new V(x, z, -y).project(c); r.push([(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]); } return { ok: r.every(q => q[0] >= 0 && q[0] <= innerWidth && q[1] >= T - 1 && q[1] <= P + 1), r, T, P }; });
-  ok('a obra inteira cabe entre o título e o painel', cab.ok, cab);
+  // a câmera abre perto do trabalho do dia, com a gente na parte livre da tela; a obra inteira é a vista do fim
+  const naTela = () => E(() => { const c = window.__dbg.camera, V = window.__dbg.THREE.Vector3, e = window.__mods.lista.find(e => e.def.id === 'escola').api, g = e.escola.grupo.position, P = document.getElementById('previsto').getBoundingClientRect().top, T = document.getElementById('titleblock').getBoundingClientRect().bottom; c.updateMatrixWorld(); const L = e.canteiro.estado.lugares.map(p => { const v = new V(p[0] + g.x, p[1] + g.y + 1, p[2] + g.z), d = v.distanceTo(c.position), q = v.project(c); return { d, x: (q.x + 1) / 2 * innerWidth, y: (1 - q.y) / 2 * innerHeight, z: q.z }; }).filter(q => q.z < 1 && q.x > 0 && q.x < innerWidth && q.y > T && q.y < P);
+    return { n: L.length, perto: Math.min(...L.map(q => q.d)), maq: Math.min(99, ...e.canteiro.estado.frota.map(m => c.position.distanceTo(new V(m[0] + g.x, m[1] + g.y + 1.5, m[2] + g.z)))) }; });
+  await espera(() => { const c = window.__mods.lista.find(e => e.def.id === 'escola').api.canteiro; return c && c.estado.gente > 0; }, 30000); const vista0 = await naTela();
+  ok('abre a menos de 30 m da frente do dia, com a gente acima do painel', vista0.n >= 4 && vista0.perto > 8 && vista0.perto < 30, vista0);
   ok('o que o RDO lançou sai da cena, e as árvores da frente da obra também', !s.rdo && !s.fot && await pecas() < cheias, [s, cheias, await pecas()]);
   const semFrente = await pecas(); await E(() => { const c = window.__dbg.camera; window.__era = c.position.clone(); c.position.y += 60; }); const deLonge = await pecas(); await E(() => window.__dbg.camera.position.copy(window.__era));
   ok('…e a árvore tirada não volta quando a câmera anda', deLonge === semFrente, [semFrente, deLonge]);
@@ -97,11 +99,13 @@ async function visor(b, base) {
 
   console.log('\n── o canteiro vivo ──');
   ok('é baixado com o painel e aparece no dia', await espera(() => { const c = window.__mods.lista.find(e => e.def.id === 'escola').api.canteiro; return c && c.estado.ligado && c.estado.gente > 0; }));
-  const todos = await E(() => { const e = window.__mods.lista.find(e => e.def.id === 'escola').api, a = e.escola, c = e.canteiro, r = { vazio: [], pista: [], afunda: [], ch: 0, tri: 0, dias: 0 }, era = a.dia; window.__goto([-187, 288, 10], [-180, 300, 8]);
+  const todos = await E(() => { const e = window.__mods.lista.find(e => e.def.id === 'escola').api, a = e.escola, c = e.canteiro, r = { vazio: [], pista: [], afunda: [], ar: [], ch: 0, tri: 0, dias: 0 }, era = a.dia; window.__goto([-187, 288, 10], [-180, 300, 8]);
     for (const cen of ['seq', 'sim']) { a.trocarCenario(cen); for (let d = 0; d < a.plano().total; d++) for (const q of [.1, .6]) { a.mostrarDia(d + q); c.dia(d + q); const s = c.estado, k = cen + ' ' + (d + q); r.dias++; if (!s.gente) r.vazio.push(k); if (s.naPista) r.pista.push(k);
-      if (s.lugares.some(p => p[1] - c.alt(p[0], p[2]) < -.3)) r.afunda.push(k); let ch = 0, t = 0; c.grupo.traverse(o => { if (o.isMesh && o.visible) { ch++; t += o.geometry.index.count / 3 * (o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1); } }); r.ch = Math.max(r.ch, ch); r.tri = Math.max(r.tri, t); } }
+      if (s.lugares.some(p => p[1] - c.alt(p[0], p[2]) < -.3)) r.afunda.push(k); 
+      for (const p of s.lugares) if (!p[3] && Math.abs(p[1] - c.alt(p[0], p[2])) > .25) { a.grupo.updateMatrixWorld(true); const G = a.grupo.position, T = window.__dbg.THREE, h = new T.Raycaster(new T.Vector3(p[0] + G.x, p[1] + G.y + 1.7, p[2] + G.z), new T.Vector3(0, -1, 0)).intersectObject(a.grupo, true).find(q => { for (let v = q.object; v; v = v.parent) if (!v.visible) return false; return true; }), folga = h ? h.distance - 1.7 : 9; if (folga > .3 || folga < -.3) r.ar.push(k + ' ' + p.slice(0, 3).map(v => v.toFixed(1)) + ' ' + folga.toFixed(2)); }   // fora do que o chão conta (laje, muro): vale a peça desenhada debaixo do pé
+      let ch = 0, t = 0; c.grupo.traverse(o => { if (o.isMesh && o.visible) { ch++; t += o.geometry.index.count / 3 * (o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1); } }); r.ch = Math.max(r.ch, ch); r.tri = Math.max(r.tri, t); } }
     a.mostrarDia(era); c.dia(era); return r; });
-  ok('todo dia dos dois cenários tem gente', todos.dias === 430 && !todos.vazio.length, todos); ok('ninguém na faixa aberta ao trânsito', !todos.pista.length, todos.pista); ok('ninguém enterrado no chão do dia', !todos.afunda.length, todos.afunda);
+  ok('todo dia dos dois cenários tem gente', todos.dias === 430 && !todos.vazio.length, todos); ok('ninguém na faixa aberta ao trânsito', !todos.pista.length, todos.pista); ok('ninguém enterrado no chão do dia', !todos.afunda.length, todos.afunda); ok('fora do andaime, ninguém no ar', !todos.ar.length, todos.ar);
   ok('até 20 chamadas (contando a sombra) e 120 mil triângulos', todos.ch * 2 <= 20 && todos.tri < 120000, [todos.ch, todos.tri]);
   await vai(46); const quadro = await E(() => window.__rdo.quadro().chamadas); ok('o quadro inteiro com o canteiro continua com menos de 1.000 chamadas', quadro < 1000, quadro);
   ok('o toque atravessa: nada do canteiro entra no raio', await E(() => { let n = 0; const r = new window.__dbg.THREE.Raycaster(); r.set(new window.__dbg.THREE.Vector3(-187, 60, 300), new window.__dbg.THREE.Vector3(0, -1, 0)); n = r.intersectObject(window.__mods.lista.find(e => e.def.id === 'escola').api.canteiro.grupo, true).length; return n === 0; }));
@@ -110,6 +114,23 @@ async function visor(b, base) {
     cam.position.y += 300; c.passo(t + 200, false); r.push(c.passo(t + 250, false)); b.setAttribute('aria-pressed', era); cam.position.copy(p); c.passo(t + 300, false); return r.join(); });
   ok('só pede quadro com o Movimento ligado e a câmera perto', mexe === 'false,true,true,true,false', mexe);
   await foto('canteiro');
+
+  console.log('\n── seguir a obra ──');
+  const seg = () => E(() => { const b = document.querySelector('#previsto .segue'), r = b.getBoundingClientRect(), c = window.__dbg.camera.position; return { on: b.getAttribute('aria-pressed'), w: r.width, h: r.height, txt: b.querySelector('span').offsetWidth > 0, svg: !!b.querySelector('svg'), cam: [c.x, c.y, c.z] }; });
+  const longe = (a, b) => Math.hypot(...a.cam.map((v, i) => v - b.cam[i])), pousa = async () => { await E(() => { window.__pause = false; }); await pausa(300); await espera(() => { return !document.querySelector('#previsto .segue').dataset.voo && !window.__rdo.voando; }, 30000); await pausa(300); };
+  await E(() => { const b = document.querySelector('#previsto .segue'); if (b.getAttribute('aria-pressed') === 'true') b.click(); b.click(); }); await vai(1); await pousa(); let g0 = await seg();
+  ok('o botão é de 44 px, com ícone em traço e estado', g0.on === 'true' && g0.w >= 44 && g0.h >= 44 && g0.svg, g0);
+  await vai(34); await pousa(); let g1 = await seg(); const cava = await naTela(); ok('arrastar a régua leva a câmera à frente do dia', g1.on === 'true' && longe(g0, g1) > 5, [g0, g1]); ok('…a 12 m ou mais de caminhão e máquina', cava.maq >= 12, cava);
+  const rep = await E(async () => { const m = document.getElementById('movBtn'), era = m.getAttribute('aria-pressed'); if (era === 'true') m.click(); const r = window.__dbg.renderer.info.render; await new Promise(q => setTimeout(q, 1500)); const a = r.frame; await new Promise(q => setTimeout(q, 1500)); const b = r.frame; if (era === 'true') m.click(); return b - a; }); ok('parada, não pede quadro nenhum', rep === 0, rep);
+  const vp = p.viewportSize ? p.viewportSize() : p.viewport(), giro = v => p.setViewportSize ? p.setViewportSize(v) : p.setViewport({ ...vp, ...v }); await giro({ width: 780, height: 360 }); await pausa(600); await pousa(); const gd = await seg(); await giro({ width: vp.width, height: vp.height }); await pausa(600); await pousa(); const gv = await seg();
+  ok('girar a tela não solta a câmera, e ela volta ao mesmo lugar', gd.on === 'true' && gv.on === 'true' && longe(g1, gv) < 1, [g1, gd, gv]);
+  const tela = await E(() => { const r = window.__dbg.renderer.domElement.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * .4]; }); await p.mouse.move(...tela); await p.mouse.down(); await p.mouse.move(tela[0] + 25, tela[1] + 6, { steps: 3 }); await p.mouse.up(); await pausa(900); const g2 = await seg();
+  ok('um toque no 3D solta a câmera, e o botão passa a dizer "Seguir a obra"', g2.on === 'false' && g2.txt, g2);
+  await vai(56); await pausa(1200); const g3 = await seg(); ok('…e ela não volta sozinha quando o dia muda', g3.on === 'false' && longe(g2, g3) < 2, [g2, g3]);
+  await E(() => document.querySelector('#previsto .segue').click()); await pousa(); const g4 = await seg(); ok('o botão liga de novo e leva à frente do dia', g4.on === 'true' && longe(g3, g4) > 5, [g3, g4]);
+  await vai(999); await pousa(); const fim = await E(() => { const c = window.__dbg.camera, V = window.__dbg.THREE.Vector3, g = window.__mods.lista.find(e => e.def.id === 'escola').api.escola.grupo.position, P = document.getElementById('previsto').getBoundingClientRect().top; c.updateMatrixWorld(); return [[-13, 5.5, 0], [-9, 8, 6], [-9, 8, -8]].every(p => { const q = new V(p[0] + g.x, p[1] + g.y, p[2] + g.z).project(c); return Math.abs(q.x) < 1 && q.y < 1 && (1 - q.y) / 2 * innerHeight < P; }); }); ok('no fim, a vista do conjunto, com a escada e os muros', fim);
+  const calma = await E(() => { const J = window.__mods.lista.find(e => e.def.id === 'escola').def.botao.seguir, P = { sim: 86, seq: 129 }; return ['sim', 'seq'].every(c => { const L = J[c]; return L[0][0] === 0 && L.length <= 14 && L.every((e, i) => e[0] < P[c] && (!i || e[0] > L[i - 1][0])); }) && J.sim.length <= 10; }); ok('poucas paradas, em ordem, nos dois cenários', calma);
+  await vai(46); await E(() => { window.__pause = true; });
 
   console.log('\n── a imagem e o vídeo ──');
   await vai(60); s = await est(); await E(() => { window.__escrito = []; });

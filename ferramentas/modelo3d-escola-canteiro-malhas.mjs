@@ -23,7 +23,7 @@ const CORTE = [[0, 0, 324, 164, 0, 0], [608, 520, 88, 88, 330, 0], [0, 740, 66, 
 const uvNova = (u, v) => { const x = u * 1024, y = v * 896; for (const [a, b, w, h, X, Y] of CORTE) if (x >= a - 1 && x <= a + w + 1 && y >= b - 1 && y <= b + h + 1) return [(X + lim(x - a, .5, w - .5)) / 512, (Y + lim(y - b, .5, h - .5)) / 256]; return [500 / 512, 250 / 256]; };
 
 /* rug = rugosidade; as de textura (16 concreto e bloco, 17 madeira, 10 brita, 21 terra) entram pela cor média */
-const TERRA = [.40, .165, .075], AREIA = [.52, .40, .25], BRITA = [.30, .295, .28];
+const TERRA = [.325, .200, .130], AREIA = [.52, .40, .25], BRITA = [.30, .295, .28];
 function corDe(m, c, nome) { const L = [0, 1, 2].map(k => (c[k] / 255) ** 2); if (m === 21) return (nome === 'areia' ? AREIA : TERRA).map((v, k) => v * (nome === 'areia' ? 1 : Math.sqrt(L[k]))); if (m === 10) return BRITA.slice(); if (m === 14) return [.012, .016, .020]; if (m === 16) return L.map(v => v * .95); return L; }
 const rugDe = m => m === 14 ? .12 : m === 22 ? .5 : m === 15 ? .62 : m === 19 ? .7 : m === 25 || m === 27 ? .45 : .92;
 
@@ -36,7 +36,9 @@ export async function malhas({ de, obra, cens, VJ, THREE }) {
   const geo = nome => { const it = VJ.itens[nome], { nv, nt, e } = it; let o = it.o; const a = new Int16Array(B, o, nv * 4); o += nv * 8; const p = new Int16Array(B, o, nv * 2), pu = new Uint16Array(B, o, nv * 2); o += nv * 4; if (it.m) o += nv * 6; let w = null, jo = null, pe = null; if (it.w) { w = new Int8Array(B.slice(o, o + nv * 4)); o += nv * 4; } if (it.s) { jo = new Uint8Array(B.slice(o, o + nv * 4)); o += nv * 4; pe = new Uint8Array(B.slice(o, o + nv * 4)); o += nv * 8; } const I = new Uint16Array(B.slice(o, o + nt * 6)); o += nt * 6; const nn = new Int8Array(B, o, nv * 3); o += nv * 3; const c = new Uint8Array(B.slice(o, o + nv * 4));
     const P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), M = new Float32Array(nv), U = new Float32Array(nv * 2); for (let i = 0; i < nv; i++) { for (let k = 0; k < 3; k++) { P[i * 3 + k] = a[i * 4 + k] / e; N[i * 4 + k] = nn[i * 3 + k]; } const m = M[i] = a[i * 4 + 3], at = it.a && (m === 25 || m === 27); U[i * 2] = at ? pu[i * 2] / 65535 : p[i * 2] / 64; U[i * 2 + 1] = at ? pu[i * 2 + 1] / 65535 : p[i * 2 + 1] / 64; if (it.s) { M[i] = 26; U[i * 2] = pu[i * 2] / 20000; U[i * 2 + 1] = m; } }
     const g = new THREE.BufferGeometry(), at = (n, v, k, q) => g.setAttribute(n, new THREE.BufferAttribute(v, k, q)); at('position', P, 3); at('normal', N, 4, true); at('aM', M, 1); at('aC', c, 4, true); at('aP', U, 2); if (w) at('aW', w, 4); if (jo) { at('aJ', jo, 4); at('aS', pe, 4, true); at('aT', new Uint16Array(nv * 2), 2, true); } g.setIndex(new THREE.BufferAttribute(I, 1));
-    if (it.s) epi(THREE, g); if (nome === 'esc0' && maquina) maquina(THREE, g); if (/^(betoneira|cacamba)/.test(nome)) suaviza(g); return g; };
+    if (it.s) epi(THREE, g); if (nome === 'esc0' && maquina) maquina(THREE, g); if (/^(betoneira|cacamba)/.test(nome)) suaviza(g);
+    if (/^cacamba/.test(nome)) { const p = g.attributes.position; for (let i = 0; i < nv; i++) if (w && w[i * 4 + 2] === 2) { const x = p.getX(i), z = p.getZ(i), b = lim((1.12 - Math.abs(z)) * 2.2) * lim((x + 4.1) * 1.4) * lim((1.58 - x) * 1.4); p.setY(i, p.getY(i) + b * (.16 * Math.sin(x * 3.1 + z * 2.3) + .13 * Math.sin(x * 5.3 - z * 6.1) + .10 * Math.cos(z * 9 + x * 2))); } }   // terra jogada pela concha: monte, não tapete
+    return g; };
 
   /* uma malha pronta: mm, normal, cor (raiz, com o escuro de ambiente dentro), osso, roda e, quando há, uv */
   function malha(nome, { pele, suave = 0 } = {}) {
@@ -54,7 +56,7 @@ export async function malhas({ de, obra, cens, VJ, THREE }) {
     if (pele) { r.j = u8(col(4, (q, k) => q.j[k])); r.s = u8(col(4, (q, k) => q.s[k])); } if (W) { r.b = u8(col(1, q => q.osso)); } if (K.some(q => q.t)) r.uv = mm(Int32Array.from({ length: n * 2 }, (_, i) => K[ord[i >> 1]].t ? K[ord[i >> 1]].uv[i & 1] : -1), 2);
     return r; }
 
-  const ML = { gente: malha('gob0', { pele: 1, suave: .35 }), gente1: malha('gob1', { pele: 1, suave: .35 }), esc: malha('esc0', { suave: .8 }), esc1: malha('esc1'), cacamba: malha('cacamba1'), betoneira: malha('betoneira1') }; for (const n of FERR) ML['ft_' + n] = malha('ft_' + n); for (const n of PECAS) ML[n] = malha(n);
+  const ML = { gente: malha('gob0', { pele: 1, suave: .35 }), gente1: malha('gob1', { pele: 1, suave: .35 }), esc: malha('esc0', { suave: .8 }), esc1: malha('esc1'), cacamba: malha('cacamba1', { suave: .62 }), betoneira: malha('betoneira1', { suave: .62 }) }; for (const n of FERR) ML['ft_' + n] = malha('ft_' + n); for (const n of PECAS) ML[n] = malha(n);
 
   /* ---------- movimentos: 19 ossos, giro (quatro) + lugar (três) ---------- */
   const MV = VJ.mov, nb = MV.nb, q16 = (() => { const b = zlib.gunzipSync(Buffer.from(MV.b, 'base64')); return new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); })(), linhas = [], mov = {};
@@ -65,7 +67,7 @@ export async function malhas({ de, obra, cens, VJ, THREE }) {
   const NOMES = ['', ...Object.keys(MV.d).map(n => 'g_' + n), ...PECAS, 'container2', 'esc', 'cacamba', 'betoneira'], cen = {};
   for (const { cen: id, dias } of cens) { const A = [], ini = [0], extra = [], guarda = []; dias.forEach((d, k) => { for (const a of d.out) { const n = NOMES.indexOf(a.n); if (n < 1) throw new Error('sem malha: ' + a.n); const L = [n, ...[a.x, a.y, a.z].map(v => Math.round(v * 1000)), Math.round(Math.atan2(-a.f[2], a.f[0]) * 1000), Math.round((a.s || 0) * 1000), (a.fita ? 1 : 0) | (/^(A02|A05|A08|A09|A10|A14|A19|A20|A22|A26|A30|espera)/.test(a.id) ? 2 : 0) | (a.solo ? 4 : 0) | (a.nao || 0)]; A.push(...L);
       const i = A.length / 7 - 1; if (a.tr) extra.push([i, 't', Math.round(a.tr.L * 100), Math.round(a.tr.dx * 1e3), Math.round(a.tr.dz * 1e3), a.tr.ys.map(v => Math.round((v - a.y) * 100))]); if (a.and) extra.push([i, 'a', Math.round(a.and * 100)]); if (a.n === 'esc') extra.push([i, 'e', ...[...a.f0, ...a.nr, a.rd, a.yd, a.rt, a.yt, a.sw0, a.dg].map(v => Math.round(v * 1000)), a.para ? 1 : 0, a.cam && !a.cam.lote || a.cam && a.cam.n ? 1 : 0]); if (/^(cacamba|betoneira)$/.test(a.n)) extra.push([i, 'c', Math.round(a.f[1] / 6 * 1000)]); }
-      ini.push(A.length / 7); for (const g of d.guarda || []) guarda.push([k, ...[...g.a, ...g.b].map(v => Math.round(v * 100))]); });
+      ini.push(A.length / 7); for (const g of d.guarda || []) guarda.push([k, ...[...g.a, ...g.b].map(v => Math.round(v * 100)), (g.garra ? 1 : 0) | (g.nao || 0)]); });
     const n = A.length / 7; cen[id] = { n, ini, a: mm(Int32Array.from(A), 7), extra, guarda }; }
 
   const root = { v: 1, nomes: NOMES, ex: VJ.ex, tb: VJ.tb, nb, mov, pose: mm(pose, nb * 7), malhas: ML, cen }, b = m3dp(root), alvo = path.join(obra, 'escola/canteiro.bin'); fs.writeFileSync(alvo, b);
