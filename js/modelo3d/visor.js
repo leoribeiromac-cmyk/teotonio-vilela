@@ -1869,14 +1869,28 @@ function fundoReal(on) { FUNDO_REAL = on; const v = !on; if (LONGE && LONGE.chao
    medido: somem com ela em "Só o projeto". */
 let FUNDO = null, fundoVez = 0;
 async function povoaFundo(on) {
-  const vez = ++fundoVez; if (FUNDO) { MODS_TIRA(FUNDO.grupo); FUNDO.dispor(); FUNDO = null; } if (!on || !LONGE || !LONGE.unis) return;   // sem o terreno de longe ainda: porLonge chama de novo
+  const vez = ++fundoVez; if (FUNDO) { MODS_TIRA(FUNDO.grupo); FUNDO.dispor(); FUNDO = null; $('ilusAviso').textContent = 'Arredores: ilustrativos'; } if (!on || !LONGE || !LONGE.unis) return;   // sem o terreno de longe ainda: porLonge chama de novo
   try {
     const eixo = AXES.flatMap(k => { const L = []; for (let m = ALN[k].m0; m <= ALN[k].m1; m += 20) { const q = ALN[k].pos(m); L.push([q[0], q[1]]); } return L; }), ar = CID.arredorDe(await ARREDOR, () => 0, () => false);
     const F = await CID.povoarFundo(THREE, { grupo: GRP.med, eixo, obra: OBRA_ID, plano: LONGE.plano, unis: LONGE.unis, ar, modelo: MODELO, mata: LONGE.mata, alta: Q_ALTA, vive: () => vez === fundoVez });
     if (!F) return; if (vez !== fundoVez) return F.dispor(); FUNDO = F; GRP.med.add(F.grupo); for (const m of [...F.grupo.children]) { addInst('med', m, new Array(m.count).fill(F.info), false); F.grupo.add(m); }
-    for (const g of GRP.med.children) if (g.userData.api) g.userData.api.esconder(['FU-B']);   // as poucas caixas soltas que seguravam o lugar do bairro
-    window.__fundo = { casas: F.casas, copas: F.copas, malhas: F.grupo.children.length, foto: F.foto, mapa: F.mapa }; $('ilusAviso').textContent = F.foto ? 'Fundo: estimado pela foto aérea' : 'Fundo: estimado'; invalidar(3); invalidarSombra();
+    podaTerreno(); for (const g of GRP.med.children) if (g.userData.api) g.userData.api.esconder(['FU-B']);   // as poucas caixas soltas que seguravam o lugar do bairro
+    window.__fundo = { poda: window.__podaTerreno, casas: F.casas, copas: F.copas, malhas: F.grupo.children.length, foto: F.foto, mapa: F.mapa }; $('ilusAviso').textContent = F.foto ? 'Fundo: estimado pela foto aérea' : 'Fundo: estimado'; invalidar(3); invalidarSombra();
   } catch (e) { console.warn('Bairro do fundo não montado:', e && e.message); }
+}
+/* O terreno do modelo que o levantamento cobre era mandado à placa inteiro para ser descartado ponto a ponto (60 mil triângulos por
+   quadro). Só no instante de desenhar ele usa a lista dos que ainda aparecem: toque, seção e cota continuam lendo a malha inteira. */
+let podaDe = null, podaEm = 0;
+function podaTerreno() {
+  const t = MASCARA.mEnt.value, I = t.image, c = MASCARA.cEnt.value; if (t === podaDe) return; podaDe = t;
+  const tem = (x, z) => { const u = Math.floor((x - c.x) / c.z * I.width), v = Math.floor((c.y - z) / c.w * I.height); return u > 0 && v > 0 && u < I.width - 1 && v < I.height - 1 && I.data[v * I.width + u] > 127; };
+  let tirados = 0; for (const m of GRP.ter.children) { if (m.name !== 'terreno' || !m.isMesh || !m.geometry.index) continue; const g = m.geometry, X = g.index.array, P = g.attributes.position.array, S = []; m.updateMatrixWorld(); const e = m.matrixWorld.elements;
+    for (let i = 0; i + 2 < X.length; i += 3) { const [a, b, d] = [X[i], X[i + 1], X[i + 2]].map(k => [P[k * 3] + e[12], P[k * 3 + 2] + e[14]]), n = Math.max(2, Math.min(40, Math.ceil(Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(d[0] - b[0], d[1] - b[1]), Math.hypot(a[0] - d[0], a[1] - d[1])) / .8))); let cob = true;
+      for (let j = 0; j <= n && cob; j++) for (let k = 0; k <= n - j; k++) { const s = j / n, q = k / n; if (!tem(a[0] + (b[0] - a[0]) * s + (d[0] - a[0]) * q, a[1] + (b[1] - a[1]) * s + (d[1] - a[1]) * q)) { cob = false; break; } } if (!cob) S.push(X[i], X[i + 1], X[i + 2]); }
+    const inteiro = g.index, curto = S.length < X.length ? new THREE.BufferAttribute(new X.constructor(S), 1) : null; tirados += (X.length - S.length) / 3;
+    const antes = () => { if (MASCARA.mEnt.value !== podaDe) { clearTimeout(podaEm); podaEm = setTimeout(() => { podaTerreno(); invalidar(2); }, 0); return; } if (curto) g.index = curto; }, volta = () => { g.index = inteiro; };
+    m.onBeforeRender = antes; m.onAfterRender = volta; m.onBeforeShadow = antes; m.onAfterShadow = volta; }
+  window.__podaTerreno = tirados;
 }
 const MODS_TIRA = g => { for (let i = pickables.length - 1; i >= 0; i--) if (pickables[i].parent === g) pickables.splice(i, 1); };
 async function porLonge(saias, extra) {
