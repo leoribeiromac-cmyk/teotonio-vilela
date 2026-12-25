@@ -630,7 +630,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   }
   function camadasVisiveis() {
     const des = ESTADOS[estado || 'projeto'].filter(c => !(estado === 'voo' && c === 'avenida' && !camadas.chao_voo) && !(!estado && opcoes.camadas?.includes(c))); vis = c => querC[c] !== false && !des.includes(c); for (const c in camadas) camadas[c].visible = vis(c);
-    U.uContV.value.set(estado === 'voo' ? 0 : .42, estado === 'voo' ? .42 : 0, 0, 0); const t = Object.keys(camadas).map(c => vis(c) ? 1 : 0).join(''), m = junta && t !== visTxt; visTxt = t; return m;
+    U.uContV.value.set(estado === 'voo' ? 0 : .57, estado === 'voo' ? .57 : 0, 0, 0); const t = Object.keys(camadas).map(c => vis(c) ? 1 : 0).join(''), m = junta && t !== visTxt; visTxt = t; return m;
   }
   // o que pode ficar ou sair com a obra (`conf.a` = esmaece): sai da cena e volta como volume claro e translúcido, numa malha à parte, com a profundidade
   // desenhada antes para as faces de trás não se somarem. A copa usa o recorte da folha
