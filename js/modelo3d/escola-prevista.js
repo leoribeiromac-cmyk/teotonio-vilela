@@ -47,9 +47,9 @@ const CSS = `
 #previsto .tira i::after{content:"";position:absolute;left:-4px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--panel-solid)}
 #previsto .tira input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 #previsto .tira:focus-within:has(:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
-#previsto .faz{grid-area:f;position:relative;border:0;background:transparent;padding:0 2px;height:28px;min-width:0;display:flex;align-items:center;gap:6px;font-size:13px;text-align:left}
+#previsto .faz{grid-area:f;position:relative;border:0;background:transparent;padding:0 2px;height:32px;min-width:0;display:flex;align-items:center;gap:6px;font-size:13px;text-align:left}
 #previsto .faz::after{content:"";position:absolute;inset:-2px 0 -14px}
-#previsto .faz span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#previsto .faz span{min-width:0;line-height:16px;text-wrap:balance}
 #previsto i.c{width:10px;height:10px;border-radius:2px;flex:0 0 auto}
 #previsto .faz em{font-style:normal;color:var(--muted);flex:0 0 auto;margin-left:auto}
 #previsto .cen{grid-area:c;display:flex}
@@ -77,7 +77,7 @@ const CSS = `
 @media (max-width:760px){.prev-on #info{bottom:calc(var(--prev-h,140px) + 70px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:411px){#previsto .quando strong{font-size:19px}#previsto .cen button{min-width:62px;padding:0 5px}}
 @media (max-width:379px){#previsto .quando strong{font-size:18px}#previsto .quando strong small,#previsto .quando p span{display:none}#previsto .cen button{min-width:60px;padding:0 4px}}
-@media (min-width:860px){#previsto{padding:6px 12px 4px;column-gap:12px}#previsto .largo{display:inline}#previsto .curto{display:none}#previsto .quando strong{font-size:24px;line-height:27px}#previsto .cen button{padding:0 12px}#previsto .faz{font-size:14px}}
+@media (min-width:860px){#previsto{padding:6px 12px 4px;column-gap:12px}#previsto .largo{display:inline}#previsto .curto{display:none}#previsto .quando strong{font-size:24px;line-height:27px}#previsto .cen button{padding:0 12px}#previsto .faz{font-size:14px;height:28px}}
 @media (max-height:400px){#previsto .faz{display:none}}
 @media (max-height:400px) and (min-width:560px){#previsto{grid-template-columns:44px auto minmax(0,1fr) auto 44px;grid-template-areas:"p q t c x";max-width:none}#previsto .largo{display:none}#previsto .curto{display:inline}#previsto .quando strong{font-size:19px}#previsto .cen button{padding:0 6px}}`;
 const TOCA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>', SEGUE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM15 10.5l6-3.5v10l-6-3.5"/></svg>', PARA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>';
@@ -131,8 +131,8 @@ export function criarPainel(api, ctx, aoFechar) {
     const L = api.fazendo().sort((a, b) => b.es - a.es), ch = L.map(a => a.id).join() + fim + grava; if (ch === feito) return; feito = ch;
     if (grava) return faz.replaceChildren(no('span', '', 'Gravando o vídeo do previsto: espere chegar ao fim'));
     if (!L.length) return faz.replaceChildren(no('span', '', fim ? 'Obra pronta, pelo previsto' : 'Nada em andamento neste dia'));
-    const N = el.clientWidth > 620 ? 2 : 1, nos = []; L.forEach((a, i) => { const c = no('i', 'c'); c.style.background = cor[a.frente] || '#888'; nos.push(c); if (i < N) nos.push(no('span', '', a.nome)); });
-    faz.replaceChildren(...nos); if (L.length > N) faz.append(no('em', '', '+' + (L.length - N)));
+    // o serviço principal por inteiro (até duas linhas); os outros são só a conta, e a lista sai no toque
+    const c0 = no('i', 'c'); c0.style.background = cor[L[0].frente] || '#888'; faz.replaceChildren(c0, no('span', '', L[0].nome)); if (L.length > 1) faz.append(no('em', '', '+' + (L.length - 1)));
   }
   faz.onclick = () => { if (!nota.hidden && !sel && !nota.dataset.aviso) return calar(); if (sel) { sel = null; desenhar(); } const L = api.fazendo().sort((a, b) => b.es - a.es); if (L.length) falar(...L.map(ficha)); };
 
@@ -141,10 +141,10 @@ export function criarPainel(api, ctx, aoFechar) {
     toca = false; cancelAnimationFrame(quadro); clearTimeout(fimGrava); play.innerHTML = TOCA; play.setAttribute('aria-label', 'Tocar');
     if (grava) { grava = false; feito = ''; el.classList.remove('grava'); ctx.gravador.fim(false); }
   }
-  // 1,6 dia por segundo: os 86 dias em menos de um minuto. O chão é refeito a cada passo, então no máximo 12 passos por segundo
+  // 1,6 dia por segundo: os 86 dias em cerca de um minuto. A parada de um ou dois dias (a demolição do muro) passa mais devagar, senão a câmera nem chega. O chão é refeito a cada passo, então no máximo 12 passos por segundo
   function anda(now) {
     if (!toca) return; quadro = requestAnimationFrame(anda); const dt = now - ult; if (dt < 80) return; ult = now;
-    t = Math.min(api.plano().total, t + Math.min(dt, 250) / 1000 * 1.6); mostra(); if (t < api.plano().total) return;
+    t = Math.min(api.plano().total, t + Math.min(dt, 250) / 1000 * (seguir ? Math.min(1.6, Math.max(.5, (parada()?.dias || 9) / 2.6)) : 1.6)); mostra(); if (t < api.plano().total) return;
     if (!grava) return parar();
     toca = false; cancelAnimationFrame(quadro); fimGrava = setTimeout(() => { grava = false; feito = ''; el.classList.remove('grava'); ctx.gravador.fim(true); parar(); mostra(); }, 1500);   // o vídeo termina com a data final parada na tela
   }
@@ -185,13 +185,14 @@ export function criarPainel(api, ctx, aoFechar) {
   const PS = ctx.def.botao.seguir, tela = ctx.renderer.domElement; let seguir = false, vez = '', voo = null, posto = null, postoEm = 0; segue.hidden = !PS;
   const noModelo = p => { const g = api.grupo.position; return ctx.V(p[0] + g.x, -(p[2] + g.z), p[1] + g.y); };
   const voando = v => { voo = v; segue.dataset.voo = v ? '1' : ''; };   // escrito no botão: é por ele que se sabe de fora que a câmera ainda anda
-  function liga(v) { seguir = v; if (!v) voando(null); segue.setAttribute('aria-pressed', String(v)); }
+  const miraja = () => { const e = seguir && posto && parada(); canteiro?.mirar(e && e.p, e && e.q); };   // o canteiro tira da frente o carro que cairia entre a parada e o serviço
+  function liga(v) { seguir = v; if (!v) voando(null); miraja(); segue.setAttribute('aria-pressed', String(v)); }
   /** a parada do dia: [dia em que começa, câmera, alvo e, se a tela deitada pedir outra, câmera e alvo dela], em metros do desenho da escola */
-  function parada() { const P = api.plano(), L = PS[P.id] || [], pe = innerHeight > innerWidth; if (t >= P.total) return PS.fim && { k: 'fim' + P.id + pe, p: noModelo(!pe && PS.fim[2] || PS.fim[0]), q: noModelo(!pe && PS.fim[3] || PS.fim[1]) }; let k = 0; while (k + 1 < L.length && L[k + 1][0] <= t) k++; const e = L[k]; return e && { k: P.id + k + pe, p: noModelo(!pe && e[3] || e[1]), q: noModelo(!pe && e[4] || e[2]) }; }
+  function parada() { const P = api.plano(), L = PS[P.id] || [], pe = innerHeight > innerWidth; if (t >= P.total) return PS.fim && { k: 'fim' + P.id + pe, p: noModelo(!pe && PS.fim[2] || PS.fim[0]), q: noModelo(!pe && PS.fim[3] || PS.fim[1]) }; let k = 0; while (k + 1 < L.length && L[k + 1][0] <= t) k++; const e = L[k]; return e && { dias: (k + 1 < L.length ? L[k + 1][0] : P.total) - e[0], k: P.id + k + pe, p: noModelo(!pe && e[3] || e[1]), q: noModelo(!pe && e[4] || e[2]) }; }
   function leva(primeira) {
     if (!seguir || !aberto || !PS) return; const c = ctx.camera, o = ctx.controls.target, e = parada(), k = e ? e.k : 'fim' + api.plano().id + (innerHeight > innerWidth), agora = performance.now(); if (k === vez) return;
     if (posto && agora > postoEm && c.position.distanceTo(posto) > 1.5) return liga(false);   // outra coisa levou a câmera (busca, tecla): ela é de quem mexeu
-    vez = k; const d = e || conjunto(), L = d.p.distanceTo(c.position), ms = calmo.matches ? 0 : Math.min(2800, 1300 + L * 45); posto = d.p.clone(); postoEm = agora + (primeira ? 1300 : ms) + 400;
+    vez = k; const d = e || conjunto(), L = d.p.distanceTo(c.position), ms = calmo.matches ? 0 : Math.min(toca && d.dias < 4 ? 1500 : 2800, 1300 + L * 45); posto = d.p.clone(); miraja(); postoEm = agora + (primeira ? 1300 : ms) + 400;
     if (calmo.matches) { voando(null); c.position.copy(d.p); o.copy(d.q); c.lookAt(o); if (!primeira) { ctx.controls.update(); ctx.invalidar(3); ctx.invalidarSombra(); } }
     if (primeira) return ctx.voar([d.p.x, -d.p.z, d.p.y], [d.q.x, -d.q.z, d.q.y]);   // o voo do visor: também tira a vista em corte e a direção ligada
     if (ms) { voando({ t0: agora, ms, p0: c.position.clone(), q0: o.clone(), ...d, sobe: Math.min(5, L * .14) }); ctx.invalidar(2); }
@@ -211,7 +212,7 @@ export function criarPainel(api, ctx, aoFechar) {
   let canteiro = null, pedindo = false, morto = false;
   async function trazCanteiro() {
     if (canteiro || pedindo) return; pedindo = true;
-    try { const m = await import(new URL('./escola-canteiro.js' + ctx.versao, import.meta.url).href), c = await m.criarCanteiro(ctx, api); if (morto) return c.dispor(); canteiro = c; if (aberto) c.dia(t); } catch (e) { console.warn('canteiro:', e); } finally { pedindo = false; }
+    try { const m = await import(new URL('./escola-canteiro.js' + ctx.versao, import.meta.url).href), c = await m.criarCanteiro(ctx, api); if (morto) return c.dispor(); canteiro = c; if (aberto) { c.dia(t); miraja(); } } catch (e) { console.warn('canteiro:', e); } finally { pedindo = false; }
   }
 
   const raiz = document.documentElement;
