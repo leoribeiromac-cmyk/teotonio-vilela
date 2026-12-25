@@ -769,7 +769,7 @@ async function abrirModulo(ctx) {
   // o chão, a mata e as casas SUPOSTOS do pacote saem: ruas, lotes, casas e copas dos arredores são da peça cidade.js, no mesmo relevo. O estimado (quintal, telheiros, rua leste, eucaliptos) fica
   api.esconder(SUPOSTOS); api.detalhe(ctx.camera, 0);
   // o muro azul, as pinturas e o portão que o projeto demole: a escola (escola.js) diz se o dia dela é de antes da demolição. Sem ela, não aparecem
-  const med = ctx.grupo.med.userData, antes = sim => { api.esconder(['ES-MURO2', 'ES-MURO2-OCULTO', 'ES-PORTAO-EE', 'AR-n4', 'AR-n14'], !sim); ctx.invalidarSombra(); ctx.invalidar(3); };
+  const med = ctx.grupo.med.userData, antes = sim => { api.esconder(['ES-MURO2', 'ES-MURO2-OCULTO', 'ES-PORTAO-EE'], !sim); ctx.invalidarSombra(); ctx.invalidar(3); };
   med.antesDaObra = antes; antes(!!med.escolaAntes);
   // parte do chão medido só chega na segunda etapa: a planta dele é refeita, senão o terreno do modelo fica por cima (a cunha laranja atrás da escola)
   aoVir = () => { if (solto) return; abreCorrego(g, ctx, des); volta(); volta = cobre(g, ctx, des); ctx.invalidarSombra(); ctx.invalidar(3); }; api.tudoPronto.then(() => { aoVir(); if (!solto && ctx.def.fundo) ctx.fundoReal(true); }, () => {});

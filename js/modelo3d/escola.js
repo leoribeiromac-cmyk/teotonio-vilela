@@ -386,8 +386,14 @@ export async function criarEscola(ctx) {
   }
   // o entorno medido tem os muros de antes da obra (com as pinturas): ficam de pé até a demolição do cronograma e não existem na obra pronta
   const med = ctx.grupo.med.userData, antesDaDemolicao = sim => { if (!!med.escolaAntes === sim) return; med.escolaAntes = sim; if (med.antesDaObra) med.antesDaObra(sim); };
+  /* duas árvores do levantamento ficam em cima da cava (o chão desce até 3,3 m debaixo delas): saem com a demolição do muro e não voltam.
+     O entorno pode chegar depois da escola, então a conta é por exemplar dele */
+  let vizinho = null, arvores = null; const NA_CAVA = ['AR-n4', 'AR-n14'];
+  const tiraArvores = sai => { const v = ctx.grupo.med?.children.find(o => o.name === 'entorno-real')?.userData.api; if (!v || v === vizinho && arvores === sai) return; vizinho = v; arvores = sai; v.esconder(NA_CAVA, sai); };
+  const arvoresDoDia = () => tiraArvores(!(t != null && t <= pl.B.A09.es));
   let feito = false;
   function aplica() {
+    arvoresDoDia();
     antesDaDemolicao(t != null && t <= pl.B.A09.es);
     J.elems.forEach((e, k) => { const a = k * 4, on = naPista.has(k) ? 0 : t == null ? (e.p === 'pronto' ? 1 : 0) : e.on ? prog(e.on) : 1, of = e.off ? (t == null ? 1 : prog(e.off)) : 0; aE[a] = on; aE[a + 1] = of; aE[(512 + k) * 4] = t != null && ((on > 0 && on < 1) || (of > 0 && of < 1)) ? .22 : 0; }); tE.needsUpdate = true; U.uObra.value = t == null ? 0 : 1;
     for (const m of barras) { const e = J.elems[m.userData.k], c = e.conc != null ? ID[e.conc] : -1; m.visible = t != null && aE[m.userData.k * 4] > 0 && !(c >= 0 && aE[c * 4] >= 1); }
@@ -425,7 +431,8 @@ export async function criarEscola(ctx) {
         const k = h.object.geometry.attributes.aEl.getX(h.face.a), e = J.elems[k], a = k * 4; if (!(aE[a] > 0) || aE[a + 1] >= 1) continue; const at = e.on && pl.B[e.on[0]], sa = e.off && pl.B[e.off[0]], L = [], dt = s => s.split('-').reverse().join('/'); if (e.info) L.push(['Peça', e.info]); L.push(['Topo', (750 + e.y[1]).toFixed(2).replace('.', ',') + ' m']);
         if (at) L.push(['Previsto', `${at.nome} · ${dt(pl.dias[at.es])} a ${dt(pl.dias[at.ef - 1])}`]); if (sa) L.push(['Sai em', `${sa.nome} · ${dt(pl.dias[sa.es])}`]); L.push(['Executado', 'não está aqui: veja os lançamentos do RDO']); return { dist: h.distance, ponto: h.point, info: { disc: 'Escola · previsto no cronograma', t: e.nome || e.id, rows: L, src: 'modelo 4D da escola' } }; }
       return null; },
-    dispor() { morto = true; mato?.dispor(); torroes.dispose(); antesDaDemolicao(false); grupo.removeFromParent(); for (const x of lixo) x.dispose?.(); tex.c.dispose(); tex.n.dispose(); } };
+    arvoresDoDia,
+    dispor() { morto = true; tiraArvores(false); mato?.dispor(); torroes.dispose(); antesDaDemolicao(false); grupo.removeFromParent(); for (const x of lixo) x.dispose?.(); tex.c.dispose(); tex.n.dispose(); } };
 }
 
 /* ---------- o encaixe no visor (js/modelo3d/modulos.js) ---------- */
@@ -447,7 +454,7 @@ export async function abrir(ctx) {
   return {
     escola: api,
     data(iso) { rdo = iso; if (iso && painel) painel.fechar(); assenta(); },
-    passo(agora) { if (capim) { capim.passo(ctx); api.capim.passo(ctx.camera); } const c = api.corte(api.cortada()), v = !!painel && painel.passo(agora); return c || v; },
+    passo(agora) { api.arvoresDoDia(); if (capim) { capim.passo(ctx); api.capim.passo(ctx.camera); } const c = api.corte(api.cortada()), v = !!painel && painel.passo(agora); return c || v; },
     tocar: raio => api.tocar(raio),
     async botao() { if (!painel) { const m = await import(new URL('./escola-prevista.js' + ctx.versao, import.meta.url).href); painel = painel || m.criarPainel(api, ctx, assenta); } limpaFrente(true); painel.abrir(); },
     fecharBotao() { if (painel) painel.fechar(); },
