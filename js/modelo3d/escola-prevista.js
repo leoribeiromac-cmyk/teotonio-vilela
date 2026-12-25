@@ -113,6 +113,7 @@ export function criarPainel(api, ctx, aoFechar) {
   function mostra() {
     const P = api.plano(), fim = t >= P.total, k = Math.min(P.total - 1, Math.floor(t)), d = br(P.dias[k]);
     api.mostrarDia(t).then(() => { semObra = false; }, () => { if (aberto && !semObra) { semObra = true; falar('Sem sinal para trazer a obra em andamento: por enquanto, só as datas mudam.'); } });
+    canteiro?.dia(t);   // depois do chão do dia: é nele que a gente pisa
     dSem.textContent = semana(P.dias[k]); data.textContent = d; const n = `${k + 1} de ${P.total}`; sub[0].textContent = fim ? 'fim' : `dia ${k + 1}/${P.total}`; sub[1].textContent = fim ? 'obra pronta, pelo previsto' : 'dia útil ' + n;
     faixa.value = t; faixa.setAttribute('aria-valuetext', `${d}, dia útil ${n}`); marca.style.left = resto.style.left = t / P.total * 100 + '%';
     const c = api.cenarios.find(x => x.id === P.id);
@@ -173,6 +174,13 @@ export function criarPainel(api, ctx, aoFechar) {
   const medir = () => { if (!aberto) return; document.documentElement.style.setProperty('--prev-h', Math.round(el.offsetHeight) + 'px'); desenhar(); feito = ''; mostra(); };
   const tam = new ResizeObserver(() => { if (!aberto) return; medir(); vaiPara(sobe()); }); tam.observe(el);
 
+  /* o canteiro vivo (gente, máquinas, material do dia): baixado na primeira vez que o painel abre. Sem sinal, o previsto segue sem ele */
+  let canteiro = null, pedindo = false, morto = false;
+  async function trazCanteiro() {
+    if (canteiro || pedindo) return; pedindo = true;
+    try { const m = await import(new URL('./escola-canteiro.js' + ctx.versao, import.meta.url).href), c = await m.criarCanteiro(ctx, api); if (morto) return c.dispor(); canteiro = c; if (aberto) c.dia(t); } catch (e) { console.warn('canteiro:', e); } finally { pedindo = false; }
+  }
+
   const raiz = document.documentElement;
   function abrir() {
     if (aberto) return; if (ctx.quer && !ctx.quer()) return aoFechar();   // desistiram enquanto carregava
@@ -180,15 +188,16 @@ export function criarPainel(api, ctx, aoFechar) {
     // o que foi LANÇADO (faixas e fotos do RDO) sai da cena: na tela, só o previsto
     escondi = ['rdo', 'fot'].filter(id => ctx.grupo[id] && ctx.grupo[id].visible); for (const id of escondi) ctx.esconder(id, true);
     const inf = document.getElementById('info'); if (inf) inf.hidden = true;
-    t = 0; sel = null; nota.hidden = true; medir(); vaiPara(sobe()); enquadrar(); el.focus({ preventScroll: true });
+    trazCanteiro(); t = 0; sel = null; nota.hidden = true; medir(); vaiPara(sobe()); enquadrar(); el.focus({ preventScroll: true });
     if (!q('p .largo').offsetWidth) { falar('Cronograma da escola: não é o executado.'); nota.dataset.aviso = '1'; aviso = setTimeout(calar, 7000); }   // no celular a frase não cabe no painel
   }
   function sair() {
     parar(); clearTimeout(aviso); aberto = false; semObra = false; sel = null; nota.hidden = true; el.hidden = true; raiz.classList.remove('prev-on'); raiz.style.removeProperty('--prev-h');
     for (const id of escondi) if (!ctx.grupo[id].visible) ctx.esconder(id, false); escondi = [];
-    ctx.selo(null); ctx.avisarApp({ tipo: 'previsto', on: false });
+    ctx.selo(null); ctx.avisarApp({ tipo: 'previsto', on: false }); canteiro?.esconder();
   }
   function fechar() { if (!aberto) return; sair(); vaiPara(0); aoFechar(); }
   return { abrir, fechar, irPara(v) { parar(); calar(); t = v; mostra(); }, get aberto() { return aberto; }, get dia() { return t; },
-    dispor() { if (aberto) sair(); cancelAnimationFrame(dyAnim); desloca(0); tam.disconnect(); el.remove(); st.remove(); } };
+    passo: agora => !!canteiro && canteiro.passo(agora, toca), get canteiro() { return canteiro; },
+    dispor() { morto = true; if (aberto) sair(); if (canteiro) canteiro.dispor(); canteiro = null; cancelAnimationFrame(dyAnim); desloca(0); tam.disconnect(); el.remove(); st.remove(); } };
 }

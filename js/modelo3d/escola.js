@@ -410,10 +410,11 @@ export async function abrir(ctx) {
   return {
     escola: api,
     data(iso) { rdo = iso; if (iso && painel) painel.fechar(); assenta(); },
-    passo() { if (capim) { capim.passo(ctx); api.capim.passo(ctx.camera); } return api.corte(api.cortada()); },
+    passo(agora) { if (capim) { capim.passo(ctx); api.capim.passo(ctx.camera); } const c = api.corte(api.cortada()), v = !!painel && painel.passo(agora); return c || v; },
     tocar: raio => api.tocar(raio),
     async botao() { if (!painel) { const m = await import(new URL('./escola-prevista.js' + ctx.versao, import.meta.url).href); painel = painel || m.criarPainel(api, ctx, assenta); } limpaFrente(true); painel.abrir(); },
     fecharBotao() { if (painel) painel.fechar(); },
+    get canteiro() { return painel && painel.canteiro; },   // o canteiro vivo do previsto (escola-canteiro.js)
     descartar() { if (painel) painel.dispor(); if (frente) frente(); desfaz(); for (const o of saem) o.visible = true; api.dispor(); },
   };
 }

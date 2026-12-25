@@ -95,6 +95,22 @@ async function visor(b, base) {
   const d1 = await E(() => +document.querySelector('#previsto input').value); await E(() => document.querySelector('#previsto .play').click()); const d2 = await E(() => +document.querySelector('#previsto input').value); await pausa(400);
   ok('tocar anda e pausar para', d1 > d0 && d2 === await E(() => +document.querySelector('#previsto input').value), [d0, d1, d2]);
 
+  console.log('\n── o canteiro vivo ──');
+  ok('é baixado com o painel e aparece no dia', await espera(() => { const c = window.__mods.lista.find(e => e.def.id === 'escola').api.canteiro; return c && c.estado.ligado && c.estado.gente > 0; }));
+  const todos = await E(() => { const e = window.__mods.lista.find(e => e.def.id === 'escola').api, a = e.escola, c = e.canteiro, r = { vazio: [], pista: [], afunda: [], ch: 0, tri: 0, dias: 0 }, era = a.dia; window.__goto([-187, 288, 10], [-180, 300, 8]);
+    for (const cen of ['seq', 'sim']) { a.trocarCenario(cen); for (let d = 0; d < a.plano().total; d++) for (const q of [.1, .6]) { a.mostrarDia(d + q); c.dia(d + q); const s = c.estado, k = cen + ' ' + (d + q); r.dias++; if (!s.gente) r.vazio.push(k); if (s.naPista) r.pista.push(k);
+      if (s.lugares.some(p => p[1] - c.alt(p[0], p[2]) < -.3)) r.afunda.push(k); let ch = 0, t = 0; c.grupo.traverse(o => { if (o.isMesh && o.visible) { ch++; t += o.geometry.index.count / 3 * (o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1); } }); r.ch = Math.max(r.ch, ch); r.tri = Math.max(r.tri, t); } }
+    a.mostrarDia(era); c.dia(era); return r; });
+  ok('todo dia dos dois cenários tem gente', todos.dias === 430 && !todos.vazio.length, todos); ok('ninguém na faixa aberta ao trânsito', !todos.pista.length, todos.pista); ok('ninguém enterrado no chão do dia', !todos.afunda.length, todos.afunda);
+  ok('até 20 chamadas (contando a sombra) e 120 mil triângulos', todos.ch * 2 <= 20 && todos.tri < 120000, [todos.ch, todos.tri]);
+  await vai(46); const quadro = await E(() => window.__rdo.quadro().chamadas); ok('o quadro inteiro com o canteiro continua com menos de 1.000 chamadas', quadro < 1000, quadro);
+  ok('o toque atravessa: nada do canteiro entra no raio', await E(() => { let n = 0; const r = new window.__dbg.THREE.Raycaster(); r.set(new window.__dbg.THREE.Vector3(-187, 60, 300), new window.__dbg.THREE.Vector3(0, -1, 0)); n = r.intersectObject(window.__mods.lista.find(e => e.def.id === 'escola').api.canteiro.grupo, true).length; return n === 0; }));
+  const mexe = await E(() => { const c = window.__mods.lista.find(e => e.def.id === 'escola').api.canteiro, b = document.getElementById('movBtn'), era = b.getAttribute('aria-pressed'), cam = window.__dbg.camera, p = cam.position.clone(), q = c.estado.lugares[0], g = c.grupo.parent.position, r = [], t = performance.now();
+    b.setAttribute('aria-pressed', 'false'); cam.position.set(g.x + q[0] - 6, g.y + q[1] + 4, g.z + q[2]); c.passo(t, false); const T0 = c.estado.T; r.push(c.passo(t + 50, false), c.estado.T === T0); b.setAttribute('aria-pressed', 'true'); c.passo(t + 100, false); r.push(c.passo(t + 150, false), c.estado.T > T0);
+    cam.position.y += 300; c.passo(t + 200, false); r.push(c.passo(t + 250, false)); b.setAttribute('aria-pressed', era); cam.position.copy(p); c.passo(t + 300, false); return r.join(); });
+  ok('só pede quadro com o Movimento ligado e a câmera perto', mexe === 'false,true,true,true,false', mexe);
+  await foto('canteiro');
+
   console.log('\n── a imagem e o vídeo ──');
   await vai(60); s = await est(); await E(() => { window.__escrito = []; });
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), E(() => document.getElementById('shotBtn').click())]);
@@ -111,8 +127,10 @@ async function visor(b, base) {
   }
 
   console.log('\n── fechar devolve ──');
-  const volta = async n => { await pausa(500); const s = await est(), q = await pecas(); ok(n, !s.on && s.escola === null && !s.deslocada && s.rdo && s.fot && q === cheias && /false$/.test(await msgs()) && await E(() => getComputedStyle(document.getElementById('views')).display !== 'none' && /da apresentação/.test(document.getElementById('gravBtn').textContent)), [s, q, cheias, await msgs()]); };
+  const semCanteiro = () => E(() => { const c = window.__mods.lista.find(e => e.def.id === 'escola').api?.canteiro; return !c || !c.grupo.visible && !c.estado.ligado && c.estado.tirados === 0; });
+  const volta = async n => { await pausa(500); const s = await est(), q = await pecas(); ok(n, !s.on && await semCanteiro() && s.escola === null && !s.deslocada && s.rdo && s.fot && q === cheias && /false$/.test(await msgs()) && await E(() => getComputedStyle(document.getElementById('views')).display !== 'none' && /da apresentação/.test(document.getElementById('gravBtn').textContent)), [s, q, cheias, await msgs()]); };
   await E(() => document.querySelector('#previsto .x').click()); await volta('o × devolve a obra pronta, as árvores, as faixas do RDO, a câmera e a barra de vistas');
+  ok('o canteiro some da obra pronta e devolve quem saiu da frente', await semCanteiro());
   await E(() => { window.__escrito = []; }); await Promise.all([p.waitForEvent('download', { timeout: 30000 }), E(() => document.getElementById('shotBtn').click())]);
   ok('…e a imagem de depois sai sem PREVISTO', await E(() => !window.__escrito.includes('PREVISTO')));
   await abre(); await vai(30); await E(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))); await volta('Esc também');

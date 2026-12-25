@@ -59,6 +59,17 @@ const modulo = f => import('data:text/javascript;base64,' + fs.readFileSync(path
   const tc = c.grupo.children.reduce((s, m) => s + m.count * m.geometry.index.count / 3, 0); ok('capim no celular: até 60 mil triângulos no pior caso, sem fazer sombra e recebendo', c.postos > 500 && tc < 60000 && c.grupo.children.every(m => m.receiveShadow && !m.castShadow), tc);
   c.passo({ position: new THREE.Vector3(15, 80, 9) }); ok('do alto não se planta nada', c.postos === 0, c.postos);
 
+  console.log('\nCANTEIRO VIVO DO PREVISTO');
+  { const C = bin('escola/canteiro.bin'), kb = ['canteiro.bin', 'canteiro.webp'].reduce((s, f) => s + fs.statSync(path.join(DIR, 'escola', f)).size, 0) / 1024, N = C.nomes, inteiro = v => Math.round(v * 1000);
+    ok('baixa até 350 KB', kb < 350, kb); ok('todo índice dentro dos vértices', Object.values(C.malhas).every(m => m.p.length === m.nv * 3 && m.i.length === m.nt * 3 && m.i.every(i => i < m.nv)));
+    for (const [id, pl] of [['sim', A], ['seq', B]]) { const c = C.cen[id], ruim = [], bits = [8, 16, 64, 32]; ok(id + ': um bloco por dia do cronograma', c.ini.length === pl.total + 1, c.ini.length);
+      for (let d = 0; d < pl.total; d++) for (const b of bits) { const L = []; for (let i = c.ini[d]; i < c.ini[d + 1]; i++) if (!(inteiro(c.a[i * 7 + 6]) & b)) L.push(N[inteiro(c.a[i * 7])]); const g = L.filter(n => /^g_/.test(n)).length, q = n => L.filter(x => x === n).length;
+        if (!g || g > 40 || q('esc') > 2 || q('cacamba') > 1 || q('betoneira') > 1 || q('esc') + q('cacamba') + q('betoneira') > 4) ruim.push([d, b, g, q('esc'), q('cacamba'), q('betoneira')].join('/')); }
+      ok(id + ': todo quarto de dia tem gente, e cabe nas vagas do desenho', !ruim.length, ruim.slice(0, 8)); }
+    // concreto só chega em dia de concreto, e quem escava só está onde há escavação, demolição ou reaterro
+    const tem = (id, d, n) => { const c = C.cen[id]; for (let i = c.ini[d]; i < c.ini[d + 1]; i++) if (N[inteiro(c.a[i * 7])] === n) return true; return false; }, dia = a => A.B[a].es;
+    ok('escavadeira na escavação do muro D, betoneira na concretagem', [0, 1, 2, 3, 4].some(k => tem('sim', dia('A05') + k, 'esc')) && Array.from({ length: 86 }, (_, d) => d).some(d => tem('sim', d, 'betoneira'))); }
+
   console.log('\nENTORNO MEDIDO');
   const R = JSON.parse(fs.readFileSync(path.join(DIR, 'entorno-real/real.json'), 'utf8'));
   ok('a avenida do entorno não veio', !R.blocos.some(b => b.ca === 'avenida'));
