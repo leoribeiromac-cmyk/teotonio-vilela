@@ -12,6 +12,8 @@ câmera chega perto (ou a camada é ligada) e saem da memória quando a camada �
 Desde a 1798143053-e6f2 os dados da escola vêm em `a.png`/`b.png`: `modelo3d-escola-pacote.py` os abre nos .json que o importador lê.
 Depois de importar a escola: `node ferramentas/modelo3d-escola-enxugar.mjs modelo3d/teotonio/escola` (tira o vértice que cai no meio de uma face plana; de 425 mil para 183 mil triângulos,
 sem mexer em cota). O capim do chão dos dois módulos é o `js/modelo3d/capim.js`: planta o deles e tira o do `verde.js` de onde o chão é deles.
+A borda entre os dois chãos é a `escola_encosto` (escola.js): a face vira barranco cortado e a grama passa em franja por cima do vizinho. A terra tem três tons
+(`st`, no shader do chão) e a sombra dela é calibrada para 20 a 25% do valor ao sol. Folha, graveto e rasto de pneu do chão medido são conta no `entorno-real.js`.
 A moldura dos vãos da casa rosa é a lista `VAOS` do `entorno-real.js` (medida na parede retificada).
 
 Depois de importar: `modelo3d-encosto.mjs`, `modelo3d-celular.py` e por último `python3 ferramentas/modelo3d-listar.py modelo3d/teotonio`; subir `VERSAO_MODELO3D`

@@ -46,6 +46,11 @@ const modulo = f => import('data:text/javascript;base64,' + fs.readFileSync(path
   const m1 = caixa('tiles/t02.bin', /^Muro D/), e1 = pec(/^D\d$/); ok('muro D no mesmo lugar nos dois (norte e face da rua, até 40 cm)', Math.abs(m1[1] - e1[1]) < .4 && Math.abs(m1[2] - e1[2]) < .4, JSON.stringify([m1, e1].map(b => b.map(v => +v.toFixed(2)))));
   const T = bin('escola/pronto.bin').chao; ok('o chão da escola é uma grade completa', [T.h0, T.h1, T.h2, T.ca, T.fa, T.ph, T.zona, T.cobre].every(a => a.length === T.w * T.h));
 
+  { const W = T.w, H = T.h, q = (c, r) => c >= 0 && r >= 0 && c < W - 1 && r < H - 1 && [0, 1, W, W + 1].some(k => T.zona[r * W + c + k]), Y = new Set(J.encosto.i), falta = [];
+    for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) { const i = r * W + c, n = q(c, r) + q(c - 1, r) + q(c, r - 1) + q(c - 1, r - 1); if (!n || n === 4 || T.cobre[i]) continue; let ok = false; for (let y = -8; y <= 8 && !ok; y++) for (let x = -8; x <= 8 && !ok; x++) ok = Y.has(i + y * W + x); if (!ok) falta.push(i); }
+    ok('toda borda de terra da escola tem cota medida por perto (sem ela o barranco abre um buraco preto)', !falta.length, falta.length); }
+  for (const P of [A, B]) ok('a grama atrás do muro só nasce depois do bloco dele, e antes do fim (' + P.total + ' dias)', ['A28', 'A29'].every(k => P.B[k].ef + 1 <= P.total), JSON.stringify([P.B.A28.ef, P.B.A29.ef]));
+
   console.log('\nPESO E CAPIM');
   const pp = bin('escola/pronto.bin'), po = bin('escola/obra.bin'), M = pp.malha, tri = m => m.i.length / 3;
   ok('a escola pronta e a obra foram enxutas (ferramentas/modelo3d-escola-enxugar.mjs)', tri(M) < 60000 && tri(po.malha) < 150000, [tri(M), tri(po.malha)].join(' e '));
