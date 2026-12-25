@@ -98,9 +98,9 @@ function matCarro(im, alta, aniso) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVz; varying vec4 vS; varying vec3 vL;')
       .replace('#include <map_fragment>', `vec4 pin = texture2D( map, vMapUv );
 { // a fresta da porta vinha preta e com dois dedos de largura, e o pisca lateral, borrado, virava pontinhos amarelos: numa volta toda de tinta clara, a fresta é um fio da própria cor, na sombra, e a pinta some
-  float cl = smoothstep( .66, .80, dot( textureLod( map, vMapUv, 4. ).rgb, vec3( .3333 ) ) ), l = dot( pin.rgb, vec3( .3333 ) ), sat = max( pin.r, max( pin.g, pin.b ) ) - min( pin.r, min( pin.g, pin.b ) );
+  float lv = dot( textureLod( map, vMapUv, 4. ).rgb, vec3( .3333 ) ), cl = smoothstep( .50, .64, lv ), l = dot( pin.rgb, vec3( .3333 ) ), sat = max( pin.r, max( pin.g, pin.b ) ) - min( pin.r, min( pin.g, pin.b ) );
   float am = smoothstep( .05, .14, pin.r - pin.b ) * smoothstep( -.02, .03, pin.g - pin.b ), fio = smoothstep( .80, .60, l ) * smoothstep( .16, .08, sat );
-  pin = mix( pin, vec4( vec3( 1. ), 1. ), am * cl ); pin = mix( pin, vec4( vec3( 1. - .58 * smoothstep( .45, .95, 1. - l ) ), 1. ), fio * cl * ( 1. - am ) ); }
+  vec3 lisa = vec3( clamp( lv * 1.12, .84, .97 ) ); pin = mix( pin, vec4( lisa, 1. ), am * cl ); pin = mix( pin, vec4( lisa * ( 1. - .60 * smoothstep( .62, .97, 1. - l ) ), 1. ), fio * cl * ( 1. - am ) ); }
 diffuseColor.rgb *= pin.rgb; float tinta = smoothstep( .69, .78, pin.a ), vidro = 1. - smoothstep( .38, .58, pin.a ), po = 0.; vec3 vernizV = vec3( 0. );`)
       .replace('#include <color_fragment>', `#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
 diffuseColor.rgb *= mix( vec3( 1. ), vColor, max( tinta, smoothstep( .42, .60, pin.a ) * smoothstep( .35, .60, pin.g ) * step( pin.a, .655 ) ) );   // a beira entre o vidro e a tinta passa pelo meio da escala: também é tinta

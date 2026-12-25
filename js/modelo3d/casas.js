@@ -367,6 +367,8 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
   // as mesmas esquadrias e peças do bairro, com a entrada gradual
   const M0 = materiais(THREE, alta), entra = (m0, nome) => { const m = m0.clone(), f = m0.onBeforeCompile; m.name = nome; m.transparent = true; m.onBeforeCompile = (s, r) => { f && f.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEn;').replace('#include <project_vertex>', '#include <project_vertex>\nvEn = (modelMatrix * vec4(transformed, 1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEn;').replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a *= 1. - smoothstep(${CHEIO - 2}., ${PERTO - 2}., distance(vEn, cameraPosition)); if (gl_FragColor.a < .01) discard;`); }; m.customProgramCacheKey = () => 'entra|' + nome; return m; };
   const mVao = entra(M0.vao, 'acabamento_vao'), mCorpo = entra(M0.corpo, 'acabamento_corpo'); mCorpo.depthWrite = true; mVao.polygonOffsetFactor = -4; mVao.polygonOffsetUnits = -9;
+  // a 900 m a profundidade não separa 5 cm: a casca das casas do fundo ganha a folga na conta do z, que cresce com a distância
+  const mLonge = [M0.corpo, M0.vao].map((m0, i) => { const m = m0.clone(); m.name = m0.name + '_longe'; m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; m.polygonOffset = true; m.polygonOffsetFactor = -1 - i; m.polygonOffsetUnits = -24 - 24 * i; return m; });
   const malha = (nome, mat, ordem) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.name = 'acabamento/' + nome; m.receiveShadow = true; m.renderOrder = ordem; m.visible = false; m.raycast = () => {}; m.userData.noAO = true; grupo.add(m); return m; };
   const mP = malha('pano', pano, 1), mK = malha('corpo', mCorpo, 2), mV = malha('vao', mVao, 3); let longe = [];
 
@@ -451,7 +453,7 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
   const JANELAS = [Q.jan[0], Q.jan[2], Q.jan[3], Q.jan[5], Q.jan[1]], janQ0 = w => JANELAS[semente(w.id) % 5];   // o mesmo prédio repete a mesma janela
   function vestir(w) {
     const G = ler(w), { L, H, cel, nx, ny, ha, rot: R, cores: T } = G, r = sorte(semente(w.id + '|' + w.s0.toFixed(1) + '|' + w.f.toFixed(1))), K = novoCorpo(), V = novoVao(), um = a => a[r() * a.length | 0]; let letreiro = LETREIRO.test(w.nome);
-    const fora = chao ? [.15, .35, .5, .65, .85].map(k => { const s = w.s0 + L * k; return chao(w.d[0] * s + w.n[0] * (w.f + .9), w.d[1] * s + w.n[1] * (w.f + .9)); }).filter(y => y !== undefined && y < w.y1 - .3).sort((a, b) => a - b) : [], pe = Math.max(w.y0, fora.length ? fora[fora.length >> 1] : w.y0), h0 = pe - w.y0;
+    const fora = chao ? [.15, .35, .5, .65, .85].map(k => { const s = w.s0 + L * k; return chao(w.d[0] * s + w.n[0] * (w.f + .9), w.d[1] * s + w.n[1] * (w.f + .9)); }).filter(y => y !== undefined && y < w.y1 - .3).sort((a, b) => a - b) : [], pe = Math.max(w.y0, fora.length ? fora[fora.length >> 1] : w.y0), h0 = pe - w.y0, terreo = !fora.length || fora[fora.length >> 1] > w.y0 - .8;   // parede que começa no alto não leva porta
     const main = T[0], lm = lum(main), escura = lm < 34, papel = c => Math.min(238, c);
     // pintura com muito contorno miúdo é ruído da foto: fica a tinta principal. As do letreiro ficam na foto
     if (letreiro || (!w.muro && G.viva > .11 && G.ruido > .9)) { letreiro = true; G.fica.fill(1); }
@@ -461,7 +463,7 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
       // mancha escura: o vão é o retângulo do miolo dela
       if (ne) { const I = m.q.map(q => q % nx), J = m.q.map(q => q / nx | 0), i0 = pc(I, .03), i1 = pc(I, .97) + 1, j0 = pc(J, .03), j1 = pc(J, .97) + 1, l = (i1 - i0) * cel, h = (j1 - j0) * cel; if (l > .45 && h > .35 && l < 14 && h < 4.8 && l / h < 9 && h / l < 5 && m.n / ((i1 - i0) * (j1 - j0)) > .55) { vaos.push({ x: i0 * cel, y: j0 * cel - h0, l, h }); continue; } }
       // pintura: um quadrilátero de lados retos, se a mancha couber num; o que não cabe é borrão e some
-      const cz = t => t.map(v => v - lum(t)), a1 = cz(T[m.c]), a0 = cz(main); if (ruim || area(m.n) < .8 || Math.hypot(a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]) < 26 && Math.abs(c - lm) < 90) continue;   // sombra e sujeira da foto não são pintura
+      const cz = t => t.map(v => v - lum(t)), a1 = cz(T[m.c]), a0 = cz(main); if (ruim || area(m.n) < .8 || Math.hypot(a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]) < 26 && c - lm < 90) continue;   // sombra e sujeira da foto não são pintura
       const best = quadrado(m, nx, ny); if (best && best.iou > .66 && best.fino * cel > .3) for (const q of best.q) if (ha[q]) novo[q] = m.c; }
     if (!letreiro) R.set(novo);
     // na foto, a parede em sombra vem escura e azulada: a tinta principal volta a ter corpo
@@ -477,13 +479,13 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
     const clara = tinta.map(v => Math.min(.86, v * .72 + .22)), moldura = (x, y, l, h, porta) => { const e = .075, s = .055; caixa(K, WW, x - e, y, e, h + e, 0, s, clara, 0); caixa(K, WW, x + l, y, e, h + e, 0, s, clara, 0); caixa(K, WW, x, y + h, l, e, 0, s, clara, 0); if (!porta) caixa(K, WW, x - e - .05, y - .07, l + 2 * e + .1, .07, 0, .14, CIMENTO, 0); else caixa(K, WW, x - .06, y - .06, l + .12, .07, 0, .16, CIMENTO, 0); };
     const tom = () => { const t = .8 + r() * .18; return [t, t, t]; }, janQ = janQ0(w);
     const poe = (x, y, l, h, v) => {   // um vão: o tipo sai do tamanho e de onde ele está
-      const noChao = y < .5; if (noChao) { h += y; y = 0; } let q, cor = tom();
+      const noChao = terreo && y < .5; if (noChao) { h += y; y = 0; } let q, cor = tom();
       if (noChao && h > 1.7) q = l < 1.35 ? um(Q.porta) : (cor = um(ROLOS), um(Q.enrolar)); else if (h < .75 && l < 1.1) q = Q.vent; else q = janQ; if (noChao && h < 1.7) return;
       const n = q === janQ ? Math.max(1, Math.round(l / 2.1)) : l > 4.4 ? Math.round(l / 3.4) : 1, lw = l / n; for (let i = 0; i < n; i++) quadro(V, WW, q, x + i * lw, y, lw, h, cor, 0, .022); moldura(x, y, l, h, noChao && h > 1.7); vaos.push({ x, y, l, h, pos: 1 }); };
     const lidos = vaos.splice(0); for (const v of lidos) { let { x, y, l, h } = v; if (x < .1) { l -= .1 - x; x = .1; } if (x + l > L - .1) l = L - .1 - x; if (y + h > WW.H - .12) h = WW.H - .12 - y; if (y < 0) { h += y; y = 0; } if (l > .4 && h > .35 && livre(x, y, x + l, y + h)) poe(x, y, l, h); }
     const predio = !w.muro && !w.escola && !letreiro && L > 2.6 && WW.H > 2.5 && !escura;
     if (predio && !lidos.length && r() < .92) {   // nada legível: um vão aqui e outro ali, inventado
-      const n = Math.max(1, Math.floor(L / 3.9)), dp = L > 4.5 && r() < .6 ? r() * n | 0 : -1, and = Math.min(3, Math.max(1, Math.floor((WW.H - .3) / 2.8)));
+      const n = Math.max(1, Math.floor(L / 3.9)), dp = terreo && L > 4.5 && r() < .6 ? r() * n | 0 : -1, and = Math.min(3, Math.max(1, Math.floor((WW.H - .3) / 2.8)));
       for (let i = 0; i < n; i++) for (let f = 0; f < and; f++) { const c = (i + .5) * L / n + (r() - .5) * .5, y = f * 2.8, k = r(); const tenta = (x, y, l, h) => { if (livre(x, y, x + l, y + h, .3) && semFoto(x, y, x + l, y + h)) poe(x, y, l, h); }; if (!f && i === dp) tenta(c - .45, 0, .9, 2.1); else if (k < .5) tenta(c - .6, y + 1.05, 1.2, 1.1); else if (k < .68) tenta(c - .35, y + 1.75, .7, .55); }
     }
     // beirada: onde o topo é reto. Prédio: calha com condutor, ou rufo; muro: chapim e pilarete
@@ -520,6 +522,7 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
   /* ---- as casas do fundo (FU-B: volume suposto) ---- */
   const FUNDO = /^FU-B$/;
   function casasDoFundo() {
+    med.updateMatrixWorld(true);
     for (const m of longe) { m.removeFromParent(); m.geometry.dispose(); } longe = []; const K = novoCorpo(), V = novoVao(), D = donos(); let nc = 0;
     med.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry.index || !o.visible || !o.geometry.attributes.aEl || !o.userData.fundo) return; const d = donoDe(o, D); if (!d) return; const E = o.geometry.attributes.aEl, I = o.geometry.index, p = o.geometry.attributes.position, n = usados(o), els = d[1].elementos; if (![0, n >> 1, n - 1].some(i => FUNDO.test(els[E.getX(I.getX(i))]?.id)) && !els.some((e, i) => FUNDO.test(e.id) && E.array.includes(i))) return;
       const pai = new Map(), cv = new Map(), raiz = k => { while (pai.get(k) !== k) k = pai.get(k); return k; }, chv = i => { let k = cv.get(i); if (k === undefined) { k = (p.getX(i) * 20 | 0) + ',' + (p.getY(i) * 20 | 0) + ',' + (p.getZ(i) * 20 | 0); cv.set(i, k); if (!pai.has(k)) pai.set(k, k); } return k; }, T = []; for (let i = 0; i < n; i += 3) { const a = I.getX(i); if (!FUNDO.test(els[E.getX(a)]?.id)) continue; T.push([a, I.getX(i + 1), I.getX(i + 2)]); const A = raiz(chv(a)); for (const j of [1, 2]) { const B = raiz(chv(I.getX(i + j))); if (A !== B) pai.set(B, A); } }
@@ -532,7 +535,7 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
           /* o pé da caixa entra no morro: a fachada conta a partir do telhado, um andar a cada 2,8 m */
           const and = Math.max(1, Math.min(3, Math.floor((H - .2) / 2.8))), W0 = { o: [w.d[0] * s0 + w.n[0] * (w.f + .05), b0 + H - and * 2.8, w.d[1] * s0 + w.n[1] * (w.f + .05)], d: w.d, n: w.n, L, H: and * 2.8 }, n = Math.max(1, Math.floor(L / 3)), l = L / n, jq = Q.jan[r() * 8 | 0], porta = r() * n | 0;
           for (let f = 0; f < and; f++) for (let i = 0; i < n; i++) { const c = (i + .5) * l, y = f * 2.8; if (!f && i === porta) quadro(V, W0, Q.porta[r() * 6 | 0], c - .45, .05, .9, 2.1, BRANCO, 0, .04); else if (r() < .85) { const lw = 1.25 + r() * .4; quadro(V, W0, jq, c - lw / 2, y + .95, lw, 1.2, BRANCO, 0, .04); } } if (and > 1) caixa(K, W0, 0, 2.72, L, .12, 0, .06, CIMENTO, 0); } } });
-    if (!K.p.length) return 0; const f = (g, m, s) => { const o = new THREE.Mesh(g, m); o.name = 'acabamento/fundo'; o.receiveShadow = true; o.raycast = () => {}; if (!s) o.renderOrder = 1; o.geometry.computeBoundingSphere(); grupo.add(o); longe.push(o); }; f(malhaCorpo(THREE, K), M0.corpo, true); if (V.p.length) f(malhaVao(THREE, V), M0.vao, false); invalidar(2); return nc;
+    if (!K.p.length) return 0; const f = (g, m, s) => { const o = new THREE.Mesh(g, m); o.name = 'acabamento/fundo'; o.receiveShadow = true; o.raycast = () => {}; if (!s) o.renderOrder = 1; o.geometry.computeBoundingSphere(); grupo.add(o); longe.push(o); }; f(malhaCorpo(THREE, K), mLonge[0], true); if (V.p.length) f(malhaVao(THREE, V), mLonge[1], false); invalidar(2); return nc;
   }
 
   /* ---- a vigia: olha onde a câmera está, sem gastar quadro ---- */
