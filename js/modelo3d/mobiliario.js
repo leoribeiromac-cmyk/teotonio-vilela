@@ -62,7 +62,8 @@ function desenhos() {
   D['A-33a'] = adv(g => { gente(g, 39, 52, 1.05); gente(g, 60, 56, .85); });
   D['A-33b'] = adv(g => { gente(g, 40, 44, .86); gente(g, 59, 47, .7); listras(g, 65, 9); });
   const quadro = (fundo, borda) => g => { g.fillStyle = fundo; g.fillRect(0, 0, 100, 100); g.strokeStyle = borda; g.lineWidth = 2; g.beginPath(); g.roundRect(4, 4, 92, 92, 5); g.stroke(); };
-  D.branca = quadro(BRAN, PRETO); D.amarela = quadro(AMAR, PRETO); D.azul = quadro(AZUL, '#fff');
+  const semArte = (fundo, cor) => { const f = quadro(fundo, cor); return g => { f(g); ['arte não', 'consta na', 'prancha'].forEach((s, i) => txt(g, s, 50, 36 + i * 15, 12.5, cor, 500)); }; };   // vazia, parecia placa por acabar: diz por que está sem desenho
+  D.branca = semArte('#d3d5d1', '#70767a'); D.amarela = semArte(AMAR, '#5d4708'); D.azul = semArte(AZUL, '#c3d2e8');
   // 2,00 × 1,00 m: o quadro branco com o R-32 no meio (ocupa duas casas)
   D.faixaBus = { larg: 2, f: g => { g.fillStyle = BRAN; g.fillRect(0, 0, 200, 100); g.strokeStyle = PRETO; g.lineWidth = 1.8; g.beginPath(); g.roundRect(3.5, 3.5, 193, 93, 6); g.stroke(); disco(g, 100, 50, 41, VERM); disco(g, 100, 50, 34, BRAN); onibus(g, 100, 51, .98); } };
   // focos: LED aceso (pontos claros, miolo quente) e apagado (lente fosca, quase preta)
