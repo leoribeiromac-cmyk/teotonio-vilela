@@ -32,10 +32,16 @@ def tapa(a, x0, y0, x1, y1):
 
 
 def main(pasta):
+    """a região (norte1, norte2) vai antes do nome: "norte1/imagem"; cada uma tem o seu real.json"""
     pasta = pathlib.Path(pasta)
+    for reg in sorted({k.rpartition('/')[0] for k in RETOQUES}):
+        regiao(pasta / reg, {k.rpartition('/')[2]: v for k, v in RETOQUES.items() if k.rpartition('/')[0] == reg})
+
+
+def regiao(pasta, retoques):
     real = pasta / 'real.json'
     M = json.loads(real.read_text())
-    for nome, (antes, depois, caixas) in RETOQUES.items():
+    for nome, (antes, depois, caixas) in retoques.items():
         d = M['imagens'][nome]
         arq = pasta / d['f']
         h = hashlib.sha256(arq.read_bytes()).hexdigest()
