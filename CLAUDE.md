@@ -731,11 +731,12 @@ vale para obra sem entrada ali) em `luz.js`. As travas:
   repositório (público) são as revistas e retocadas uma a uma
   (`modelo3d-retoque.py`); nova só com a mesma revisão. `?fotos=0` mostra o
   visor sem elas (cor lisa), que tem de abrir sem erro.
-- **O celular baixa perto de 6,7 MB** (comprimido, medido na rede) para abrir
-  e olhar as nove vistas em pé, desde que o levantamento cobre a avenida toda;
-  não deixar crescer (o alvo era 4,9). Imagem do entorno: `_m` (512 px) na abertura, `_g`
-  (1024 px) só com a câmera a poucos metros de quem a usa (`aproxima`), a
-  inteira só no Alta. A escola só desce com a CÂMERA perto (`soCamera`) ou no
+- **O celular baixa perto de 5,5 MB** (comprimido) para abrir, e mais 1,3 MB
+  olhando as nove vistas em pé; não deixar crescer (o alvo era 4,9). Imagem do
+  entorno: `_m` (512 px) na abertura, `_g` (1024 px) só com a câmera a uns 15 m
+  da PAREDE que a usa (`aproxima` indexa a face inteira, não o centro), e a
+  inteira a uns 12 m, no máximo três e só em aparelho com 4 GB ou mais; no Alta,
+  sempre. A escola só desce com a CÂMERA perto (`soCamera`) ou no
   botão. Trocou imagem ou `.bin`: `modelo3d-celular.py` por último e depois o
   `modelo3d-listar.py` (o `q` de cada arquivo diz o que o Offline guarda).
 - **A rua anda só perto do chão** (`criarMovimento`, `vida.js`; botão
@@ -761,7 +762,11 @@ modelo3d/<obra>/`): os trechos viram `.bin` ("M3DP": milímetro em diferença,
 bytes embaralhados, gzip — 15 MB de JSON → 2,4 MB), as texturas viram WebP
 quando sai menor, e as exportações de CAD ficam de fora (são do escritório, e
 continuam na página do modelo). O decodificador é o `desempacotar()` do
-visor: **mudou um, mude o outro**. Reimportar exige subir o
+visor: **mudou um, mude o outro**. Depois do importar e dos ajustes roda o
+`modelo3d-malhas.py` (M3DP versão 2, sem perda, 1,1 MB a menos no celular) e,
+por último, o `modelo3d-listar.py`. O entorno medido tem a ordem dele:
+`modelo3d-entorno-importar.py`, `modelo3d-retoque.py`, `modelo3d-celular.py` e o
+listar. Reimportar exige subir o
 `VERSAO_MODELO3D` do `sw.js` (o balde do modelo é cache-primeiro, como o das
 pranchas). O visor carrega `js/modelo3d/visor.js?v=` com a versão do app.
 `tests/modelo3d.ui.test.js` (o app e o visor de verdade, com WebGL por
