@@ -29,7 +29,7 @@ pasta = sys.argv[1].rstrip('/')
 
 
 def ler(arq):
-    b = gzip.decompress(open(arq, 'rb').read())
+    b = imp.abrir(arq)
     n = struct.unpack('<I', b[8:12])[0]
     cab = json.loads(b[12:12 + n])
     base = (12 + n + 7) // 8 * 8

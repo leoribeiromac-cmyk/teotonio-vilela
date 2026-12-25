@@ -17,6 +17,6 @@ export function m3dp(root) {
 export function lerM3dp(arq) {
   const visor = fs.readFileSync(new URL('../js/modelo3d/visor.js', import.meta.url), 'utf8'), a = visor.indexOf('function desempacotar(ab) {'), abre = new Function(visor.slice(a, visor.indexOf('\n}\n', a) + 2) + '\nreturn desempacotar;')();
   const u = zlib.gunzipSync(fs.readFileSync(arq)), hl = u.readUInt32LE(8), H = JSON.parse(u.subarray(12, 12 + hl)), base = (12 + hl + 7) & ~7;
-  const cru = o => Array.isArray(o) ? o.map(cru) : o && typeof o === 'object' ? ('@' in o ? (({ e, n, w, c, o: i }) => ({ tipo: 'cru', a: { e, n, w, ...(c ? { c } : {}) }, b: u.subarray(base + i, base + i + n * w) }))(H.arrays[o['@']]) : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, cru(v)]))) : o;
+  const cru = o => Array.isArray(o) ? o.map(cru) : o && typeof o === 'object' ? ('@' in o ? H.arrays[o['@']] && (({ e, n, w, c, o: i }) => ({ tipo: 'cru', a: { e, n, w, ...(c ? { c } : {}) }, b: u.subarray(base + i, base + i + n * w) }))(H.arrays[o['@']]) : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, cru(v)]))) : o;
   return { root: abre(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength)), cru: cru(H.root) };
 }

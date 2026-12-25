@@ -60,7 +60,8 @@ function falhou(txt) {
    O cabeçalho é o objeto do trecho com cada vetor trocado por {"@": k}; arrays[k]
    diz onde ele está e como foi gravado (q = milímetro em diferença por componente,
    d = índice em diferença, f = float32, r = bytes), sempre em zigue-zague e com os
-   bytes embaralhados por plano. Mudou lá, mude aqui. */
+   bytes embaralhados por plano. Mudou lá, mude aqui.
+   A versão 2 grava a malha pela vizinhança dos triângulos: ferramentas/modelo3d-malhas.py. */
 async function gunzip(buf) {
   if (typeof DecompressionStream === 'function') {
     const s = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -73,11 +74,12 @@ async function gunzip(buf) {
 function desempacotar(ab) {
   const u8 = new Uint8Array(ab), dv = new DataView(ab);
   if (String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== 'M3DP') throw new Error('arquivo do modelo inválido');
-  if (dv.getUint32(4, true) !== 1) throw new Error('versão do pacote desconhecida: ' + dv.getUint32(4, true));
+  if (dv.getUint32(4, true) > 2) throw new Error('versão do pacote desconhecida: ' + dv.getUint32(4, true));
   const hl = dv.getUint32(8, true);
   const H = JSON.parse(new TextDecoder().decode(u8.subarray(12, 12 + hl)));
   const base = (12 + hl + 7) & ~7;
   const vet = H.arrays.map(a => {
+    if (!a) return null;   // vértices e triângulos da versão 2: logo abaixo
     const n = a.n, w = a.w, src = u8.subarray(base + a.o, base + a.o + n * w);
     if (a.e === 'r') return src.slice();
     let z;   // desembaralha: o byte k do valor i está em src[k * n + i]
@@ -89,6 +91,25 @@ function desempacotar(ab) {
     for (let i = 0; i < n; i++) { const v = z[i], k = i % c; acc[k] += (v >>> 1) ^ -(v & 1); out[i] = acc[k] / 1000; }
     return out;
   });
+  if (H.malhas) {   // versão 2 (ferramentas/modelo3d-malhas.py): de triângulo em triângulo vizinho, o vértice novo previsto pelo paralelogramo
+    const F = {}; for (const k in H.fluxos) { const [o, n, w] = H.fluxos[k], z = new Uint32Array(n); for (let b = 0; b < w; b++) { const s = base + o + b * n; for (let i = 0; i < n; i++) z[i] |= u8[s + i] << 8 * b; } F[k] = z; }
+    const { op, rf } = F, D = [F.x, F.y, F.z], T = [F.u, F.v], ult = [0, 0, 0], ultuv = [0, 0]; let io = 0, ir = 0, ix = 0, iu = 0;
+    for (const [ip, ii, iv, nv, nt] of H.malhas) {
+      const P = new Int32Array(nv * 3), U = iv < 0 ? null : new Int32Array(nv * 2), I = new Uint32Array(nt * 3), E = new Uint32Array(nt * 9); let n = 0, e = 0;
+      const soma = (Q, c, R, j, z0, a, b, o) => { for (let k = 0; k < c; k++) { const r = R[k][j], q = a < 0 ? z0[k] : b < 0 ? Q[a * c + k] : Q[a * c + k] + Q[b * c + k] - Q[o * c + k]; Q[n * c + k] = z0[k] = q + ((r >>> 1) ^ -(r & 1)); } };
+      const poe = (a, b, o) => { const r = rf[ir++]; if (r) return n - r; if (U) soma(U, 2, T, iu++, ultuv, a, b, o); soma(P, 3, D, ix++, ult, a, b, o); return n++; };
+      const lado = (a, b, o) => { E[e++] = a; E[e++] = b; E[e++] = o; };
+      for (let t = 0; t < nt; t++) {
+        const k = op[io++]; let A, B, C;
+        if (k) { const s = e - 3 * k; B = E[s]; A = E[s + 1]; C = poe(A, B, E[s + 2]); }
+        else { A = poe(-1, -1, 0); B = poe(A, -1, 0); C = poe(B, -1, 0); }
+        lado(C, A, B); lado(B, C, A); if (!k) lado(A, B, C);
+        I[t * 3] = A; I[t * 3 + 1] = B; I[t * 3 + 2] = C;
+      }
+      const m = q => { const f = new Float32Array(q.length); for (let i = 0; i < f.length; i++) f[i] = q[i] / 1000; return f; };
+      vet[ip] = m(P); vet[ii] = I; if (U) vet[iv] = m(U);
+    }
+  }
   const volta = o => Array.isArray(o) ? o.map(volta) : o && typeof o === 'object' ? ('@' in o && Object.keys(o).length === 1 ? vet[o['@']] : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, volta(v)]))) : o;
   return volta(H.root);
 }
