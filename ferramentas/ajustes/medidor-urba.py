@@ -193,7 +193,7 @@ COTAS_5U = [
 
 
 def abrir(caminho):
-    b = gzip.decompress(Path(caminho).read_bytes())
+    b = imp.abrir(caminho)
     _, n = struct.unpack('<II', b[4:12])
     cab = json.loads(b[12:12 + n])
     ini = (12 + n + 7) // 8 * 8

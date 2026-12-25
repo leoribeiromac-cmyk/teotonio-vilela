@@ -37,7 +37,7 @@ pasta = sys.argv[1].rstrip('/')
 
 # ---------- leitura e escrita dos trechos (.bin "M3DP") ----------
 def ler(arq):
-    b = gzip.decompress(open(arq, 'rb').read())
+    b = imp.abrir(arq)
     n = struct.unpack('<I', b[8:12])[0]
     cab = json.loads(b[12:12 + n])
     base = (12 + n + 7) // 8 * 8
@@ -356,4 +356,4 @@ obs('Bueiro BSCC 5,00 × 2,00', '5H-554 rev. 1; a 5C-101 rev. 1 soma 35,00 m')
 novo = json.dumps(M, ensure_ascii=False, separators=(',', ':'))
 if novo != open(idx, encoding='utf-8').read():
     open(idx, 'w', encoding='utf-8').write(novo)
-print('pronto; rode agora ferramentas/modelo3d-listar.py', pasta)
+print('pronto; rode agora ferramentas/modelo3d-malhas.py nos tiles/*.bin e o modelo3d-listar.py', pasta)

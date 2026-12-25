@@ -22,6 +22,9 @@ no 4G do canteiro para abrir a avenida. Compactados aqui ficam em ~2,4 MB, sem
 perder o que importa (ver a tolerância abaixo), e o navegador ainda deixa de
 decodificar base64 caractere a caractere.
 
+Depois de importar (e dos ajustes), rode ferramentas/modelo3d-malhas.py nos
+trechos: a versão 2 do formato pesa a metade, com a mesma geometria.
+
 FORMATO (.bin, "M3DP" versão 1), tudo dentro de um gzip:
   'M3DP' | versão u32 | tamanho do cabeçalho u32 | cabeçalho JSON | (alinha 8) | dados
 O cabeçalho é o objeto original com cada vetor trocado por {"@": k}, e
@@ -131,6 +134,16 @@ def _codificar(chave, a):
         w = _largura(z)
         return {'t': 'U', 'e': 'd', 'c': 1, 'w': w, 'n': int(a.size)}, _embaralhar(z, w)
     return {'t': 'B', 'e': 'r', 'c': 1, 'w': 1, 'n': int(a.size)}, a.astype(np.uint8).tobytes()
+
+
+def abrir(caminho):
+    """os bytes de um .bin já fora do gzip, sempre na versão 1 (a 2 é a da modelo3d-malhas.py)"""
+    import importlib.util
+    sp = importlib.util.spec_from_file_location('malhas', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelo3d-malhas.py'))
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    with open(caminho, 'rb') as f:
+        return m.expandir(gzip.decompress(f.read()))
 
 
 def _decodificar(desc, b):
@@ -289,6 +302,7 @@ def main():
         json.dump(M, f, ensure_ascii=False, separators=(',', ':'))
     total = sum(a['b'] for a in arquivos) + os.path.getsize(os.path.join(dst, 'index.json'))
     print(f'pronto: {dst} — {len(arquivos) + 1} arquivos, {total / 1e6:.1f} MB')
+    print('Falta: ferramentas/modelo3d-malhas.py nos tiles/*.bin e o modelo3d-listar.py (os trechos ficam com a metade do peso).')
     print('Lembrete: suba o VERSAO_MODELO3D do sw.js se este modelo já estava publicado.')
 
 
