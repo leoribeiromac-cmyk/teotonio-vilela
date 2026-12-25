@@ -184,21 +184,24 @@ export function criarPainel(api, ctx, aoFechar) {
   /* ---------- a câmera que segue o trabalho ---------- */
   const PS = ctx.def.botao.seguir, tela = ctx.renderer.domElement; let seguir = false, vez = '', voo = null, posto = null, postoEm = 0; segue.hidden = !PS;
   const noModelo = p => { const g = api.grupo.position; return ctx.V(p[0] + g.x, -(p[2] + g.z), p[1] + g.y); };
-  function liga(v) { seguir = v; if (!v) voo = null; segue.setAttribute('aria-pressed', String(v)); }
+  const voando = v => { voo = v; segue.dataset.voo = v ? '1' : ''; };   // escrito no botão: é por ele que se sabe de fora que a câmera ainda anda
+  function liga(v) { seguir = v; if (!v) voando(null); segue.setAttribute('aria-pressed', String(v)); }
   /** a parada do dia: [dia em que começa, câmera, alvo e, se a tela deitada pedir outra, câmera e alvo dela], em metros do desenho da escola */
   function parada() { const P = api.plano(), L = PS[P.id] || [], pe = innerHeight > innerWidth; if (t >= P.total) return PS.fim && { k: 'fim' + P.id + pe, p: noModelo(!pe && PS.fim[2] || PS.fim[0]), q: noModelo(!pe && PS.fim[3] || PS.fim[1]) }; let k = 0; while (k + 1 < L.length && L[k + 1][0] <= t) k++; const e = L[k]; return e && { k: P.id + k + pe, p: noModelo(!pe && e[3] || e[1]), q: noModelo(!pe && e[4] || e[2]) }; }
   function leva(primeira) {
     if (!seguir || !aberto || !PS) return; const c = ctx.camera, o = ctx.controls.target, e = parada(), k = e ? e.k : 'fim' + api.plano().id + (innerHeight > innerWidth), agora = performance.now(); if (k === vez) return;
     if (posto && agora > postoEm && c.position.distanceTo(posto) > 1.5) return liga(false);   // outra coisa levou a câmera (busca, tecla): ela é de quem mexeu
     vez = k; const d = e || conjunto(), L = d.p.distanceTo(c.position), ms = calmo.matches ? 0 : Math.min(2800, 1300 + L * 45); posto = d.p.clone(); postoEm = agora + (primeira ? 1300 : ms) + 400;
-    if (calmo.matches) { voo = null; c.position.copy(d.p); o.copy(d.q); c.lookAt(o); if (!primeira) { ctx.controls.update(); ctx.invalidar(3); ctx.invalidarSombra(); } }
+    if (calmo.matches) { voando(null); c.position.copy(d.p); o.copy(d.q); c.lookAt(o); if (!primeira) { ctx.controls.update(); ctx.invalidar(3); ctx.invalidarSombra(); } }
     if (primeira) return ctx.voar([d.p.x, -d.p.z, d.p.y], [d.q.x, -d.q.z, d.q.y]);   // o voo do visor: também tira a vista em corte e a direção ligada
-    if (ms) { voo = { t0: agora, ms, p0: c.position.clone(), q0: o.clone(), ...d, sobe: Math.min(5, L * .14) }; ctx.invalidar(2); }
+    if (ms) { voando({ t0: agora, ms, p0: c.position.clone(), q0: o.clone(), ...d, sobe: Math.min(5, L * .14) }); ctx.invalidar(2); }
   }
   function voa(agora) {   // chamado antes de cada quadro: parte e chega devagar, e sobe um pouco no meio para passar por cima da cerca e da máquina
-    if (!voo) return false; const v = voo, u = Math.min(1, Math.max(0, (agora - v.t0) / v.ms)), k = u * u * u * (u * (u * 6 - 15) + 10), c = ctx.camera, o = ctx.controls.target; c.position.lerpVectors(v.p0, v.p, k); c.position.y += v.sobe * Math.sin(Math.PI * k); o.lerpVectors(v.q0, v.q, k); c.lookAt(o); if (u >= 1) { voo = null; ctx.invalidarSombra(); ctx.invalidar(2); } return true;
+    if (!voo) return false; const v = voo, u = Math.min(1, Math.max(0, (agora - v.t0) / v.ms)), k = u * u * u * (u * (u * 6 - 15) + 10), c = ctx.camera, o = ctx.controls.target; c.position.lerpVectors(v.p0, v.p, k); c.position.y += v.sobe * Math.sin(Math.PI * k); o.lerpVectors(v.q0, v.q, k); c.lookAt(o); if (u >= 1) { voando(null); ctx.invalidarSombra(); ctx.invalidar(2); } return true;
   }
   const solta = () => { if (aberto && seguir) liga(false); }; for (const n of ['pointerdown', 'wheel']) tela.addEventListener(n, solta, { capture: true, passive: true });
+  /* girar a tela refaz a vista do visor: a parada da nova posição vem por cima dela, e quem estava seguindo continua */
+  let deitado = innerWidth > innerHeight; const gira = () => { const d = innerWidth > innerHeight; if (d === deitado) return; deitado = d; if (aberto && seguir) { vez = ''; posto = null; voando(null); leva(true); } }; window.addEventListener('resize', gira);
   segue.onclick = () => { if (seguir) return liga(false); liga(true); vez = ''; posto = null; leva(); };
 
   const medir = () => { if (!aberto) return; document.documentElement.style.setProperty('--prev-h', Math.round(el.offsetHeight) + 'px'); desenhar(); feito = ''; mostra(); };
@@ -228,6 +231,6 @@ export function criarPainel(api, ctx, aoFechar) {
   }
   function fechar() { if (!aberto) return; sair(); vaiPara(0); aoFechar(); }
   return { abrir, fechar, irPara(v) { parar(); calar(); t = v; mostra(); }, get aberto() { return aberto; }, get dia() { return t; },
-    passo: agora => { const v = voa(agora), c = !!canteiro && canteiro.passo(agora, toca); return v || c; }, get seguindo() { return seguir; }, get voando() { return !!voo; }, get canteiro() { return canteiro; },
-    dispor() { morto = true; if (aberto) sair(); if (canteiro) canteiro.dispor(); canteiro = null; cancelAnimationFrame(dyAnim); desloca(0); for (const n of ['pointerdown', 'wheel']) tela.removeEventListener(n, solta, { capture: true }); tam.disconnect(); el.remove(); st.remove(); } };
+    passo: agora => { const v = voa(agora), c = !!canteiro && canteiro.passo(agora, toca); return v || c; }, get canteiro() { return canteiro; },
+    dispor() { morto = true; if (aberto) sair(); if (canteiro) canteiro.dispor(); canteiro = null; cancelAnimationFrame(dyAnim); desloca(0); for (const n of ['pointerdown', 'wheel']) tela.removeEventListener(n, solta, { capture: true }); window.removeEventListener('resize', gira); tam.disconnect(); el.remove(); st.remove(); } };
 }

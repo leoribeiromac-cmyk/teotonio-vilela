@@ -23,7 +23,7 @@ const CORTE = [[0, 0, 324, 164, 0, 0], [608, 520, 88, 88, 330, 0], [0, 740, 66, 
 const uvNova = (u, v) => { const x = u * 1024, y = v * 896; for (const [a, b, w, h, X, Y] of CORTE) if (x >= a - 1 && x <= a + w + 1 && y >= b - 1 && y <= b + h + 1) return [(X + lim(x - a, .5, w - .5)) / 512, (Y + lim(y - b, .5, h - .5)) / 256]; return [500 / 512, 250 / 256]; };
 
 /* rug = rugosidade; as de textura (16 concreto e bloco, 17 madeira, 10 brita, 21 terra) entram pela cor média */
-const TERRA = [.40, .165, .075], AREIA = [.52, .40, .25], BRITA = [.30, .295, .28];
+const TERRA = [.325, .200, .130], AREIA = [.52, .40, .25], BRITA = [.30, .295, .28];
 function corDe(m, c, nome) { const L = [0, 1, 2].map(k => (c[k] / 255) ** 2); if (m === 21) return (nome === 'areia' ? AREIA : TERRA).map((v, k) => v * (nome === 'areia' ? 1 : Math.sqrt(L[k]))); if (m === 10) return BRITA.slice(); if (m === 14) return [.012, .016, .020]; if (m === 16) return L.map(v => v * .95); return L; }
 const rugDe = m => m === 14 ? .12 : m === 22 ? .5 : m === 15 ? .62 : m === 19 ? .7 : m === 25 || m === 27 ? .45 : .92;
 

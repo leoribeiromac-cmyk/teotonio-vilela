@@ -79,37 +79,25 @@ vec3 concreto(vec2 p, float claro, out vec4 n1, out vec4 n2) {
 /* trinca irregular: x = distância à linha média (m), já ondulada; w = meia-largura (m). Some aos poucos quando fica menor que o ponto da tela */
 float trinca(float x, float w) { float a = min(fwidth(x), .5) + 1e-4; return (1. - smoothstep(w, w + a, abs(x))) * clamp(w / a * 2.4, 0., 1.); }
 float caixa(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return max(q.x, q.y); }
-/* Asfalto em uso: cinza de sol e pó, brita à vista, pano de cada dia de serviço, trilha de roda lustrada, risco de óleo no meio da faixa, remendo
-   (novo = preto, velho = cinza) com o corte selado, vala de concessionária, trinca aberta e trinca selada, frenagem e pó de terra junto à sarjeta.
-   É ENVELHECIMENTO ilustrativo: nenhuma marca é levantamento de defeito nem serviço da obra. */
+/* Pista NOVA, como a obra entrega: capa de brita à vista, pano de cada dia de serviço, emenda fria entre as faixas, marca do rolo e a trilha
+   de roda dos primeiros meses. Nada de trinca, remendo ou vala: o modelo mostra o PROJETO, e defeito desenhado nele seria lido como
+   defeito da obra. O tom é ilustrativo. */
 vec3 cbuq(vec2 p, vec4 k) {
   vec4 n0 = texture2D(cN, p / 61.), n1 = texture2D(cN, GIR * p / 13.7 + .3), n2 = texture2D(cN, p / 2.7 + .7), n3 = texture2D(cN, GIR * p / .71 + .2); vec4 g = grao(p, n1.a), gg = texture2D(cG, GIR * p * ESC_G * .37 + .11);
   float s = k.x, d = k.y, v = k.w, fx = step(-1.55, d) + step(1.52, d), dia = floor(s / 43. + fx * .43);
-  float novo = 0., pedra = .52 + 1.18 * g.b, solta = smoothstep(.42, .66, n1.r * .5 + n2.b * .5);
-  vec3 cor = vec3(.146, .139, .127); float t = 1. + .42 * (n0.r - .5) + .50 * (n1.g - .5) + .34 * (n2.b - .5); t *= 1. + .50 * solta * (gg.b - .34);
-  t *= mix(1., .80 + .34 * h12(vec2(dia, fx + 3.)), v); chN = (g.rg - .5) * .85; t *= .80 + .40 * n3.r; chR = .92 - .08 * g.b; chS = .20;
-  // trilha de roda e óleo
+  float pedra = .52 + 1.18 * g.b, solta = smoothstep(.42, .66, n1.r * .5 + n2.b * .5);
+  vec3 cor = vec3(.118, .115, .109); float t = 1. + .26 * (n0.r - .5) + .28 * (n1.g - .5) + .20 * (n2.b - .5); t *= 1. + .34 * solta * (gg.b - .34);
+  t *= mix(1., .88 + .22 * h12(vec2(dia, fx + 3.)), v); chN = (g.rg - .5) * .85; t *= .88 + .24 * n3.r; chR = .92 - .08 * g.b; chS = .20;
+  float rolo = texture2D(cC, vec2(s * .035, d * .55)).b - .5; t *= 1. + .12 * rolo * v;   // passada do rolo compactador, ao comprido
+  // trilha de roda e pingo de óleo, leves
   float ce = fx < .5 ? -3.3 : fx < 1.5 ? .0 : 3.2, x = abs(d - ce), roda = exp(-pow((x - .80) / .25, 2.)) * v, eixo = exp(-pow(x / .27, 2.)) * v;
-  t *= 1. + roda * (.10 + .26 * n1.b); chR -= .16 * roda; chS += .34 * roda; chN *= 1. - .5 * roda;
-  float ol = eixo * (.35 + .65 * smoothstep(.40, .62, n1.r * .5 + n2.r * .5)); float gota = smoothstep(.62, .74, n3.r * .55 + n2.a * .45) * exp(-pow(x / .42, 2.)) * v; t *= 1. - .40 * ol; t *= 1. - .45 * gota; chR -= .20 * max(ol, gota); chS += .5 * gota;
-  // remendos: um sorteio por faixa a cada 21 m; vala de concessionária ao comprido em alguns trechos
-  float sel = 0., bord = 0.; vec2 on = vec2(n2.r - .5, n2.g - .5) * .05 + vec2(n3.r - .5, n3.b - .5) * .012;
-  { vec2 id = vec2(floor(s / 21.), fx + 1.); float a = h12(id), b = h12(id + 41.), e = h12(id + 83.), q = h12(id + 127.); if (a < .50 && v > .5) {
-      float sd = caixa(vec2(fract(s / 21.) * 21., d) + on, vec2(5. + 11. * b, ce + (e - .5) * 1.1), vec2(.7 + 3.4 * q * q, .45 + .85 * e)); float af = fwidth(sd) + .004, in_ = 1. - smoothstep(-af, af, sd);
-      float tom = b < .55 ? .34 + .16 * q : b < .8 ? .66 : 1.34; t = mix(t, tom * (1. + .3 * (n2.g - .5) + .3 * (n1.b - .5)), in_ * .94); novo = max(novo, in_ * step(b, .55)); sel = max(sel, trinca(sd, .022 + .02 * n2.a)); bord = max(bord, exp(-max(sd, 0.) * 7.) * (1. - in_)); } }
-  { float id = floor(s / 57.), a = h12(vec2(id, 71.)), b = h12(vec2(id, 97.)); if (a < .42 && v > .5) { float sd = caixa(vec2(fract(s / 57.) * 57., d) + on, vec2(28.5, -3.9 + 7.6 * b), vec2(13. + 12. * a, .34)); float af = fwidth(sd) + .004, in_ = 1. - smoothstep(-af, af, sd);
-      t = mix(t, .56 + .3 * (n2.r - .5) + .25 * (n1.a - .5), in_ * .9); sel = max(sel, trinca(sd, .018)); } }
-  { float q = s / 83. + .31, id = floor(q), b = h12(vec2(id, 13.)); if (b < .7 && v > .5) { float sd = caixa(vec2(fract(q) * 83., d) + on, vec2(20. + 40. * b, 0.), vec2(.30, 9.)); float af = fwidth(sd) + .004, in_ = 1. - smoothstep(-af, af, sd); t = mix(t, .50 + .3 * (n2.b - .5), in_ * .9); sel = max(sel, trinca(sd, .018)); } }
-  // emendas de faixa e de dia; trincas transversais (abertas ou seladas com betume) e ao longo da trilha
-  float ond = (n1.r - .5) * 1.5 + (n2.r - .5) * .42 + (n3.g - .5) * .09, em = max(trinca(d + 1.55 + .05 * (n2.r - .5), .012), trinca(d - 1.52 + .05 * (n2.g - .5), .012)) * (.35 + .65 * smoothstep(.35, .6, n1.a)), ab = 0.;
-  { float q = s / 13., id = floor(q), a = h12(vec2(id, 5.)), b = h12(vec2(id, 29.)); float r = trinca(fract(q) * 13. - 2.5 - 8. * b + ond, a < .30 ? .028 : .007) * smoothstep(.2, -.2, abs(d - 6. * (b - .5)) - 1.2 - 3.6 * a); if (a < .30) sel = max(sel, r); else if (a < .72) ab = max(ab, r); }
-  { float id = floor(s / 26. + fx * .37), a = h12(vec2(id, fx + 51.)); if (a < .55) { float r = trinca(d - ce - (a < .27 ? .80 : -.80) + ond * .34, a < .16 ? .026 : .007) * smoothstep(.40, .52, n0.g * .4 + n1.b * .6); if (a < .16) sel = max(sel, r); else ab = max(ab, r); } }
-  // frenagem
-  { vec2 id = vec2(floor(s / 31.), fx + 7.); float a = h12(id); if (a < .34) { float u = fract(s / 31.) * 31. - 6. - 12. * a, m = smoothstep(0., 2.5, u) * smoothstep(11., 8., u); t *= 1. - .48 * m * v * smoothstep(.13, .07, abs(x - .74 + .02 * u * (a - .17))) * (.6 + .5 * n2.g); } }
-  vec3 c = cor * max(t, .16) * pedra; c = mix(c, vec3(.215, .190, .150) * pedra, .30 * bord); c *= 1. - .30 * novo * (1. - g.b); chS += .16 * novo;
-  c = mix(c, vec3(.020, .019, .018), max(sel * .86, em * .75)); chR = mix(chR, .74, sel); chN *= 1. - .8 * sel; chS = mix(chS, .10, sel); c = mix(c, vec3(.022, .019, .016), ab * .9); 
-  // terra e pó varridos para a sarjeta
-  float po = smoothstep(1.30, .38, k.z + (n2.g - .5) * 1.3 + (n1.r - .5) * .7) * smoothstep(1.29, .95, k.z); po = max(po, .30 * smoothstep(.60, .78, n1.b * .6 + n0.b * .4)); c = mix(c, vec3(.255, .218, .168) * (.66 + .7 * g.b), po * (.42 + .46 * n2.a)); chS *= 1. - po; chR = mix(chR, .97, po);
+  t *= 1. + roda * (.07 + .16 * n1.b); chR -= .12 * roda; chS += .28 * roda; chN *= 1. - .4 * roda;
+  float ol = eixo * smoothstep(.42, .66, n1.r * .5 + n2.r * .5); t *= 1. - .15 * ol; chR -= .10 * ol;
+  // emenda longitudinal entre as faixas de aplicação
+  float em = max(trinca(d + 1.55, .005), trinca(d - 1.52, .005));
+  vec3 c = cor * max(t, .16) * pedra; c = mix(c, vec3(.030, .029, .027), em * .28);
+  // pó varrido para a sarjeta
+  float po = smoothstep(1.0, .30, k.z + (n2.g - .5) * 1.1 + (n1.r - .5) * .6) * smoothstep(1.29, .95, k.z); c = mix(c, vec3(.230, .200, .160) * (.66 + .7 * g.b), po * (.20 + .26 * n2.a)); chS *= 1. - .6 * po; chR = mix(chR, .97, po);
   return c; }
 `;
 const RECEITA = {
@@ -122,14 +110,13 @@ const RECEITA = {
   /* passeio desempenado: placa concretada a cada 1,80 m, tom de cada betonada, junta suja, mancha e pó */
   passeio: `vec4 a, b; vec2 pl = vec2(1.8, 1.8), p = vC.xy + vec2(0., .35), id = floor(p / pl), f = fract(p / pl) * pl; float h = h12(id + 3.), h2 = h12(id + 17.), h3 = h12(id + 59.), lote = h12(vec2(floor(id.x / 6.), 9.));
     c = concreto(vW.xz, .395, a, b); vec4 lg = texture2D(cN, vW.xz / 5.3 + .4), fi = texture2D(cN, GIR * vW.xz / .47);
-    c *= mix(.70, 1.12, h) * mix(.86, 1.08, lote) * mix(vec3(1.06, 1., .90), vec3(.99, 1., .98), h2); if (h3 < .10) c *= vec3(.60, .61, .62); else if (h3 > .93) c *= vec3(1.22, 1.20, 1.15);
+    c *= mix(.86, 1.08, h) * mix(.93, 1.05, lote) * mix(vec3(1.06, 1., .90), vec3(.99, 1., .98), h2); if (h3 < .10) c *= vec3(.86, .86, .87);
     float des = texture2D(cC, (GIR * vW.xz) * vec2(.9, .16) + h).b - .5; c *= 1. + .26 * des; chN.x += .12 * des;
     float ar = smoothstep(.50, .72, lg.g * .5 + b.r * .5); vec4 gr = grao(vW.xz * .8, lg.r); c *= mix(1., .62 + 1.05 * gr.b, .75 * ar); chN += (gr.rg - .5) * ar;
     vec2 bd = pl * .5 - abs(f - pl * .5); float m = min(bd.x, bd.y), j = max(linha(bd.x, .006), linha(bd.y, .006)), mus = smoothstep(.57, .68, lg.b * .6 + b.g * .4);
-    c *= 1. - (.16 + .30 * b.g) * exp(-m * 13.); float su = smoothstep(.50, .72, a.r * .45 + b.r * .55); c *= 1. - .42 * su; c = mix(c, vec3(.225, .178, .122), .52 * smoothstep(.50, .74, a.g * .6 + b.b * .4));
-    if (h2 < .34) { float an = h * 3.1, tr = trinca(dot(f - pl * vec2(.3 + .4 * h, .5), vec2(cos(an), sin(an))) + (b.r - .5) * .20 + (fi.g - .5) * .035, .0045); c = mix(c, vec3(.055, .046, .036), tr * .88); }
-    c = mix(c, vec3(.055, .046, .034), j * .9); c = mix(c, vec3(.060, .095, .028), mus * smoothstep(.022, .006, m + (fi.r - .5) * .07) * .75); chN *= 1. - j;
-    vec2 gi = floor(vW.xz / .62), gf = fract(vW.xz / .62) * .62; float gh = h12(gi), gr2 = .014 + .02 * h12(gi + 9.), gd = length(gf - .08 - .46 * vec2(h12(gi + 3.), h12(gi + 5.))); if (gh < .30) c *= 1. - .58 * (1. - smoothstep(gr2 * .7, gr2 + fwidth(gd), gd));
+    c *= 1. - (.16 + .30 * b.g) * exp(-m * 13.); float su = smoothstep(.50, .72, a.r * .45 + b.r * .55); c *= 1. - .16 * su; c = mix(c, vec3(.225, .178, .122), .20 * smoothstep(.50, .74, a.g * .6 + b.b * .4));
+    c = mix(c, vec3(.055, .046, .034), j * .9); c = mix(c, vec3(.060, .095, .028), mus * smoothstep(.022, .006, m + (fi.r - .5) * .07) * .15); chN *= 1. - j;
+    vec2 gi = floor(vW.xz / .62), gf = fract(vW.xz / .62) * .62; float gh = h12(gi), gr2 = .014 + .02 * h12(gi + 9.), gd = length(gf - .08 - .46 * vec2(h12(gi + 3.), h12(gi + 5.))); if (gh < .06) c *= 1. - .40 * (1. - smoothstep(gr2 * .7, gr2 + fwidth(gd), gd));
     c *= 1. - .34 * exp(-vC.z * 7.); chS = .12;`,
   plataforma: `vec4 a, b; c = concreto(vW.xz, .40, a, b); vec2 pl = vec2(1.5, 1.5), p = vC.xy, id = floor(p / pl); c *= mix(.88, 1.08, h12(id + 9.)); vec2 bd = pl * .5 - abs(fract(p / pl) - .5) * pl; float m = min(bd.x, bd.y), j = max(linha(bd.x, .004), linha(bd.y, .004));
     c *= 1. - .16 * exp(-m * 20.); c = mix(c, vec3(.06, .055, .048), j * .8); c *= 1. - .22 * smoothstep(.5, .85, a.r * .5 + b.g * .5); chR -= .12;`,
@@ -137,22 +124,22 @@ const RECEITA = {
     c = mix(c, vec3(.215, .168, .112) * (.6 + .8 * b.b), smoothstep(.42, .60, lg.r * .5 + b.r * .5) * .62); c = mix(c, vec3(.082, .068, .050) * (.7 + .6 * b.b), fio * (.42 + .44 * a.g)); c *= 1. - .35 * exp(-z * 30.); c = mix(c, vec3(.125, .115, .100), smoothstep(.34, .47, z + (b.r - .5) * .16) * .70); chR -= .26 * fio * lg.b; chS = .15 + .5 * fio * lg.b; c = mix(c, vec3(.045), j * .85);`,
   guia: `vec3 N = nmundo(); vec4 a, b; vec2 q = parede(N); c = concreto(q, .37, a, b); float s = vC.x, M = 1., topo = step(.7, N.y), lado = 1. - step(.7, abs(N.y)); vec2 id = vec2(floor(s / M), 3.); c *= .78 + .36 * h12(id); float jd = perto(s, M), j = linha(jd, .006);
     // caiação gasta: o branco fica no topo e na face alta, falha na quina e onde o pneu raspa
-    vec4 lg = texture2D(cN, vec2(s / 3.7, .3)), fi = texture2D(cN, q / .53 + .2); float cal = smoothstep(.66, .50, b.r * .34 + fi.g * .30 + lg.r * .36 + .10 * exp(-max(vC.z, 0.) * 40.) * lado) * max(topo, lado * smoothstep(.02, .06, vC.y)); c = mix(c, vec3(.80, .785, .74) * (.80 + .32 * a.b), cal * .88);
-    float ras = lado * smoothstep(.60, .74, texture2D(cN, vec2(s / 1.9, vC.y * 3.)).b) ; c = mix(c, vec3(.05), ras * .55); c *= 1. - .30 * exp(-jd * 34.); c = mix(c, vec3(.045, .040, .034), j * .9);
+    vec4 lg = texture2D(cN, vec2(s / 3.7, .3)), fi = texture2D(cN, q / .53 + .2); float cal = smoothstep(.66, .50, b.r * .34 + fi.g * .30 + lg.r * .36 - .10 + .10 * exp(-max(vC.z, 0.) * 40.) * lado) * max(topo, lado * smoothstep(.02, .06, vC.y)); c = mix(c, vec3(.80, .785, .74) * (.80 + .32 * a.b), cal * .88);
+    float ras = lado * smoothstep(.60, .74, texture2D(cN, vec2(s / 1.9, vC.y * 3.)).b) ; c = mix(c, vec3(.05), ras * .18); c *= 1. - .30 * exp(-jd * 34.); c = mix(c, vec3(.045, .040, .034), j * .9);
     c *= mix(1., .40, exp(-max(vC.y, 0.) * 26.) * lado); c = mix(c, vec3(.165, .125, .082), .62 * smoothstep(.13, .0, vC.y + (b.g - .5) * .10) * lado); c *= 1. - .22 * topo * smoothstep(.45, .70, b.b); chS = .12;`,
   rampa: `vec4 a, b; c = concreto(vW.xz, .37, a, b); float r = perto(vC.y, .055), w = clamp(1.4 - fwidth(vC.y) / .03, 0., 1.); c *= 1. - .34 * w * smoothstep(.012, .004, r); c *= 1. - .34 * smoothstep(.48, .72, a.g * .5 + b.r * .5); c = mix(c, vec3(.22, .175, .12), .35 * smoothstep(.5, .75, b.b)); chS = .12;`,
   /* ciclovia: acabamento vermelho sobre a base, com grão, passada de roda, emenda e desbotado */
   ciclovia: `vec4 n1 = texture2D(cN, vW.xz / 11.3), n2 = texture2D(cN, GIR * vW.xz / 1.9 + .4), n3 = texture2D(cN, vW.xz / .43); vec4 g = grao(vW.xz, n1.a); vec2 p = vC.xy; float pano = h12(vec2(floor(p.x / 9.), 5.));
-    vec3 tin = mix(vec3(.400, .058, .036), vec3(.500, .112, .072), n1.r * .7 + pano * .5 - .1) * (.66 + .80 * g.b); float rolo = texture2D(cC, vec2(p.x * .22, p.y * 2.6)).b - .5; tin *= 1. + .34 * rolo + .34 * (n2.g - .5);   // demão de rolo ao comprido
-    vec3 base = vec3(.185, .165, .140) * (.5 + 1.15 * g.b); float ga = smoothstep(.625, .74, n2.r * .42 + n1.g * .28 + n3.r * .16 + (1. - g.b) * .14); c = mix(tin, base, ga * .62);
-    float pn = texture2D(cN, vec2(p.x / 9., p.y * .9)).b; c *= 1. - .30 * smoothstep(.46, .70, pn); float tr = trinca(perto(p.x + (n2.b - .5) * .5, 14.) , .005), jj = linha(perto(p.x, 7.), .007); c = mix(c, vec3(.040, .028, .024), max(jj, tr) * .85);
-    c = mix(c, vec3(.240, .185, .125), .62 * smoothstep(.75, .06, vC.z + (n2.b - .5) * .7)); c *= 1. - .28 * exp(-vC.z * 14.); chN = (g.rg - .5) * 1.1; chR = .72; chS = .22;`,
+    vec3 tin = mix(vec3(.400, .058, .036), vec3(.500, .112, .072), n1.r * .7 + pano * .5 - .1) * (.66 + .80 * g.b); float rolo = texture2D(cC, vec2(p.x * .22, p.y * 2.6)).b - .5; tin *= 1. + .20 * rolo + .16 * (n2.g - .5);   // demão de rolo ao comprido
+    vec3 base = vec3(.185, .165, .140) * (.5 + 1.15 * g.b); float ga = smoothstep(.625, .74, n2.r * .42 + n1.g * .28 + n3.r * .16 + (1. - g.b) * .14); c = mix(tin, base, ga * .10);
+    float pn = texture2D(cN, vec2(p.x / 9., p.y * .9)).b; c *= 1. - .10 * smoothstep(.46, .70, pn); float jj = linha(perto(p.x, 7.), .007); c = mix(c, vec3(.040, .028, .024), jj * .85);
+    c = mix(c, vec3(.240, .185, .125), .22 * smoothstep(.75, .06, vC.z + (n2.b - .5) * .7)); c *= 1. - .28 * exp(-vC.z * 14.); chN = (g.rg - .5) * 1.1; chR = .72; chS = .22;`,
   tampaBL: `vec4 a, b; c = concreto(vW.xz, .23, a, b); c *= 1. - .3 * smoothstep(.5, .8, b.r * .6 + a.g * .4);`,
   /* pintura: película com microesfera; o desgaste é um furo na película (aparece o piso de baixo) */
   pintura: `vec4 n1 = texture2D(cN, vW.xz / 7.1), n2 = texture2D(cN, GIR * vW.xz / .83 + .2), n3 = texture2D(cN, vW.xz / .21 + .6); vec4 g = grao(vW.xz, n1.a); float d = vC.y, x = min(min(abs(abs(d + 3.3) - .80), abs(abs(d) - .80)), abs(abs(d - 3.2) - .80)); float roda = exp(-pow(x / .34, 2.)) * vC.w;
     // o furo na película: por mancha, por grão e mais onde a roda passa. De perto é furo de verdade; de longe, a mistura com o asfalto
-    float gas = n1.r * .22 + n2.g * .34 + n3.b * .22 + (1. - g.b) * .16 + .13 * roda; float lod = clamp(fwidth(vW.x) + fwidth(vW.z), 0., 1.), cr = step(.12, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))), fu = smoothstep(.572, .640, gas - .045 * cr);   // a faixa colorada identifica a pista: gasta menos if (lod < .03 && fu > .55 && g.b < .75) discard;
-    c *= .82 + .26 * g.b; c = mix(c, vec3(.150, .140, .124), fu * .86); c = mix(c, vec3(.21, .19, .16), (1. - .6 * cr) * (.20 * n1.g + .24 * roda + .20 * smoothstep(.48, .7, n2.r))); chN = (g.rg - .5) * .8; chR = .55 + .2 * n2.r; chS = .35;`,
+    float gas = n1.r * .22 + n2.g * .34 + n3.b * .22 + (1. - g.b) * .16 + .13 * roda; float cr = step(.12, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))), fu = smoothstep(.76, .90, gas - .045 * cr);   // a faixa colorada identifica a pista: gasta menos
+    c *= .82 + .26 * g.b; c = mix(c, vec3(.150, .140, .124), fu * .86); c = mix(c, vec3(.21, .19, .16), (1. - .6 * cr) * (.08 * n1.g + .14 * roda + .06 * smoothstep(.48, .7, n2.r))); chN = (g.rg - .5) * .8; chR = .55 + .2 * n2.r; chS = .35;`,
   /* muro de concreto moldado: painel de forma 2,44 × 1,22, furo de tirante, junta de concretagem, escorrimento do topo e pé manchado de terra */
   muro: `vec3 N = nmundo(); vec4 a, b; bool topo = abs(N.y) > .7; vec2 q = topo ? vW.xz : vec2(vC.x, vW.y); c = concreto(q, .245, a, b); if (!topo) { vec2 pn = vec2(2.44, 1.22), p = vec2(vC.x, vC.z), id = floor(p / pn), f = fract(p / pn) * pn; c *= .84 + .30 * h12(id + 2.);
       vec2 bd = min(f, pn - f); float jv = linha(bd.x, .005), jh = linha(bd.y, .004), ved = texture2D(cC, vec2(p.x * .22, p.y * 1.9) + h12(id)).b - .5; c *= 1. + .20 * ved; c *= 1. - .14 * exp(-min(bd.x, bd.y) * 30.); c *= 1. - .55 * max(jv, jh); chN.y += (jh - jv) * .15;
@@ -352,7 +339,8 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
   }
   function reassenta(g, piso) { const a = assenta(g.attributes.position.array, g.attributes.aC.array, piso); vira(g, a.pos, a.C); g.computeBoundingSphere(); g.computeBoundingBox(); }
   function vira(g, pos, C) {   // face para cima
-    const nt = pos.length / 9; g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(C, 4)); g.computeVertexNormals();
+    const nt = pos.length / 9; g.deleteAttribute('normal');   // reassentado, o piso tem mais pontos: a normal velha, curta, deixava o que sobra preto
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(C, 4)); g.computeVertexNormals();
     const N = g.attributes.normal.array; for (let t = 0; t < nt; t++) if (N[9 * t + 1] < 0) { for (const [a, w] of [[pos, 3], [C, 4]]) for (let c = 0; c < w; c++) { const i = (3 * t + 1) * w + c, j = (3 * t + 2) * w + c, q = a[i]; a[i] = a[j]; a[j] = q; } } g.computeVertexNormals(); return g;
   }
   return { U, veste, gradeDaGuia, atribuiPista, atribuiGuia, atribuiMuro, geoTatil, reassenta, refina };

@@ -207,13 +207,13 @@ export function fachada(V, K, W, tipo, chave, dono, o = {}) {
       const porta = lw - w > 1.75; if (!porta) x = x0 + (lw - w) / 2;
       const ok = k < .40 ? poe(um(Q.loja), x, 0, w, h) : k < .62 ? poe(um(Q.vitrine), x, 0, w, h) : poe(um(Q.enrolar), x, 0, w, h, um(ROLOS));
       if (porta) poe(um(Q.porta), x0 + lw - 1.25, 0, .9, 2.12, tom());
-      if (ok && H > h + .75) { const sh = Math.min(.95, H - h - .3, andares > 1 ? pe - h + .55 : 9), sw = Math.min(lw - .3, w + .7); if (sh > .45 && r() < .86) { const q = Q.letreiro[(LET.n = (LET.n + 7) % 16)], sx = x + w / 2 - sw / 2, sy = h + .16; if (sx > .1 && sx + sw < L - .1 && livre(sx, sy, sx + sw, sy + sh)) { if (relevo) { caixa(K, W, sx, sy, sw, sh, 0, .16, [.25, .25, .25], dono); quadro(V, W, q, sx, sy, sw, sh, tom(), dono, .18); } else quadro(V, W, q, sx, sy, sw, sh, tom(), dono, .05); } } }
+      if (ok && !o.temNome && H > h + .75) { const sh = Math.min(.95, H - h - .3, andares > 1 ? pe - h + .55 : 9), sw = Math.min(lw - .3, w + .7); if (sh > .45 && r() < .86) { const q = Q.letreiro[(LET.n = (LET.n + 7) % 16)], sx = x + w / 2 - sw / 2, sy = h + .16; if (sx > .1 && sx + sw < L - .1 && livre(sx, sy, sx + sw, sy + sh)) { if (relevo) { caixa(K, W, sx, sy, sw, sh, 0, .16, [.25, .25, .25], dono); quadro(V, W, q, sx, sy, sw, sh, tom(), dono, .18); } else quadro(V, W, q, sx, sy, sw, sh, tom(), dono, .05); } } }
       if (ok && relevo && r() < .5) { const t = um(TOLDOS), cai = .45, fora = 1.0 + r() * .35; caixa(K, W, x - .1, h + .02, w + .2, .05, .02, fora, t, dono, cai); caixa(K, W, x - .1, h - cai - .16, w + .2, .2, fora - .03, fora, t.map(v => v * .8), dono); }
       alto(x0, lw);
     }
   } else if (tipo === 'galpao') {
     const n = Math.max(1, Math.round(L / 9)), lw = L / n; for (let i = 0; i < n; i++) { const w = Math.min(4.4, lw - 1.2), h = Math.min(H - .7, 3.9), x = i * lw + (lw - w) / 2 - (lw > 7 ? .9 : 0); if (w > 1.6) poe(r() < .3 ? um(Q.loja) : um(Q.enrolar), x, 0, w, h, um(ROLOS)); if (lw > 7) poe(um(Q.porta), x + w + .7, 0, .9, 2.1); if (H > 5.6) for (let k = 0; k < Math.floor(lw / 2.4); k++) poe(Q.jan[6], i * lw + .5 + k * 2.4, H - 1.35, 1.7, .8); }
-    if (relevo && H > 5) { const sw = Math.min(L - 1, 5.6); if (r() < .6) poe(um(Q.letreiro), (L - sw) / 2, Math.min(H - 1.5, 4.15), sw, 1.05); }
+    if (relevo && !o.temNome && H > 5) { const sw = Math.min(L - 1, 5.6); if (r() < .6) poe(um(Q.letreiro), (L - sw) / 2, Math.min(H - 1.5, 4.15), sw, 1.05); }
   } else if (tipo === 'casa') {
     const n = Math.max(1, Math.floor(L / 2.9)), l = L / n, g = L > 6.5 ? r() * n | 0 : -1, p = n > 1 ? (g + 1 + (r() * (n - 1) | 0)) % n : -1;
     for (let i = 0; i < n; i++) { const c = i * l + l / 2; if (i === g) poe(um(Q.portao), c - 1.3, 0, 2.6, Math.min(2.3, H - .5), r() < .5 ? um(ROLOS) : BRANCO); else if (i === p) poe(um(Q.porta), c - .45, 0, .9, Math.min(2.12, H - .4), tom()); else janela(c - .7, 1.0, 1.4, Math.min(1.2, H - 1.4)); }
@@ -299,7 +299,7 @@ export function criarEdificacoes({ THREE, E, alta, rua, addInst }) {
         if (fr) {   // a frente vira imóveis: cada um com a sua cor, o seu letreiro e a sua divisa
           const k = Math.max(1, Math.round(l.L / (grande ? 15 : 7.5 + r() * 3))), L = l.L / k;
           for (let j = 0; j < k; j++) { const s0 = j * L, cor = k === 1 ? cor0 : TINTAS[(nTinta + j * 5 + (r() * 3 | 0)) % TINTAS.length], sd = r(), A = [l.a[0] + l.d[0] * s0, l.a[1] + l.d[1] * s0], B = [A[0] + l.d[0] * L, A[1] + l.d[1] * L], W = W0(s0, L); sobe(A, B, b.z0, zt, cor, 0, sd);
-            fachada(V, K, W, beira ? (grande && H > 5.5 && r() < .55 ? 'galpao' : 'loja') : 'casa', b.id + l.i + '|' + j, di, { peitoril: true });
+            fachada(V, K, W, beira ? (grande && H > 5.5 && r() < .55 ? 'galpao' : 'loja') : 'casa', b.id + l.i + '|' + j, di, { peitoril: true, temNome: !!b.nm });   // casa que o mapa diz qual é não ganha letreiro inventado: a ficha dizia uma loja e a fachada, outra
             if (L > 3) { caixa(K, W, 0, H - .16, L, .2, -.17, .12, CIMENTO, di); caixa(K, W, 0, 0, .2, H - .16, 0, .07, cor.map(x => x * .62), di); if (H > 5.4 && r() < .7) caixa(K, W, .05, 3.0, L - .1, .14, 0, r() < .5 ? .95 : .3, CIMENTO, di); }
             if (r() < .6) caixa(K, W, L - .32, .1, .11, H - .5, 0, .11, [.75, .74, .7], di); }
         } else { const q = r(), tipo = cru || q < .3 ? (q < .16 ? 2 : 1) : 0, cor = tipo === 2 ? BAIANO : tipo ? BLOCO : cor0.map(x => x * .9); sobe(l.a, l.c, b.z0, zt, cor, tipo, r()); if (l.L > 1.8) fachada(V, K, W0(0, l.L), 'lado', b.id + l.i, di, { pinta: beira ? .55 : .1, peitoril: alta }); }

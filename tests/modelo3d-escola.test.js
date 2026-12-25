@@ -46,6 +46,11 @@ const modulo = f => import('data:text/javascript;base64,' + fs.readFileSync(path
   const m1 = caixa('tiles/t02.bin', /^Muro D/), e1 = pec(/^D\d$/); ok('muro D no mesmo lugar nos dois (norte e face da rua, até 40 cm)', Math.abs(m1[1] - e1[1]) < .4 && Math.abs(m1[2] - e1[2]) < .4, JSON.stringify([m1, e1].map(b => b.map(v => +v.toFixed(2)))));
   const T = bin('escola/pronto.bin').chao; ok('o chão da escola é uma grade completa', [T.h0, T.h1, T.h2, T.ca, T.fa, T.ph, T.zona, T.cobre].every(a => a.length === T.w * T.h));
 
+  { const W = T.w, H = T.h, q = (c, r) => c >= 0 && r >= 0 && c < W - 1 && r < H - 1 && [0, 1, W, W + 1].some(k => T.zona[r * W + c + k]), Y = new Set(J.encosto.i), falta = [];
+    for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) { const i = r * W + c, n = q(c, r) + q(c - 1, r) + q(c, r - 1) + q(c - 1, r - 1); if (!n || n === 4 || T.cobre[i]) continue; let ok = false; for (let y = -8; y <= 8 && !ok; y++) for (let x = -8; x <= 8 && !ok; x++) ok = Y.has(i + y * W + x); if (!ok) falta.push(i); }
+    ok('toda borda de terra da escola tem cota medida por perto (sem ela o barranco abre um buraco preto)', !falta.length, falta.length); }
+  for (const P of [A, B]) ok('a grama atrás do muro só nasce depois do bloco dele, e antes do fim (' + P.total + ' dias)', ['A28', 'A29'].every(k => P.B[k].ef + 1 <= P.total), JSON.stringify([P.B.A28.ef, P.B.A29.ef]));
+
   console.log('\nPESO E CAPIM');
   const pp = bin('escola/pronto.bin'), po = bin('escola/obra.bin'), M = pp.malha, tri = m => m.i.length / 3;
   ok('a escola pronta e a obra foram enxutas (ferramentas/modelo3d-escola-enxugar.mjs)', tri(M) < 60000 && tri(po.malha) < 150000, [tri(M), tri(po.malha)].join(' e '));
@@ -75,6 +80,11 @@ const modulo = f => import('data:text/javascript;base64,' + fs.readFileSync(path
     // concreto só chega em dia de concreto, e quem escava só está onde há escavação, demolição ou reaterro
     const tem = (id, d, n) => { const c = C.cen[id]; for (let i = c.ini[d]; i < c.ini[d + 1]; i++) if (N[inteiro(c.a[i * 7])] === n) return true; return false; }, dia = a => A.B[a].es;
     ok('escavadeira na escavação do muro D, betoneira na concretagem', [0, 1, 2, 3, 4].some(k => tem('sim', dia('A05') + k, 'esc')) && Array.from({ length: 86 }, (_, d) => d).some(d => tem('sim', d, 'betoneira'))); }
+
+  // a câmera que segue nunca chega a menos de 12 m de máquina ou caminhão, em pé e deitada
+  { const C = bin('escola/canteiro.bin'), S = JSON.parse(fs.readFileSync(path.join(DIR, 'modulos.json'), 'utf8')), L = JSON.stringify(S).includes('seguir') && (function acha(o) { if (!o || typeof o !== 'object') return null; if (o.seguir) return o.seguir; for (const v of Object.values(o)) { const r = acha(v); if (r) return r; } return null; })(S), ruim = [];
+    for (const id of ['sim', 'seq']) { const c = C.cen[id]; for (let d = 0; d + 1 < c.ini.length; d++) { let k = 0; while (k + 1 < L[id].length && L[id][k + 1][0] <= d) k++; const e = L[id][k]; for (let i = c.ini[d]; i < c.ini[d + 1]; i++) if (/^(esc|cacamba|betoneira)$/.test(C.nomes[Math.round(c.a[i * 7] * 1000)])) for (const p of [e[1], e[3] || e[1]]) { const D = Math.hypot(c.a[i * 7 + 1] - p[0], c.a[i * 7 + 2] + 1.5 - p[1], c.a[i * 7 + 3] - p[2]); if (D < 12) ruim.push([id, d, D.toFixed(1)].join('/')); } } }
+    ok('a câmera que segue fica a 12 m ou mais de máquina e caminhão', !ruim.length, ruim.slice(0, 8)); }
 
   console.log('\nENTORNO MEDIDO');
   const R = JSON.parse(fs.readFileSync(path.join(DIR, 'entorno-real/real.json'), 'utf8'));
