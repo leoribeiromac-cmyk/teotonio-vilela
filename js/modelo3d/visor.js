@@ -762,6 +762,7 @@ function consolidar(gid) {
 // ---------- módulos de fora (js/modelo3d/modulos.js): o visor empresta a cena, a busca e o toque
 const MODS = criarModulos(MODS_DEF, { THREE, M, V, ALN, camera, controls, renderer, scene, alta: Q_ALTA, versao: VER, grupo: GRP, addTo, lerArquivo, invalidar, invalidarSombra, fundoReal: on => fundoReal(on),
   gz: (x, y) => { const h = sampleTop(x, y, TOP); return h ? h.z : groundZ(x, y); },
+  noProjeto: window.__noProjeto = (x, z) => { const t = MODELO.mMod.value.image, c = MODELO.cMod.value; if (!t || t.width < 2) return false; const u = Math.floor((x - c.x) / c.z * t.width), v = Math.floor((c.y - z) / c.w * t.height); return u >= 0 && v >= 0 && u < t.width && v < t.height && t.data[(v * t.width + u) * 4 + 1] > 127; },   // piso de projeto (o verde da planta do modelo)
   casas: CASAS, rua: (x, y) => aRua(x, y),     // o desenho das fachadas e a distância até o eixo (entorno medido)
   esconder: (id, sim) => { if (GRP[id]) { GRP[id].visible = !sim; const c = $('L_' + id); if (c) c.checked = !sim; invalidarSombra(); invalidar(); } },
   // para quem SUBSTITUI peças do modelo: a máscara de chão, as peças tocáveis e o leitor de .bin
@@ -1920,7 +1921,7 @@ let FUNDO = null, fundoVez = 0, fundoResolvido = false;
 // a imagem da abertura espera o bairro do fundo subir. Sem levantamento, ou se ele falhou, não há o que esperar
 const faltaFundo = () => { const e = MODS.lista.find(e => e.def.fundo && e.def.abertura); return !!e && !e.falhas && !!LONGE && !fundoResolvido; };
 async function povoaFundo(on) {
-  const vez = ++fundoVez; if (FUNDO) { MODS_TIRA(FUNDO.grupo); FUNDO.dispor(); FUNDO = null; $('ilusAviso').textContent = 'Arredores: ilustrativos'; } if (!on || !LONGE || !LONGE.unis) return;   // sem o terreno de longe ainda: porLonge chama de novo
+  const vez = ++fundoVez; if (FUNDO) { MODS_TIRA(FUNDO.grupo); FUNDO.dispor(); FUNDO = null; window.__acabamento?.bairro(false); $('ilusAviso').textContent = 'Arredores: ilustrativos'; } if (!on || !LONGE || !LONGE.unis) return;   // sem o terreno de longe ainda: porLonge chama de novo
   try {
     const eixo = AXES.flatMap(k => { const L = []; for (let m = ALN[k].m0; m <= ALN[k].m1; m += 20) { const q = ALN[k].pos(m); L.push([q[0], q[1]]); } return L; }), ar = CID.arredorDe(await ARREDOR, () => 0, () => false);
     // a foto que diz onde há casa e mata: só com as fotos do levantamento ligadas (?fotos=0 e o pacote sem a marca ficam na estimativa)
@@ -1928,7 +1929,7 @@ async function povoaFundo(on) {
     if (fu && temFoto) uso = await new THREE.TextureLoader().loadAsync(BASE + fu.f).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.userData.doVisor = true; return t; }, () => null);
     if (vez !== fundoVez) return void (uso && uso.dispose());
     const F = await CID.povoarFundo(THREE, { uso, grupo: GRP.med, eixo, obra: OBRA_ID, plano: LONGE.plano, unis: LONGE.unis, ar, modelo: MODELO, mata: LONGE.mata, alta: Q_ALTA, vive: () => vez === fundoVez });
-    if (!F) return void (uso && uso.dispose()); if (vez !== fundoVez) return F.dispor(); FUNDO = F; GRP.med.add(F.grupo); for (const m of [...F.grupo.children]) { addInst('med', m, new Array(m.count).fill(F.info), false); F.grupo.add(m); }
+    if (!F) return void (uso && uso.dispose()); if (vez !== fundoVez) return F.dispor(); FUNDO = F; window.__acabamento?.bairro(true); GRP.med.add(F.grupo); for (const m of [...F.grupo.children]) { addInst('med', m, new Array(m.count).fill(F.info), false); F.grupo.add(m); }
     podaTerreno(); for (const g of GRP.med.children) if (g.userData.api) g.userData.api.esconder(['FU-B']);   // as poucas caixas soltas que seguravam o lugar do bairro
     window.__fundo = { poda: window.__podaTerreno, casas: F.casas, copas: F.copas, malhas: F.grupo.children.length, foto: F.foto, mapa: F.mapa }; $('ilusAviso').textContent = F.foto ? 'Fundo: estimado pela foto aérea' : 'Fundo: estimado'; invalidar(3); invalidarSombra();
   } catch (e) { console.warn('Bairro do fundo não montado:', e && e.message); } finally { if (vez === fundoVez) { fundoResolvido = true; invalidar(2); } }
@@ -2413,6 +2414,6 @@ async function loadEdif() {
   if (clipOn) applyClip(true); envK(); tileVer++; invalidar(3); invalidarSombra();
 }
 /* de perto, a parede medida ganha acabamento desenhado (js/modelo3d/casas.js). Espera sozinho o entorno entrar, e acompanha o que ele troca */
-function vestirMedido() { if (!window.__acabamento && GRP.med) window.__acabamento = CASAS.vestirMedido({ THREE, GRP, camera, alta: Q_ALTA, rua: aRua, luz: 1 / renderer.toneMappingExposure, invalidar, MODS, quadro: () => renderer.info.render.frame }); }
+function vestirMedido() { if (!window.__acabamento && GRP.med) window.__acabamento = CASAS.vestirMedido({ THREE, GRP, camera, alta: Q_ALTA, rua: aRua, luz: 1 / renderer.toneMappingExposure, invalidar, MODS, quadro: () => renderer.info.render.frame }); if (FUNDO && window.__acabamento) window.__acabamento.bairro(true); }
 window.__dbg = { THREE, scene, renderer, sun, sky, su, MAT, PAINT, get composer() { return composer; }, get gtao() { return gtao; }, pmrem, envScene, setSun, updSun, camera, controls, GRP, HQ, MATO,
   get tampa() { return secTampa || FATIA.mesh; } };

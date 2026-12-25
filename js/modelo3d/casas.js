@@ -521,9 +521,11 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
 
   /* ---- as casas do fundo (FU-B: volume suposto) ---- */
   const FUNDO = /^FU-B$/;
+  /* são a reserva: com o bairro do fundo na cena (cidade.js) elas saem na hora. Esperar a vigia deixava as duas brigando no mesmo lugar */
+  let temBairro = false; const tiraLonge = () => { for (const m of longe) { m.removeFromParent(); m.geometry.dispose(); } longe = []; };
   function casasDoFundo() {
     med.updateMatrixWorld(true);
-    for (const m of longe) { m.removeFromParent(); m.geometry.dispose(); } longe = []; const K = novoCorpo(), V = novoVao(), D = donos(); let nc = 0;
+    tiraLonge(); if (temBairro) return 0; const K = novoCorpo(), V = novoVao(), D = donos(); let nc = 0;
     med.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry.index || !o.visible || !o.geometry.attributes.aEl || !o.userData.fundo) return; const d = donoDe(o, D); if (!d) return; const E = o.geometry.attributes.aEl, I = o.geometry.index, p = o.geometry.attributes.position, n = usados(o), els = d[1].elementos; if (![0, n >> 1, n - 1].some(i => FUNDO.test(els[E.getX(I.getX(i))]?.id)) && !els.some((e, i) => FUNDO.test(e.id) && E.array.includes(i))) return;
       const pai = new Map(), cv = new Map(), raiz = k => { while (pai.get(k) !== k) k = pai.get(k); return k; }, chv = i => { let k = cv.get(i); if (k === undefined) { k = (p.getX(i) * 20 | 0) + ',' + (p.getY(i) * 20 | 0) + ',' + (p.getZ(i) * 20 | 0); cv.set(i, k); if (!pai.has(k)) pai.set(k, k); } return k; }, T = []; for (let i = 0; i < n; i += 3) { const a = I.getX(i); if (!FUNDO.test(els[E.getX(a)]?.id)) continue; T.push([a, I.getX(i + 1), I.getX(i + 2)]); const A = raiz(chv(a)); for (const j of [1, 2]) { const B = raiz(chv(I.getX(i + j))); if (A !== B) pai.set(B, A); } }
       const casas = new Map(); for (const t of T) { const k = raiz(chv(t[0])); (casas.get(k) || casas.set(k, []).get(k)).push(t.map(i => { A.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); return [A.x, A.y, A.z]; })); }
@@ -556,5 +558,5 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
   const relogio = setInterval(vigia, 450);
   // a ficha da parede diz o que é medido e o que é desenhado
   if (MODS && MODS.tocar && !MODS.tocar.acabamento) { const t = MODS.tocar.bind(MODS); MODS.tocar = (...a) => { const h = t(...a); if (h && h.info && h.info.disc === 'Entorno medido' && Array.isArray(h.info.rows)) { const casa = FUNDO.test(h.info.id || '') || /edifica|casa|loja|galp|muro|mureta|com[eé]rcio|pr[eé]dio|sobrado/i.test(h.info.t || '') || W.some(w => w.v && w.nome === h.info.t); if (casa && !h.info.rows.some(r => r[0] === 'Acabamento')) h.info.rows.push(['Acabamento', 'ilustrativo sobre volume medido: reboco, janela, porta, calha e beiral vistos de perto são desenhados']); } return h; }; MODS.tocar.acabamento = true; }
-  const api = { grupo, triangulos: 0, fundo: 0, get paredes() { return W; }, get pronto() { return morto || !ocupado && visto === quadro(); }, async agora() { while (ocupado) await respira(); visto = -1; olho.setScalar(1e9); await vigia(); }, descartar() { morto = true; clearInterval(relogio); grupo.removeFromParent(); } }; return api;
+  const api = { grupo, triangulos: 0, fundo: 0, get paredes() { return W; }, bairro(sim) { temBairro = sim; if (sim) { tiraLonge(); api.fundo = 0; } else assinaF = ''; }, get pronto() { return morto || !ocupado && visto === quadro(); }, async agora() { while (ocupado) await respira(); visto = -1; olho.setScalar(1e9); await vigia(); }, descartar() { morto = true; clearInterval(relogio); grupo.removeFromParent(); } }; return api;
 }
