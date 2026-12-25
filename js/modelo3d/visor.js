@@ -1880,14 +1880,14 @@ const faltaAqui = () => tween ? faltaRegiao(tween.p1, tween.q1) : faltaRegiao(ca
 ABRE = ABERTURA.criarAbertura({ $, N: TILES.length, invalidar, quadros: () => quadrosFeitos,
   trechos: () => TILES.filter(t => t.st === 'ok' || t.st === 'fail').length,
   resto: () => (window.__edifDone || window.__hqDone ? 0 : .1) + (medidoPronto() ? .5 * faltaAqui() : (faltaAqui(), .85)) + (texAndando ? .05 : 0),
-  perto: () => { const f = [controls.target.x, -controls.target.z], alto = camera.position.distanceTo(controls.target) > 260; return !tween && medidoPronto() && !faltaAqui() && (window.__allTiles && window.__edifDone !== false && window.__hqDone !== false || performance.now() > 16000) && TILES.every(t => t.st === 'ok' || t.st === 'fail' || !alto && tileDist(t, f) > 150) && (alto || !texAndando); },
+  perto: () => { const f = [controls.target.x, -controls.target.z], alto = camera.position.distanceTo(controls.target) > 260; return !tween && medidoPronto() && !faltaAqui() && !fundoAndando && (window.__allTiles && window.__edifDone !== false && window.__hqDone !== false || performance.now() > 16000) && TILES.every(t => t.st === 'ok' || t.st === 'fail' || !alto && tileDist(t, f) > 150) && (alto || !texAndando); },
   aoAbrir: () => { CORTINA = ABRE || CORTINA; ABRE = null; soltosEsperam(); if (apresEspera) { const a = apresEspera; apresEspera = null; apresentar({ ...a, ja: true }); } } });
 let CORTINA = null;   // a mesma tela da abertura, guardada: quem toca numa vista antes de o levantamento dela chegar vê a imagem da vista, não o vazio
 function cortinaDaVista(k, v) { if (ABRE || !CORTINA || !VISTA_INTEIRA.has(k) || document.hidden || !faltaRegiao(v.pos, v.tgt)) return; ABRE = CORTINA; ABRE.voltar(v.nome, k); }
 /* AS CASAS DO CADASTRO (edif.json) são reserva. Onde a obra tem o levantamento da avenida inteira ("fundo" no modulos.json) elas nunca
    entram: chegavam antes dele e piscavam na abertura, para sair todas em seguida. Só se o levantamento não vier é que são baixadas. */
 const LEVANTADA = MODS_DEF.some(d => d.fundo && d.abertura); let casasPedidas = !LEVANTADA;
-const casasDaVez = () => LEVANTADA ? Promise.resolve() : loadEdif();
+const casasDaVez = () => { vestirMedido(); return LEVANTADA ? Promise.resolve() : loadEdif(); };
 function casasSeFaltar() { if (casasPedidas || !window.__allTiles) return; const e = MODS.lista.find(e => e.def.fundo); if (e && e.falhas >= 2 && e.st === 'fora') { casasPedidas = true; loadEdif(); } }
 /* Passou do limite e ainda falta trecho: árvore, carro, poste e placa de onde não há chão esperam por ele. */
 function soltosEsperam() {
@@ -1916,16 +1916,16 @@ let LONGE = null, FUNDO_REAL = false;
 function fundoReal(on) { FUNDO_REAL = on; const v = !on; if (LONGE && LONGE.chao) { LONGE.chao.visible = v; CIDADE.uCiLiga.value = on ? 0 : 1; } povoaFundo(on); invalidar(3); invalidarSombra(); }
 /* E sobre ele entram o bairro e a mata que a foto aérea mostra (cidade.js, povoarFundo). Ficam dentro da camada do entorno
    medido: somem com ela em "Só o projeto". */
-let FUNDO = null, fundoVez = 0;
+let FUNDO = null, fundoVez = 0, fundoAndando = false;   // andando: a imagem da abertura espera o bairro do fundo subir
 async function povoaFundo(on) {
   const vez = ++fundoVez; if (FUNDO) { MODS_TIRA(FUNDO.grupo); FUNDO.dispor(); FUNDO = null; $('ilusAviso').textContent = 'Arredores: ilustrativos'; } if (!on || !LONGE || !LONGE.unis) return;   // sem o terreno de longe ainda: porLonge chama de novo
-  try {
+  fundoAndando = true; try {
     const eixo = AXES.flatMap(k => { const L = []; for (let m = ALN[k].m0; m <= ALN[k].m1; m += 20) { const q = ALN[k].pos(m); L.push([q[0], q[1]]); } return L; }), ar = CID.arredorDe(await ARREDOR, () => 0, () => false);
     const F = await CID.povoarFundo(THREE, { grupo: GRP.med, eixo, obra: OBRA_ID, plano: LONGE.plano, unis: LONGE.unis, ar, modelo: MODELO, mata: LONGE.mata, alta: Q_ALTA, vive: () => vez === fundoVez });
     if (!F) return; if (vez !== fundoVez) return F.dispor(); FUNDO = F; GRP.med.add(F.grupo); for (const m of [...F.grupo.children]) { addInst('med', m, new Array(m.count).fill(F.info), false); F.grupo.add(m); }
     podaTerreno(); for (const g of GRP.med.children) if (g.userData.api) g.userData.api.esconder(['FU-B']);   // as poucas caixas soltas que seguravam o lugar do bairro
     window.__fundo = { poda: window.__podaTerreno, casas: F.casas, copas: F.copas, malhas: F.grupo.children.length, foto: F.foto, mapa: F.mapa }; $('ilusAviso').textContent = F.foto ? 'Fundo: estimado pela foto aérea' : 'Fundo: estimado'; invalidar(3); invalidarSombra();
-  } catch (e) { console.warn('Bairro do fundo não montado:', e && e.message); }
+  } catch (e) { console.warn('Bairro do fundo não montado:', e && e.message); } finally { if (vez === fundoVez) fundoAndando = false; }
 }
 /* O terreno do modelo que o levantamento cobre era mandado à placa inteiro para ser descartado ponto a ponto (60 mil triângulos por
    quadro). Só no instante de desenhar ele usa a lista dos que ainda aparecem: toque, seção e cota continuam lendo a malha inteira. */
@@ -2403,7 +2403,7 @@ function aRua(x, y) { let d = 1e9; for (const P of ['PD', 'PE']) { const q = ALN
 async function loadEdif() {
   let E; try { E = await lerArquivo('edif.json'); } catch (e) { console.warn('Edificações não carregadas:', e && e.message); return; }
   CASAS.criarEdificacoes({ THREE, E, alta: Q_ALTA, rua: aRua, addInst });
-  if (clipOn) applyClip(true); envK(); tileVer++; invalidar(3); invalidarSombra(); vestirMedido();
+  if (clipOn) applyClip(true); envK(); tileVer++; invalidar(3); invalidarSombra();
 }
 /* de perto, a parede medida ganha acabamento desenhado (js/modelo3d/casas.js). Espera sozinho o entorno entrar, e acompanha o que ele troca */
 function vestirMedido() { if (!window.__acabamento && GRP.med) window.__acabamento = CASAS.vestirMedido({ THREE, GRP, camera, alta: Q_ALTA, rua: aRua, luz: 1 / renderer.toneMappingExposure, invalidar, MODS }); }
