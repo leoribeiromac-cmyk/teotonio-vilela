@@ -41,6 +41,7 @@ async function abrir(b) {                                              // gzip p
   if (b[0] !== 0x1f || b[1] !== 0x8b) return b;                       // o servidor já descompactou
   return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
+const INTEIRAS = { n: 0, max: (navigator.deviceMemory || 4) >= 4 ? 3 : 0 };
 export function lerBloco(b, d) {
   const n = d.nv; let o = d.o;
   const d16 = k => { const r = new Uint16Array(k); let a = 0; for (let i = 0; i < k; i++) r[i] = a = (a + (b[o + i] | b[o + k + i] << 8)) & 65535; o += k * 2; return r; };
@@ -221,6 +222,10 @@ function vestir(m, U, o = {}) {
           if (max(f1.a, f2.a) < .3) discard;
           #endif
           vec3 fM = mix(f2.rgb * .55, f1.rgb, smoothstep(.2, .6, f1.a)) * (.55 + .9 * rM); fM = mix(fM, dot(fM, vec3(.3, .6, .1)) * vec3(.84, 1.22, .42), .8); if (lM < .06) diffuseColor.rgb = fM * vec3(.62, .70, .50); else diffuseColor.rgb *= .35 + fM * 5.2;
+          #ifndef MIOLO
+          // de perto, a parede do fundo é o escuro entre os troncos, com casca em fio: lisa e verde-clara, ela virava uma faixa na frente das folhas
+          { float pe = (1. - smoothstep(14., 46., distance(vMundo, cameraPosition))) * (1. - smoothstep(.45, .8, nM.y)), fio = ru(vec2((vMundo.x + vMundo.z) * 7., vMundo.y * .9)) * .6 + ru(vec2((vMundo.x - vMundo.z) * 17., vMundo.y * 2.3)) * .4; vec3 cE = mix(vec3(.018, .026, .010), vec3(.075, .070, .040), smoothstep(.45, .8, fio)) + fM * .22; diffuseColor.rgb = mix(diffuseColor.rgb, cE, pe * .9); }
+          #endif
         }
         #endif
         #ifdef CASCA
@@ -393,8 +398,8 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   /* `fotos: true` no real.json diz que o pacote tem as imagens feitas de foto. Sem a marca nada é pedido (arquivo que não
      existe é erro 404 no console de quem abre) e o módulo segue com a cor lisa; ?fotos=0 no endereço mostra essa reserva. */
   const pulaFotos = opcoes.semFoto ?? (man.fotos !== true || /[?&]fotos=0(&|$)/.test(location.search));
-  // no celular a imagem de 2048 px dá lugar à de 512 (`m`); a de 1024 (`g`) só desce com a câmera junto dela (`aproxima`)
-  if (opcoes.leve) for (const d of Object.values(man.imagens)) if (d.m) { Object.assign(d, d.m); delete d.p; delete d.e; }
+  // no celular a imagem de 2048 px dá lugar à de 512 (`m`); a de 1024 (`g`) só desce com a câmera perto dela, e a inteira (`i`) junto dela, em aparelho com memória (`aproxima`)
+  if (opcoes.leve) for (const d of Object.values(man.imagens)) if (d.m) { d.i = { f: d.f }; Object.assign(d, d.m); delete d.p; delete d.e; }
   if (man.formato !== 'entorno-real' || man.versao !== 1) throw new Error('Formato de dados desconhecido');
   const quer = c => !opcoes.camadas || opcoes.camadas.includes(c), porEtapas = !!opcoes.etapas, et = x => porEtapas && x.e > 1 ? x.e : 1;
   const arqs = man.arquivos.map(a => quer(a.ca) ? a : null), tex = {}, prev = {}, bufs = [], lixo = [];
@@ -438,13 +443,12 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   const LADO = junta ? 260 : 200;
   for (const b of man.blocos) { if (!quer(b.ca)) continue; const c = chaveG(b); let k = et(b) + '|' + c; if (soma3[c] > (junta ? 16000 : 9000)) k += '|' + Math.floor(b.c[0] / LADO + .5) + ',' + Math.floor(b.c[2] / LADO + .5); grupos.has(k) ? grupos.get(k).push(b) : grupos.set(k, [b]); }
   const camJ = new THREE.Group(); camJ.name = 'juntas'; if (junta) grupo.add(camJ);
-  const casas3 = new Map(), casa3 = (x, y, z) => `${x / 3 | 0},${y / 3 | 0},${z / 3 | 0}`;   // por onde passa cada imagem que tem versão de perto, em casas de 3 m
+  const casas3 = new Map(), casa3 = (x, y, z) => `${Math.floor(x / 4)},${Math.floor(y / 4)},${Math.floor(z / 4)}`;   // por onde passa cada imagem que tem versão de perto, em casas de 4 m
   function montar(L, entra) {
     const b0 = L[0], mid = igual(b0.m, b0.ca === 'avenida'), seg = [], M = man.materiais[mid], g = new THREE.BufferGeometry(), nv = L.reduce((s, b) => s + b.nv, 0), nt = L.reduce((s, b) => s + b.nt, 0), um = L.length === 1, uvs = M.tipo !== 'cor';
     const pos = um ? null : new Float32Array(nv * 3), nor = new Int8Array(nv * 4), cor = new Uint8Array(nv * 4), els = new Uint16Array(nv), uv = !uvs ? null : M.tipo === 'foto' ? new Uint16Array(nv * 2) : new Float32Array(nv * 2), idx = nv > 65535 ? new Uint32Array(nt * 3) : new Uint16Array(nt * 3); let v0 = 0, i0 = 0, posUm;
     for (const b of L) {
       const d = lerBloco(bufs[b.a], b), eb = b.eb || 0; nor.set(d.nor, v0 * 4); const as = Math.round((man.materiais[b.m].assada || 0) * 127); for (let i = 0; i < b.nv; i++) nor[(v0 + i) * 4 + 3] = as; cor.set(d.cor, v0 * 4); if (!tex[M.im] && !prev[M.im]) { if (b.cv) { const s = atob(b.cv); for (let i = 0; i < b.nv; i++) for (let j = 0; j < 3; j++) cor[(v0 + i) * 4 + j] = d.cor[i * 4 + j] * s.charCodeAt(i * 3 + j) / 255; } else if (b.cf) corLisa(b, d, cor, v0); } for (let i = 0; i < b.nv; i++) { const e = els[v0 + i] = d.el[i] + eb, y = d.pos[i * 4 + 1] * b.q + b.c[1] + DES.y, A = alt.image.data; if (y < A[e * 4]) A[e * 4] = y; if (y > A[e * 4 + 1]) A[e * 4 + 1] = y; } alt.needsUpdate = true;
-      const G = leve && !pulaFotos && M.im && man.imagens[M.im].g; if (G) for (let i = 0; i < b.nv; i++) { const k = casa3(d.pos[i * 4] * b.q + b.c[0], d.pos[i * 4 + 1] * b.q + b.c[1], d.pos[i * 4 + 2] * b.q + b.c[2]); (casas3.get(k) || casas3.set(k, new Set()).get(k)).add(M.im); }
       if (um) posUm = d.pos; else for (let i = 0; i < b.nv; i++) for (let j = 0; j < 3; j++) pos[(v0 + i) * 3 + j] = d.pos[i * 4 + j] * b.q + b.c[j] - b0.c[j];
       if (M.recorte && /mata/.test(b.ca)) for (let i = 0; i < b.nv; i++) { const o = (v0 + i) * 4, l = (cor[o] * .3 + cor[o + 1] * .6 + cor[o + 2] * .1) || 1, k = 131 * (l / 160) ** .48 / l; cor[o] *= k * .87; cor[o + 1] *= k; cor[o + 2] *= k * .72; }   // o sorteio de cor por cartão ia do preto ao palha: fica no tom das árvores da rua, com metade da variação
       if (M.tipo === 'foto') uv.set(d.uv, v0 * 2); else if (uvs && b.pl) { const [su, ou, sv, ov] = b.pl; for (let i = 0; i < b.nv; i++) { uv[(v0 + i) * 2] = su * (d.pos[i * 4] * b.q + b.c[0]) + ou; uv[(v0 + i) * 2 + 1] = sv * (d.pos[i * 4 + 2] * b.q + b.c[2]) + ov; } }
@@ -456,6 +460,9 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
     if (uv) g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, M.tipo === 'foto')); g.setAttribute('aCor', new THREE.BufferAttribute(cor, 4, true)); g.setAttribute('aEl', new THREE.BufferAttribute(els, 1)); g.setIndex(new THREE.BufferAttribute(idx, 1));
     let miolos = null; if (M.recorte && !um) { miolos = volumeDaCopa(pos, idx, nor, cor, els, !/mata/.test(b0.ca)); nb.needsUpdate = true; }
     const m = new THREE.Mesh(g, material(mid, entra)); m.position.fromArray(b0.c); if (um) m.scale.setScalar(b0.q); m.receiveShadow = sombras; m.castShadow = sombras && M.projeta !== false; m.name = b0.ca + '/' + mid; if (M.decalque) m.renderOrder = 1; g.computeBoundingSphere(); m.updateMatrix();
+    if (leve && !pulaFotos && M.im && man.imagens[M.im].g) {   // pela face inteira, e não só pelos cantos: a parede comprida tem canto a 15 m de quem está na frente dela
+      const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), P = g.attributes.position; for (let i = 0; i < idx.length; i += 3) { [A, B, C].forEach((v, k) => v.fromBufferAttribute(P, idx[i + k]).applyMatrix4(m.matrix)); const n = Math.min(24, Math.ceil(Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A)) / 3));
+        for (let j = 0; j <= n; j++) for (let k = 0; k <= n - j; k++) { const s = j / n, t = k / n, r = 1 - s - t, c = casa3(A.x * r + B.x * s + C.x * t, A.y * r + B.y * s + C.y * t, A.z * r + B.z * s + C.z * t); (casas3.get(c) || casas3.set(c, new Set()).get(c)).add(M.im); } } }
     const E = { m, todos: idx, els, usa: nt * 3, seg }; if (leve || M.recorte) prepararDetalhe(E, b0.ca, M); estat.push(E); lixo.push(g); malhas.push(m); m.userData.material = mid; m.userData.todos = idx; { const ch = seg.filter(x => CHAO.has(x.ca)); const tira = L => L.length ? Uint32Array.from(L.flatMap(x => Array.from(idx.subarray(x.a, x.b)))) : null; m.userData.chao = tira(ch.filter(x => x.ca !== 'fundo')); m.userData.fundo = tira(ch.filter(x => x.ca === 'fundo')); } for (const b of L) cam(b.ca); (junta ? camJ : cam(b0.ca)).add(m); if (miolos?.length) E.par = porMiolo(malhaDosMiolos(THREE, miolos), m, b0.ca); return E;
   }
   function porMiolo(D, dona, ca) {
@@ -705,17 +712,17 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
             const e = Math.max(.045, Math.min(.11, l)) / l * .5, mv = [.085, .105, .036]; S.push(x + DES.x, A.y * w + B.y * u + C.y * v + DES.y - .01, z + DES.z, (.10 + .26 * r() * m) * (barro ? 1 + 1.6 * r() : 1), ...c.map((s, j) => s * e + mv[j] * .5)); } } }
       return new Float32Array(S); },
     contagem() { const c = {}; for (const e of man.elementos) c[e.sit] = (c[e.sit] || 0) + 1; return c; },
-    dispor() { morto = true; for (const r of regs) r.api?.dispor(); for (const m of fanta) { m.geometry.dispose(); m.material.dispose(); } grupo.removeFromParent(); for (const x of lixo) x.dispose(); }
+    dispor() { morto = true; INTEIRAS.n = 0; for (const r of regs) r.api?.dispor(); for (const m of fanta) { m.geometry.dispose(); m.material.dispose(); } grupo.removeFromParent(); for (const x of lixo) x.dispose(); }
   };
   if (leve) { grupo.updateMatrixWorld(true); } estado = opcoes.estado || null; esquadrias(); aplica(true); if (!porEtapas) contato(1).catch(() => {});
   // ---- segunda etapa: um passo por quadro, para o desenho não parar
   const quadro = () => new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 120); });      // com a aba escondida não há quadro
-  // a imagem de 1024 px só desce com a câmera a poucos metros de uma parede ou chão que a usa, e só ela
+  // a imagem de 1024 px só desce com a câmera a uns 15 m de uma parede ou chão que a usa, e só ela; a inteira, a uns 12 m, e no máximo três (22 MB de memória cada)
   let olhada = '', vindo = false;
   api.aproxima = async camera => {
     if (!casas3.size || vindo || morto || com.falta) return; const p = aqui(camera), k = casa3(p.x, p.y, p.z); if (k === olhada) return; olhada = k; vindo = true;
-    const quer = new Set(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) for (const i of casas3.get(casa3(p.x + a * 3, p.y + b * 3, p.z + c * 3)) || []) quer.add(i);
-    for (const i of quer) { const d = man.imagens[i]; if (!d.g || !tex[i]) continue; let t = null; try { t = await imagem(d.g.f, d.tipo, 3); } catch { olhada = ''; } if (!t) break; if (morto) { t.dispose(); return; } delete d.g; const velha = tex[i]; lixo.push(t); opcoes.aquecer?.(t); tex[i] = t; veste(i); velha.dispose(); }
+    const quer = new Map(); for (let a = -4; a <= 4; a++) for (let b = -2; b <= 2; b++) for (let c = -4; c <= 4; c++) { const l = Math.hypot(a, b, c); if (l <= 4) for (const i of casas3.get(casa3(p.x + a * 4, p.y + b * 4, p.z + c * 4)) || []) quer.set(i, Math.min(l, quer.get(i) ?? 9)); }
+    for (const [i, l] of [...quer].sort((a, b) => a[1] - b[1])) { const d = man.imagens[i], q = l <= 3 && d.i && INTEIRAS.n < INTEIRAS.max ? 'i' : 'g'; if (!d[q] || !tex[i]) continue; const f = d[q].f; if (q === 'i') { delete d.i; INTEIRAS.n++; } let t = null; try { t = await imagem(f, d.tipo, 3); } catch { olhada = ''; } if (!t) { if (q === 'i') INTEIRAS.n--; break; } if (morto) { t.dispose(); return; } delete d.g; const velha = tex[i]; lixo.push(t); opcoes.aquecer?.(t); tex[i] = t; veste(i); velha.dispose(); }
     vindo = false;
   };
   api.aproximaRegioes = camera => { for (const r of regs) r.api?.aproxima(camera); };
@@ -871,10 +878,12 @@ function cobre(g, ctx, des) {
     const tex = new THREE.DataTexture(b, W, H, THREE.RedFormat, THREE.UnsignedByteType); tex.unpackAlignment = 1; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
     const tem = (x, z) => { const i = Math.floor((x - des.x - x0) / L), j = Math.floor((z1 - (z - des.z)) / L); return i >= 0 && j >= 0 && i < W && j < H && a[j * W + i] > 0; };
     // a saia do chão: onde duas peças medidas se encontram em cotas diferentes, o degrau ficava aberto e aparecia o terreno claro lá embaixo. A borda solta de cada peça desce 0,9 m, em terra
-    { const PO = [], NO = [], c = p => Math.round(p.x * 100) + ',' + Math.round(p.y * 100) + ',' + Math.round(p.z * 100), so = new Map();
+    { const PO = [], NO = [], ab = new THREE.Vector3(), ac = new THREE.Vector3(), c = p => Math.round(p.x * 100) + ',' + Math.round(p.y * 100) + ',' + Math.round(p.z * 100), so = new Map();
       g.traverse(o => { const I = o.isMesh && !o.userData.tampa && o.userData.chao; if (!I) return; const P = o.geometry.attributes.position; o.updateMatrix(); const k = new Map(), pt = i => { let q = k.get(i); if (!q) { const p = new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(o.matrix); k.set(i, q = [p, c(p)]); } return q; };
-        for (let i = 0; i < I.length; i += 3) for (let j = 0; j < 3; j++) { const A = pt(I[i + j]), B = pt(I[i + (j + 1) % 3]); if (A[1] === B[1]) continue; const d = A[1] < B[1] ? A[1] + '|' + B[1] : B[1] + '|' + A[1], q = so.get(d); so.set(d, q === undefined ? [A[0], B[0]] : null); } });
-      for (const q of so.values()) { if (!q) continue; const [A, B] = q, l = Math.hypot(B.x - A.x, B.z - A.z); if (l < .05) continue;
+        for (let i = 0; i < I.length; i += 3) { const [p, q, r] = [0, 1, 2].map(j => pt(I[i + j])[0]), deitado = ab.subVectors(q, p).cross(ac.subVectors(r, p)).normalize().y ** 2 > .4;   // muro e talude em pé não têm saia
+        for (let j = 0; j < 3; j++) { const A = pt(I[i + j]), B = pt(I[i + (j + 1) % 3]); if (A[1] === B[1]) continue; const d = A[1] < B[1] ? A[1] + '|' + B[1] : B[1] + '|' + A[1], q = so.get(d); so.set(d, q === undefined && deitado ? [A[0], B[0], pt(I[i + (j + 2) % 3])[0]] : null); } } });
+      for (const q of so.values()) { if (!q) continue; const l = Math.hypot(q[1].x - q[0].x, q[1].z - q[0].z); if (l < .05) continue; const mx = (q[0].x + q[1].x) / 2 + des.x, mz = (q[0].z + q[1].z) / 2 + des.z; let rua = false; for (let i = 0; i < 16 && !rua; i++) rua = ctx.noProjeto(mx + Math.cos(i * .785) * (i < 8 ? 14 : 32), mz + Math.sin(i * .785) * (i < 8 ? 14 : 32)); if (!rua) continue;   // só à vista de quem está na avenida
+        let nx = -(q[1].z - q[0].z) / l, nz = (q[1].x - q[0].x) / l; if ((q[2].x - q[0].x) * nx + (q[2].z - q[0].z) * nz < 0) { nx = -nx; nz = -nz; } const [A, B] = q.map(p => ({ x: p.x + nx * .07, y: p.y - .01, z: p.z + nz * .07 }));   // recuada para dentro da peça: o muro que já fecha o degrau fica na frente
         const ex = (B.x - A.x) / l * .03, ez = (B.z - A.z) / l * .03, a = [A.x - ex, A.y, A.z - ez], b = [B.x + ex, B.y, B.z + ez], a1 = [a[0], A.y - .9, a[2]]; PO.push(...a, ...a1, ...b, ...b, ...a1, b[0], B.y - .9, b[2]); for (let i = 0; i < 6; i++) NO.push(0, 1, 0); }
       if (PO.length) { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(PO, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(NO, 3)); const m = new THREE.Mesh(G, new THREE.MeshStandardMaterial({ color: 0x5d5340, roughness: 1, side: THREE.DoubleSide })); m.name = 'chao/saia'; m.receiveShadow = true; m.raycast = () => {}; g.add(m); saia = () => { m.removeFromParent(); G.dispose(); m.material.dispose(); }; } }
     const R = g.userData.api.regioes, tudo = !!ctx.def.fundo && R.length > 0 && R.every(r => r.pronta);   // com o levantamento inteiro na cena, nenhuma casa simplificada do modelo fica
