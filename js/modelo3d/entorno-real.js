@@ -303,6 +303,8 @@ function atlasFolhas(THREE) {
     T.sort((a, b) => b[1] - a[1]);
     for (let i = 0; i < 46; i++) { const a = r() * 6.283, d = r() * B * .6; if (r() > falha * 1.6) poe(Math.cos(a) * d, Math.sin(a) * d, r() * 1.2, 1.05); }
     for (const [a, b, q, f] of T) { const m = Math.round(17 - f * 8); for (let i = 0; i < m; i++) { if (r() < falha) continue; const g = i / m, e = r() * 6.283, d = Math.sqrt(r()) * q * (1.25 - g * .6); poe(a + Math.cos(e) * d - g * q * .2, b + Math.sin(e) * d * .8 - g * q * .5, g * 4.3 + r() * 1.1 - .5, .7 + r() * .35); } }
+    // folha solta e raminho fino além do tufo: é o recorte miúdo da copa contra o céu (sem eles a beira era de bolas)
+    for (const [a, b, q, f] of T) for (let i = 0; i < 26; i++) { const e = r() * 6.283, d = q * (1.05 + r() * .75) + R * .6, px = a + Math.cos(e) * d, py = b + Math.sin(e) * d, m = Math.hypot(px, py), z = m > L / 2 - 20 ? (L / 2 - 20) / m : 1; folha(x, cx + px * z, cy + py * z, jeito === 'pende' ? 1.57 + r() - .5 : e + r() * 1.6 - .8, t * (.7 + r() * .6), w, h + r() * 12 - 6, s, l + r() * 14 - 5); }
   });
   // folha de palmeira: folíolos caídos em V, mais claros na ponta
   const pena = (x0, C, h, l0) => { for (const k of [0, 1]) for (let i = 6; i < C - 8; i += k ? 13 : 11) for (const s of [-1, 1]) { const u = i / C, t = 214 * Math.sin(Math.PI * Math.min(1, (u + .16) / 1.2)) * (.72 + r() * .4) + 10; folha(x, x0 + i, 2.5 * L, s * (1.2 - u * .55 + (r() - .5) * .34), t, 3.1, h + r() * 14, 34 + r() * 12, l0 + k * 9 + r() * 9); } x.strokeStyle = '#9a9552'; x.lineWidth = 7; x.beginPath(); x.moveTo(x0 + 1, 2.5 * L); x.lineTo(x0 + C - 10, 2.5 * L); x.stroke(); };
