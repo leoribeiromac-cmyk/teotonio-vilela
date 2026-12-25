@@ -862,7 +862,7 @@ const SUPOSTOS = [];
 function cobre(g, ctx, des) {
   const { THREE, GRP } = { ...ctx, GRP: ctx.grupo };
     const L = .5, x0 = -420, z1 = 420, W = 1680, H = 2240, a = new Uint8Array(W * H), b = new Uint8Array(W * H), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-    const M0 = a, fichasDe = o => { while (o && !o.userData.api) o = o.parent; return (o || g).userData.api.manifesto.elementos; };   // cada região conta os elementos do zero
+    let saia = () => {}; const M0 = a, fichasDe = o => { while (o && !o.userData.api) o = o.parent; return (o || g).userData.api.manifesto.elementos; };   // cada região conta os elementos do zero
     g.traverse(o => { if (!o.isMesh || !o.geometry.index) return; const P = o.geometry.attributes.position; o.updateMatrix(); const el = o.geometry.attributes.aEl, E = fichasDe(o), vale = I => el ? I.filter((_, i) => !SUPOSTOS.includes((E[el.getX(I[i - i % 3])] || {}).id)) : I;
       for (const [I, a] of [[o.userData.chao, null], [o.userData.fundo, b]]) if (I) pinta(P, a ? vale(I) : I, o.matrix, a || M0); });
     function pinta(P, I, matriz, a) { for (let i = 0; i < I.length; i += 3) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, I[i + k]).applyMatrix4(matriz); const [A, B, C] = v.map(p => [(p.x - x0) / L, (z1 - p.z) / L]), d = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if (Math.abs(d) < 1e-6) continue;
@@ -870,8 +870,15 @@ function cobre(g, ctx, des) {
     for (let i = 0; i < b.length; i++) b[i] |= a[i];                              // o fundo distante tira o terreno do modelo, mas não as casas e árvores dele
     const tex = new THREE.DataTexture(b, W, H, THREE.RedFormat, THREE.UnsignedByteType); tex.unpackAlignment = 1; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
     const tem = (x, z) => { const i = Math.floor((x - des.x - x0) / L), j = Math.floor((z1 - (z - des.z)) / L); return i >= 0 && j >= 0 && i < W && j < H && a[j * W + i] > 0; };
+    // a saia do chão: onde duas peças medidas se encontram em cotas diferentes, o degrau ficava aberto e aparecia o terreno claro lá embaixo. A borda solta de cada peça desce 0,9 m, em terra
+    { const PO = [], NO = [], c = p => Math.round(p.x * 100) + ',' + Math.round(p.y * 100) + ',' + Math.round(p.z * 100), so = new Map();
+      g.traverse(o => { const I = o.isMesh && !o.userData.tampa && o.userData.chao; if (!I) return; const P = o.geometry.attributes.position; o.updateMatrix(); const k = new Map(), pt = i => { let q = k.get(i); if (!q) { const p = new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(o.matrix); k.set(i, q = [p, c(p)]); } return q; };
+        for (let i = 0; i < I.length; i += 3) for (let j = 0; j < 3; j++) { const A = pt(I[i + j]), B = pt(I[i + (j + 1) % 3]); if (A[1] === B[1]) continue; const d = A[1] < B[1] ? A[1] + '|' + B[1] : B[1] + '|' + A[1], q = so.get(d); so.set(d, q === undefined ? [A[0], B[0]] : null); } });
+      for (const q of so.values()) { if (!q) continue; const [A, B] = q, l = Math.hypot(B.x - A.x, B.z - A.z); if (l < .05) continue;
+        const ex = (B.x - A.x) / l * .03, ez = (B.z - A.z) / l * .03, a = [A.x - ex, A.y, A.z - ez], b = [B.x + ex, B.y, B.z + ez], a1 = [a[0], A.y - .9, a[2]]; PO.push(...a, ...a1, ...b, ...b, ...a1, b[0], B.y - .9, b[2]); for (let i = 0; i < 6; i++) NO.push(0, 1, 0); }
+      if (PO.length) { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(PO, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(NO, 3)); const m = new THREE.Mesh(G, new THREE.MeshStandardMaterial({ color: 0x5d5340, roughness: 1, side: THREE.DoubleSide })); m.name = 'chao/saia'; m.receiveShadow = true; m.raycast = () => {}; g.add(m); saia = () => { m.removeFromParent(); G.dispose(); m.material.dispose(); }; } }
     const R = g.userData.api.regioes, tudo = !!ctx.def.fundo && R.length > 0 && R.every(r => r.pronta);   // com o levantamento inteiro na cena, nenhuma casa simplificada do modelo fica
-    const desfaz = [ctx.mascara('Ent', tex, [x0 + des.x, z1 + des.z, W * L, H * L]), () => tex.dispose()];
+    const desfaz = [saia, ctx.mascara('Ent', tex, [x0 + des.x, z1 + des.z, W * L, H * L]), () => tex.dispose()];
     desfaz.push(ctx.semInstancias(['edi', 'ent', 'ilus'], tem), ...(tudo ? [ctx.semInstancias(['edi'], () => true)] : []));
     // casas do OSM (provisórias): sai a que tem chão medido embaixo e a que divide o lugar com uma casa medida (senão as duas aparecem encaixadas). A conta é pela área do
     // telhado e é da casa inteira: corpo e esquadrias, que são malhas diferentes, saem juntos
