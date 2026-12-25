@@ -90,11 +90,11 @@ function vestir(m, U, o = {}) {
            De longe sobra uma parte deles, maior; perto, os da mata dão lugar aos miúdos (TUFO) */
         { vec3 cW = (modelMatrix * vec4(position - aCarta, 1.)).xyz, vC = normalize(cameraPosition - cW), nC = normalize(aEixo.xyz); nC *= dot(nC, vC) < 0. ? -1. : 1.;
           float dF = distance(cW, uOlho), mt = step(.7, aEixo.w), ff = inversesqrt(clamp(1. - (dF - 28.) * .0092, .2, 1.)); vec3 al = normalize(mix(nC, vC, aEixo.w)), e = cross(nC, al), g = aCarta;
-          g = g * dot(nC, al) + cross(e, g) + e * dot(e, g) / (1. + dot(nC, al)); g *= mix(1., mix(1. + (ff - 1.) * .86, .86 * ff * .84, mt), uCresce); if (uMiudo > 0.) g *= mix(1., smoothstep(uMiudo - 16., uMiudo - 2., dF), mt); transformed += g - aCarta; }
+          g = g * dot(nC, al) + cross(e, g) + e * dot(e, g) / (1. + dot(nC, al)); g *= mix(1., mix(1. + (ff - 1.) * .86, .88 * ff * .90, mt), uCresce); if (uMiudo > 0.) g *= mix(1., smoothstep(uMiudo - 16., uMiudo - 2., dF), mt); g *= smoothstep(1.4, 3.4, distance(cW, cameraPosition) / (length(g) + .2)); transformed += g - aCarta; }   // o que está colado na câmera some inteiro: virado para ela, enchia a tela de pontinhos
         #endif
         #ifdef TUFO
         { vec3 cW = (modelMatrix * vec4(iC, 1.)).xyz, nT = normalize(normalize(normal) * .45 + normalize(cameraPosition - cW)), uT = normalize(cross(iR, nT)), wT = cross(nT, uT);
-          transformed = iC + (uT * position.x + wT * position.y) * iP.x * (1. - smoothstep(uMiudo - 10., uMiudo, distance(cW, uOlho))); }
+          transformed = iC + (uT * position.x + wT * position.y) * iP.x * (1. - smoothstep(uMiudo - 10., uMiudo, distance(cW, uOlho))) * smoothstep(1.4, 3.4, distance(cW, cameraPosition) / (iP.x * .7 + .2)); }
         #endif`)
       .replace('#include <project_vertex>', '#include <project_vertex>\n\n#ifdef SEMFOTO\nvNW = normal;\n#endif\nvCorE = aCor; vEl = aEl; vAss = aAss; vec4 mq = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nmq = instanceMatrix * mq;\n#endif\nvMundo = (modelMatrix * mq).xyz;');
     s.fragmentShader = s.fragmentShader
@@ -218,7 +218,8 @@ function vestir(m, U, o = {}) {
           float lM = dot(diffuseColor.rgb, vec3(.3, .6, .1)), px = max(length(dFdx(vMundo)), length(dFdy(vMundo))), rM = ru(vMundo.xz * .8 + vMundo.y) * .6 + ru(vMundo.zy * 2.7 + vMundo.x) * .4; vec3 nM = abs(normalize(cross(dFdx(vMundo), dFdy(vMundo)))), pM = vMundo + .35 * rM;
           vec2 qM = nM.y > max(nM.x, nM.z) ? pM.xz : nM.x > nM.z ? pM.zy : pM.xy; float ld = log2(max(1., px * 300.));
           vec4 f1 = textureLod(uFol, vec2(.75, .33333) + (.18 + .64 * abs(fract(qM * .46) * 2. - 1.)) * vec2(.25, .33333), ld), f2 = textureLod(uFol, vec2(.5, .33333) + (.18 + .64 * abs(fract(mat2(.8, .6, -.6, .8) * qM * .31 + .3) * 2. - 1.)) * vec2(.25, .33333), ld);
-          { float lg = smoothstep(.012, .05, px); f1 = mix(f1, vec4(textureLod(uFol, vec2(.875, .5), 7.).rgb, 1.), lg); f2 = mix(f2, f1, lg); rM = mix(rM, ru(vMundo.xz * .23 + vMundo.y * .1) * .7 + ru(vMundo.xz * .09) * .3, lg); }   // de longe, a cor média: o desenho repetido virava colcha
+          { float lg = smoothstep(.012, .05, px); f1 = mix(f1, vec4(textureLod(uFol, vec2(.875, .5), 7.).rgb, 1.), lg); f2 = mix(f2, f1, lg);   // de longe o desenho repetido virava colcha: fica a cor média, em tufos de 1 e 3 m com vão escuro entre eles
+            float tf = ru(vMundo.xz * 1.05 + vMundo.y * .4) * ru(vMundo.xz * 2.3 + 9.) * 1.5 + ru(vMundo.xz * .34 + 5.) * .55; rM = mix(rM, clamp(tf * tf * 1.5 - .42, -.4, 1.1), lg); }
           #ifdef MIOLO
           if (max(f1.a, f2.a) < .3) discard;
           #endif
@@ -243,7 +244,7 @@ function vestir(m, U, o = {}) {
         #else
         #include <alphatest_fragment>
         #endif`)
-      .replace('#include <opaque_fragment>', '#if defined(FOLHA) || defined(MATO)\n{ float lO = dot(outgoingLight, vec3(.2126, .7152, .0722)); outgoingLight += corF * vec3(.30, .36, .22) * uFotoK * (1. - smoothstep(.0, .11, lO)); }\n#endif\n#ifdef FOLHA\ngl_FragColor = vec4(outgoingLight, aFolha);\n#else\n#include <opaque_fragment>\n#endif')
+      .replace('#include <opaque_fragment>', '#if defined(FOLHA) || defined(MATO)\n{ float lO = dot(outgoingLight, vec3(.2126, .7152, .0722)); outgoingLight += corF * vec3(.62, .78, .46) * uFotoK * (1. - smoothstep(.0, .09, lO)); }\n#endif\n#ifdef FOLHA\ngl_FragColor = vec4(outgoingLight, aFolha);\n#else\n#include <opaque_fragment>\n#endif')
       .replace('#include <normal_fragment_begin>', '#ifdef FOLHA\nfloat faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;\n#else\n#include <normal_fragment_begin>\n#ifdef SEMFOTO\nnormal = normalize(normal + (viewMatrix * vec4(casaN, 0.)).xyz);\n#endif\n#endif')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n#ifdef FOLHA\nreflectedLight.indirectDiffuse *= .5 + .5 * vCorE.a;\n#else\nreflectedLight.indirectDiffuse *= vCorE.a;\n#endif\n reflectedLight.indirectSpecular *= vCorE.a * vCorE.a;');
   };
@@ -446,7 +447,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
       const d = lerBloco(bufs[b.a], b), eb = b.eb || 0; nor.set(d.nor, v0 * 4); const as = Math.round((man.materiais[b.m].assada || 0) * 127); for (let i = 0; i < b.nv; i++) nor[(v0 + i) * 4 + 3] = as; cor.set(d.cor, v0 * 4); if (!tex[M.im] && !prev[M.im]) { if (b.cv) { const s = atob(b.cv); for (let i = 0; i < b.nv; i++) for (let j = 0; j < 3; j++) cor[(v0 + i) * 4 + j] = d.cor[i * 4 + j] * s.charCodeAt(i * 3 + j) / 255; } else if (b.cf) corLisa(b, d, cor, v0); } for (let i = 0; i < b.nv; i++) { const e = els[v0 + i] = d.el[i] + eb, y = d.pos[i * 4 + 1] * b.q + b.c[1] + DES.y, A = alt.image.data; if (y < A[e * 4]) A[e * 4] = y; if (y > A[e * 4 + 1]) A[e * 4 + 1] = y; } alt.needsUpdate = true;
       const G = leve && !pulaFotos && M.im && man.imagens[M.im].g; if (G) for (let i = 0; i < b.nv; i++) { const k = casa3(d.pos[i * 4] * b.q + b.c[0], d.pos[i * 4 + 1] * b.q + b.c[1], d.pos[i * 4 + 2] * b.q + b.c[2]); (casas3.get(k) || casas3.set(k, new Set()).get(k)).add(M.im); }
       if (um) posUm = d.pos; else for (let i = 0; i < b.nv; i++) for (let j = 0; j < 3; j++) pos[(v0 + i) * 3 + j] = d.pos[i * 4 + j] * b.q + b.c[j] - b0.c[j];
-      if (M.recorte && /mata/.test(b.ca)) for (let i = 0; i < b.nv; i++) { const o = (v0 + i) * 4, l = (cor[o] * .3 + cor[o + 1] * .6 + cor[o + 2] * .1) || 1, k = 118 * (l / 160) ** .36 / l; cor[o] *= k * .87; cor[o + 1] *= k; cor[o + 2] *= k * .72; }   // o sorteio de cor por cartão ia do preto ao palha: fica no tom das árvores da rua, com metade da variação
+      if (M.recorte && /mata/.test(b.ca)) for (let i = 0; i < b.nv; i++) { const o = (v0 + i) * 4, l = (cor[o] * .3 + cor[o + 1] * .6 + cor[o + 2] * .1) || 1, k = 131 * (l / 160) ** .48 / l; cor[o] *= k * .87; cor[o + 1] *= k; cor[o + 2] *= k * .72; }   // o sorteio de cor por cartão ia do preto ao palha: fica no tom das árvores da rua, com metade da variação
       if (M.tipo === 'foto') uv.set(d.uv, v0 * 2); else if (uvs && b.pl) { const [su, ou, sv, ov] = b.pl; for (let i = 0; i < b.nv; i++) { uv[(v0 + i) * 2] = su * (d.pos[i * 4] * b.q + b.c[0]) + ou; uv[(v0 + i) * 2 + 1] = sv * (d.pos[i * 4 + 2] * b.q + b.c[2]) + ov; } }
       else if (uvs) { const [ou, ov, eu, ev] = b.uv; for (let i = 0; i < b.nv * 2; i += 2) { uv[v0 * 2 + i] = ou % 1 + d.uv[i] / 65535 * eu; uv[v0 * 2 + i + 1] = ov % 1 + d.uv[i + 1] / 65535 * ev; } }
       if (opcoes.casas && semFoto() && (b.ca === 'edificacoes' || b.ca === 'muros')) pecas(b, d, cor, v0);
@@ -649,7 +650,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
     return r.pede ??= (async () => {
       if (r.api) { await r.api.continuar(); return r.api; }
       const g = await carregarEntorno(THREE, base + r.pasta, { ...opcoes, estado, etapas: true, aoEtapa: null, aoProgredir: (n, t, e) => opcoes.aoProgredir?.(n, t, 'regiao', r), _regiao: true }, com); if (morto) return g.userData.api.dispor();
-      const a = r.api = g.userData.api; r.de = man.elementos.length; man.elementos.push(...a.elementos); a.elementos.forEach((e, i) => { if (!id.has(e.id)) id.set(e.id, r.de + i); }); a.pintar(U.uPinta.value > 0); a.detalheChao(U.uGraoK.value); copia(a); r.g = g; grupo.add(g); invalidar();
+      const a = r.api = g.userData.api; r.de = man.elementos.length; man.elementos.push(...a.elementos); a.elementos.forEach((e, i) => { if (!id.has(e.id)) id.set(e.id, r.de + i); }); a.pintar(U.uPinta.value > 0); a.detalheChao(U.uGraoK.value); a.noCaminho(fanLiga); copia(a); r.g = g; grupo.add(g); invalidar();
       await a.tudoPronto; r.inteira = true; ajeita(); if (estado === 'voo') await a.vooPronto; opcoes.aoEtapa && opcoes.aoEtapa('regiao', r); invalidar(); return a;
     })().catch(e => { r.pede = null; throw e; });
   }
@@ -730,7 +731,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
     if (L2.length && !morto) {
       const entra = { value: opcoes.semEsmaecer ? 1 : 0 }, novos = [], tmp = {};
       for (const L of L2) await naVez(() => { const E = montar(L, entra), id = E.m.userData.material; E.m.visible = false; E.espera = true; if (tmp[id]) { E.m.material.dispose(); E.m.material = tmp[id]; } else tmp[id] = E.m.material; feitos.add(L); malha(E); novos.push(E); });
-      if (morto) return grupo; esquadrias(); camadasVisiveis(); for (const E of novos) { E.espera = false; E.m.visible = true; } if (fiosDe) fiosDe.visible = true; if (E3 === 3 && junta) refaz(); else for (const E of novos) malha(E); fantasma(); if (E3 === 3) opcoes.aoEtapa && opcoes.aoEtapa(3); invalidar();
+      if (morto) return grupo; esquadrias(); camadasVisiveis(); for (const E of novos) { E.espera = false; E.m.visible = true; } if (fiosDe) fiosDe.visible = true; if (E3 === 3 && junta) refaz(); else for (const E of novos) { malha(E); if (E.par) malha(E.par); } fantasma();   /* o miolo da árvore escondida ficava: uma bola lisa solta no ar */ if (E3 === 3) opcoes.aoEtapa && opcoes.aoEtapa(3); invalidar();
       if (!entra.value) { const t0 = performance.now(); do { await quadro(); entra.value = Math.min(1, .02 + (performance.now() - t0) / 500); invalidar(); } while (entra.value < 1 && !morto); }
       // o provisório só começa a sair quando o fundo já está inteiro na frente dele: não abre buraco
       if (E3 === 2 && prov && !opcoes.semEsmaecer) { const t0 = performance.now(); do { await quadro(); provE.value = Math.max(0, 1 - (performance.now() - t0) / 400); invalidar(); } while (provE.value > 0 && !morto); } if (E3 === 2) tiraProv();
