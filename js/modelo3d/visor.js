@@ -1864,14 +1864,28 @@ let firstDone = false;
 const ARREDOR = CID.lerArredor(BASE + 'arredor.bin', M);
 let LONGE = null, FUNDO_REAL = false;
 /* O levantamento cobre a avenida toda e o fundo dela (modulos.json, "fundo"): quando ele chega, o terreno suposto sai. */
-function fundoReal(on) { FUNDO_REAL = on; const v = !on; if (LONGE && LONGE.chao) { LONGE.chao.visible = v; CIDADE.uCiLiga.value = on ? 0 : 1; } invalidar(3); invalidarSombra(); }
+function fundoReal(on) { FUNDO_REAL = on; const v = !on; if (LONGE && LONGE.chao) { LONGE.chao.visible = v; CIDADE.uCiLiga.value = on ? 0 : 1; } povoaFundo(on); invalidar(3); invalidarSombra(); }
+/* E sobre ele entram o bairro e a mata que a foto aérea mostra (cidade.js, povoarFundo). Ficam dentro da camada do entorno
+   medido: somem com ela em "Só o projeto". */
+let FUNDO = null, fundoVez = 0;
+async function povoaFundo(on) {
+  const vez = ++fundoVez; if (FUNDO) { MODS_TIRA(FUNDO.grupo); FUNDO.dispor(); FUNDO = null; } if (!on || !LONGE || !LONGE.unis) return;   // sem o terreno de longe ainda: porLonge chama de novo
+  try {
+    const eixo = AXES.flatMap(k => { const L = []; for (let m = ALN[k].m0; m <= ALN[k].m1; m += 20) { const q = ALN[k].pos(m); L.push([q[0], q[1]]); } return L; }), ar = CID.arredorDe(await ARREDOR, () => 0, () => false);
+    const F = await CID.povoarFundo(THREE, { grupo: GRP.med, eixo, obra: OBRA_ID, plano: LONGE.plano, unis: LONGE.unis, ar, modelo: MODELO, mata: LONGE.mata, alta: Q_ALTA, vive: () => vez === fundoVez });
+    if (!F) return; if (vez !== fundoVez) return F.dispor(); FUNDO = F; GRP.med.add(F.grupo); for (const m of [...F.grupo.children]) { addInst('med', m, new Array(m.count).fill(F.info), false); F.grupo.add(m); }
+    for (const g of GRP.med.children) if (g.userData.api) g.userData.api.esconder(['FU-B']);   // as poucas caixas soltas que seguravam o lugar do bairro
+    window.__fundo = { casas: F.casas, copas: F.copas, malhas: F.grupo.children.length, foto: F.foto }; $('ilusAviso').textContent = F.foto ? 'Fundo: estimado pela foto aérea' : 'Fundo: estimado'; invalidar(3); invalidarSombra();
+  } catch (e) { console.warn('Bairro do fundo não montado:', e && e.message); }
+}
+const MODS_TIRA = g => { for (let i = pickables.length - 1; i >= 0; i--) if (pickables[i].parent === g) pickables.splice(i, 1); };
 async function porLonge(saias, extra) {
   if (LONGE || !saias.length) return; LONGE = 'montando';
   try {
     const zl = (x, y) => { const h = sampleTop(x, y, TOP); if (h) return h.z; return extra ? gridZ(extra, x, y) : NaN; };
-    const eixo = AXES.flatMap(k => { const L = []; for (let m = ALN[k].m0; m <= ALN[k].m1; m += 40) { const q = ALN[k].pos(m); L.push([q[0], q[1]]); } return L; }), dm = MODS_DEF.find(d => d.id === 'entorno');
-    LONGE = LUZ.criarLonge(THREE, { saias, z: zl, az: AZ, alta: Q_ALTA, CID, ar: await ARREDOR, medido: dm && dm.caixa, soChao: !!(dm && dm.fundo), eixo, mata: MATO.mata(renderer) });
-    if (!LONGE) return; 
+    const eixo = AXES.flatMap(k => { const L = []; for (let m = ALN[k].m0; m <= ALN[k].m1; m += 40) { const q = ALN[k].pos(m); L.push([q[0], q[1]]); } return L; }), dm = MODS_DEF.find(d => d.id === 'entorno'), mata = MATO.mata(renderer);
+    LONGE = LUZ.criarLonge(THREE, { saias, z: zl, az: AZ, alta: Q_ALTA, CID, ar: await ARREDOR, medido: dm && dm.caixa, soChao: !!(dm && dm.fundo), eixo, mata });
+    if (!LONGE) return; LONGE.mata = mata; 
     addTo('ent', LONGE.chao, null); LONGE.chao.userData.info = LONGE.info; pickables.push(LONGE.chao); LONGE.chao.userData.noAO = true; for (const m of LONGE.volumes) { m.userData.noAO = true; addInst('ent', m, new Array(m.count).fill(LONGE.info), false); } for (const k in LONGE.unis) CIDADE[k].value = LONGE.unis[k].value; CIDADE.uCiLiga.value = 1;   // a oclusão a quilômetros dava pontos pretos no horizonte da Alta
     MATO.plantar(LONGE.arvores.map(a => ({ ...a, info: LONGE.info })), 'ent', false);
     if (FUNDO_REAL) fundoReal(true);
