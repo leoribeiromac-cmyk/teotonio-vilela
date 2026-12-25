@@ -711,13 +711,23 @@ vale para obra sem entrada ali) em `luz.js`. As travas:
   modelo na parte plana e as casas leem a MESMA planta: mudou uma medida nela,
   mudam os três. O chão, a mata e as casas supostos do pacote (`SUPOSTOS`, no
   `entorno-real.js`) ficam escondidos.
+- **O fundo depois do levantamento é estimado, em volume** (`povoarFundo`, no
+  `cidade.js`): a foto aérea diz ONDE há casa, mata, campo e rua; altura e
+  contorno são estimativa, e o aviso da tela diz isso. A foto lida é a cópia
+  fixa `cel/fundo_uso.webp`, com as constantes do lugar dela em `FOTO_USO`,
+  e nunca a `fundo_orto` do pacote, que é redesenhada a cada entorno novo.
+- **As fachadas de perto ganham acabamento** (`vestirMedido`, no `casas.js`):
+  ilustrativo sobre volume medido, e a ficha diz. O relógio dela só olha a
+  cena quando um quadro novo foi desenhado; teste de cena parada espera
+  `__acabamento.pronto`.
 - **Imagem feita de foto só é pedida com a marca**: `fotos: true` no
   `real.json`, `imagens: true` no `index.json` da escola. As que estão no
   repositório (público) são as revistas e retocadas uma a uma
   (`modelo3d-retoque.py`); nova só com a mesma revisão. `?fotos=0` mostra o
   visor sem elas (cor lisa), que tem de abrir sem erro.
-- **O celular baixa até 4,9 MB** para abrir e olhar as nove vistas em pé
-  (medido na rede). Imagem do entorno: `_m` (512 px) na abertura, `_g`
+- **O celular baixa cerca de 6,6 MB** para abrir com o levantamento inteiro
+  (medido na rede, com js e json comprimidos como a Pages entrega). A meta é
+  voltar a 4,9: os trechos do projeto são 2,3 deles. Imagem do entorno: `_m` (512 px) na abertura, `_g`
   (1024 px) só com a câmera a poucos metros de quem a usa (`aproxima`), a
   inteira só no Alta. A escola só desce com a CÂMERA perto (`soCamera`) ou no
   botão. Trocou imagem ou `.bin`: `modelo3d-celular.py` por último e depois o

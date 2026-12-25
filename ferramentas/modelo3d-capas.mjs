@@ -38,6 +38,8 @@ async function abrir(w, h, q, dpr) {
   await p.waitForFunction(() => window.__aberto === 'inteiro' || performance.now() > 1.2e5 && window.__aberto, null, { timeout: 200000, polling: 500 });
   // o levantamento chega em partes (sul, norte1, norte2): a imagem espera a avenida inteira
   await p.evaluate(async () => { const g = window.__dbg.GRP.med && window.__dbg.GRP.med.children.find(o => o.userData.api && o.userData.api.regioes); if (!g) return; const a = g.userData.api; await a.tudoPronto; for (const r of a.regioes) await a.trazer(r.nome); }).catch(e => console.error('entorno:', e.message));
+  // e o bairro do fundo, que só começa a subir depois dela (o aviso da tela troca de texto quando ele entra)
+  if (await p.evaluate(() => !!(window.__dbg.GRP.med && window.__dbg.GRP.med.children.length))) await p.waitForFunction(() => /^Fundo/.test(document.getElementById('ilusAviso').textContent), null, { timeout: 120000, polling: 500 }).catch(() => console.error('AVISO: a imagem saiu sem o bairro do fundo'));
   await espera(p); return p;
 }
 const espera = (p, ms = 1500) => p.evaluate(ms => new Promise(r => { const t = performance.now(), f = () => { if (performance.now() - t < ms || window.__rdo.voando) return setTimeout(f, 100); window.__invalidar(3); requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))); }; f(); }), ms);
