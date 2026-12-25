@@ -1875,7 +1875,7 @@ async function povoaFundo(on) {
     const F = await CID.povoarFundo(THREE, { grupo: GRP.med, eixo, obra: OBRA_ID, plano: LONGE.plano, unis: LONGE.unis, ar, modelo: MODELO, mata: LONGE.mata, alta: Q_ALTA, vive: () => vez === fundoVez });
     if (!F) return; if (vez !== fundoVez) return F.dispor(); FUNDO = F; GRP.med.add(F.grupo); for (const m of [...F.grupo.children]) { addInst('med', m, new Array(m.count).fill(F.info), false); F.grupo.add(m); }
     for (const g of GRP.med.children) if (g.userData.api) g.userData.api.esconder(['FU-B']);   // as poucas caixas soltas que seguravam o lugar do bairro
-    window.__fundo = { casas: F.casas, copas: F.copas, malhas: F.grupo.children.length, foto: F.foto }; $('ilusAviso').textContent = F.foto ? 'Fundo: estimado pela foto aérea' : 'Fundo: estimado'; invalidar(3); invalidarSombra();
+    window.__fundo = { casas: F.casas, copas: F.copas, malhas: F.grupo.children.length, foto: F.foto, mapa: F.mapa }; $('ilusAviso').textContent = F.foto ? 'Fundo: estimado pela foto aérea' : 'Fundo: estimado'; invalidar(3); invalidarSombra();
   } catch (e) { console.warn('Bairro do fundo não montado:', e && e.message); }
 }
 const MODS_TIRA = g => { for (let i = pickables.length - 1; i >= 0; i--) if (pickables[i].parent === g) pickables.splice(i, 1); };
