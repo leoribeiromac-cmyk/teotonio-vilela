@@ -93,7 +93,7 @@ function vestir(m, U, o = {}) {
         float ru(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
         #ifdef PISO
         ${o.mascara ? o.mascara.glsl : ''}
-        uniform sampler2D uGrao, uCont; uniform vec4 uPiso, uContC, uContV; uniform float uGraoK;
+        uniform sampler2D uGrao, uCont; uniform vec4 uPiso, uContC, uContV, uPneu; uniform float uGraoK;
         #endif
         #ifdef SEMFOTO
         varying vec3 vNW;
@@ -113,6 +113,10 @@ function vestir(m, U, o = {}) {
         {
           vec3 nG = abs(normalize(cross(dFdx(vMundo), dFdy(vMundo)))); vec2 qG = nG.y > .7 * max(nG.x, nG.z) ? vMundo.xz : nG.x > nG.z ? vMundo.zy : vMundo.xy; float dG = distance(vMundo, cameraPosition), de = 1. - smoothstep(10., 34., dG);
           #if defined(USE_MAP) && !defined(REPETE)
+          /* a borda mole das manchas da foto vira borda esfarelada: a leitura é deslocada um ou dois palmos por um ruído do chão */
+          if (nG.y > .6 && dG < 60.) { vec2 a = dFdx(vMundo.xz), b = dFdy(vMundo.xz), ua = dFdx(vMapUv), ub = dFdy(vMapUv); float dt = a.x * b.y - a.y * b.x; if (abs(dt) > 1e-9) {
+            vec2 w = (vec2(ru(vMundo.xz * 3.1), ru(vMundo.xz * 3.1 + 19.)) - .5) * .62 + (vec2(ru(vMundo.xz * 11.), ru(vMundo.xz * 11. + 7.)) - .5) * .34 + (vec2(ru(vMundo.xz * 37.), ru(vMundo.xz * 37. + 5.)) - .5) * .16, q = vec2(w.x * b.y - w.y * b.x, a.x * w.y - a.y * w.x) / dt, d = ua * q.x + ub * q.y; float f = 1. - smoothstep(30., 60., dG);
+            if (dot(d, d) < .01) diffuseColor.rgb *= mix(vec3(1.), (textureLod(map, vMapUv + d, 1.).rgb + .01) / (textureLod(map, vMapUv, 1.).rgb + .01), f); } }
           // foto esticada (de perto e no barranco em pé): fica a cor dela, sem o borrão; o desenho vem do grão
           { float em = smoothstep(.8, .5, nG.y), k = max(em, .7 * (1. - smoothstep(6., 30., dG))); vec3 lisa = diffuse * textureLod(map, vMapUv, em > .5 ? 5.5 : 4.).rgb * pow(vCorE.rgb, vec3(2.2)) * uGanho; diffuseColor.rgb = mix(diffuseColor.rgb, lisa, k); }
           #endif
@@ -136,6 +140,15 @@ function vestir(m, U, o = {}) {
           vec4 aG = vec4(1.1, .9, 1.6, 1.05); float gr = dot((g1 * de + g2 * (1. - smoothstep(30., 110., dG)) * .9 + g3 * .55) * aG, pG) + dot(g1 - rl, pG * vec4(1.5, .9, 1.3, 1.8)) * de;   // g1 - rl: a pedrinha com lado de luz e lado de sombra
           diffuseColor.rgb *= max(.12, 1. + uGraoK * gr);
           diffuseColor.rgb *= mix(vec3(1.), vec3(1. + g2.b * .5, 1. + g3.b * .2, 1. - g2.b * .6), pG.z);          // capim: touceira mais seca ao lado de mais verde
+          /* miudeza do chão de terra, em conta: folha seca, graveto, pedrinha e o rasto leve de pneu na frente do portão */
+          if (dG < 34. && nG.y > .6 && pG.x + pG.y * .5 < .7) { vec2 P = vMundo.xz; float pf = fwidth(P.x) + fwidth(P.y), solto = smoothstep(.30, .62, ru(P * .43 + 3.) * .6 + ru(P * 1.3) * .4) * (1. - .55 * pG.z);
+            for (int k = 0; k < 2; k++) { vec2 q = mat2(.8, .6, -.6, .8) * P * (k == 0 ? 3.4 : 5.7) + float(k) * 13.7, b = floor(q); float h = h2(b + 1.7), a = h2(b + 8.1) * 6.283; vec2 f = fract(q) - .5 - (vec2(h2(b + 4.), h2(b + 6.)) - .5) * .5; f = mat2(cos(a), sin(a), -sin(a), cos(a)) * f / (k == 0 ? 3.4 : 5.7);
+              float T = .015 + .020 * h2(b + 2.), fo = length(vec2(f.x, f.y * 2.1 + .5 * f.x * f.x / T)) - T, e = pf * .6 + .002, on = step(h, .50 * solto) * min(1., T / (pf * .9 + 1e-4));
+              diffuseColor.rgb *= 1. - .45 * on * (1. - smoothstep(-e, e + .012, fo - .004)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.105, .072, .042), vec3(.215, .160, .092), h2(b + 5.)) * (.8 + .5 * smoothstep(-T, T, f.y)), on * (1. - smoothstep(-e, e, fo))); }
+            { vec2 q = P * .95 + 31., b = floor(q); float a = h2(b + 3.) * 6.283; vec2 f = fract(q) - .5; f = mat2(cos(a), sin(a), -sin(a), cos(a)) * f / .95; f.y += .035 * sin(f.x * 13. + a); float L = .10 + .16 * h2(b + 9.), g = 1. - smoothstep(.004, .004 + pf * .7 + .003, abs(f.y)); g *= step(abs(f.x), L) * step(h2(b), .45 * solto) * min(1., .008 / pf); diffuseColor.rgb *= 1. - .62 * g; }
+            { vec2 q = P * 8.3 + 5., b = floor(q); vec2 f = fract(q) - .5 - (vec2(h2(b + 2.), h2(b + 7.)) - .5) * .6; float R = .08 + .16 * h2(b + 11.), g = (1. - smoothstep(R * .7, R, length(f))) * step(h2(b + 3.), .16) * min(1., .02 / pf) * pG.w; diffuseColor.rgb *= 1. + g * (.25 + 1.2 * f.y / R * .35); }
+            if (uPneu.z > 0.) { vec2 q = P - uPneu.xy; float c = q.y + .05 * q.x * q.x * .35 * step(0., q.x), b = min(abs(abs(c) - .78), abs(abs(c - .55) - .80)), w = smoothstep(.13, .08, b) * smoothstep(0., 1.5, q.x) * smoothstep(uPneu.z, uPneu.z * .4, q.x) * smoothstep(.30, .6, ru(P * 1.1 + 9.)); diffuseColor.rgb *= 1. - w * (.17 + .13 * step(.5, fract((q.x + abs(b) * 1.4) * 9.)) * (1. - smoothstep(.3, .9, pf * 9.))); }
+          }
         }
         if (uContC.z > 0.) { vec2 q = (vMundo.xz - uContC.xy) / uContC.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) diffuseColor.rgb *= 1. - dot(texture2D(uCont, q).rgb, uContV.rgb); }   // sombra de contato: escurece o chão rente às bases
         #endif
@@ -379,7 +392,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   await Promise.all([...arqs.map((a, i) => a && et(a) === 1 && arquivo(i, 1)), ...cheias(1).map(async i => { tex[i] = await imagem(man.imagens[i].f, man.imagens[i].tipo, 1); }), ...pequenas.map(async i => { prev[i] = await imagem(man.imagens[i].p.f, man.imagens[i].tipo, 1); }), ...(porEtapas ? [] : [textos(1)])]);
 
   const grupo = new THREE.Group(); grupo.name = 'entorno-real';
-  const pal = paleta(THREE, man.elementos), alt = new THREE.DataTexture(new Float32Array(pal.image.width * pal.image.height * 4).map((_, i) => i & 1 ? -1e4 : 1e4), pal.image.width, pal.image.height, THREE.RGBAFormat, THREE.FloatType), U = { uPal: { value: pal }, uAlt: { value: alt }, uPinta: { value: 0 }, uPerto: { value: 2.6 }, uFotoK: { value: opcoes.luzFoto || 1 }, uOlho: { value: new THREE.Vector3() }, uCresce: { value: 0 }, uGraoK: { value: 1 }, uCont: { value: null }, uContC: { value: new THREE.Vector4() }, uContV: { value: new THREE.Vector4() } }; alt.needsUpdate = true; lixo.push(pal, alt, ...Object.values(tex).filter(Boolean));
+  const pal = paleta(THREE, man.elementos), alt = new THREE.DataTexture(new Float32Array(pal.image.width * pal.image.height * 4).map((_, i) => i & 1 ? -1e4 : 1e4), pal.image.width, pal.image.height, THREE.RGBAFormat, THREE.FloatType), U = { uPal: { value: pal }, uAlt: { value: alt }, uPinta: { value: 0 }, uPerto: { value: 2.6 }, uFotoK: { value: opcoes.luzFoto || 1 }, uOlho: { value: new THREE.Vector3() }, uCresce: { value: 0 }, uGraoK: { value: 1 }, uCont: { value: null }, uContC: { value: new THREE.Vector4() }, uContV: { value: new THREE.Vector4() }, uPneu: { value: new THREE.Vector4(...(opcoes.pneu || [0, 0, 0, 0])) } }; alt.needsUpdate = true; lixo.push(pal, alt, ...Object.values(tex).filter(Boolean));
   if (opcoes.detalheChao) { U.uGrao = { value: com.grao ??= graos(THREE) }; lixo.push(U.uGrao.value); }
   const semFoto = () => !!(com.falta || pulaFotos), cruas = [];                  // `cruas`: as peças de parede à espera das esquadrias
   const mats = {}, camadas = {}, malhas = [], cam = n => camadas[n] || (grupo.add(camadas[n] = Object.assign(new THREE.Group(), { name: n })), camadas[n]);
@@ -681,6 +694,7 @@ async function abrirModulo(ctx) {
       desloc: des, etapas: true, semProvisorio: true /* o chão do visor já está ali: o provisório, grosso, passava por cima da pista até o fundo chegar */, estado: 'projeto', leve: !ctx.alta, juntar: true, detalheChao: ctx.alta ? 1 : .8, sombras: true, anisotropia: ctx.alta ? 8 : 4,
       mascara: { uniforms: { mEsc: ctx.MASCARA.mEsc, cEsc: ctx.MASCARA.cEsc, mEnt: ctx.MASCARA.mEnt, cEnt: ctx.MASCARA.cEnt }, glsl: ctx.MASC_GLSL },
       luzFoto: 1 / ctx.renderer.toneMappingExposure, folhagem: { ganho: 1.55, sat: .78 }, semTampa: true,          // a luz que veio na foto não passa pelo sol daqui: compensa a exposição do visor
+      pneu: [des.x - 3.2, des.z - .5, 17, 0],               // rasto de pneu: do portão de veículos da escola para dentro do pátio (x, z, comprimento)
       casas: ctx.casas, rua: ctx.rua && ((x, z) => ctx.rua(x + des.x, -(z + des.z))),       // sem foto: fachada desenhada (casas.js)
       camadas: ['edificacoes', 'muros', 'terreno', 'terreno_escola', 'corte_projeto', 'fundo', 'mata', 'arvores_lote', 'arvores', 'fundo_arvores', 'postes', 'fios'].concat(ctx.Q_ALTA ? ['fundo_mata'] : []),   // os eucaliptos do fundo (estimados) só no modo Alta
       invalidar: () => ctx.invalidar(2), aoEtapa: () => { ctx.invalidarSombra(); ctx.invalidar(3); }, aquecer: t => ctx.renderer.initTexture(t),
