@@ -120,6 +120,12 @@ function vestir(m, U, o = {}) {
             vec3 c = diffuseColor.rgb; float pk = smoothstep(.62, .92, c.b / max(c.g, .002)) * smoothstep(1.02, 1.1, c.r / max(c.g, .002)); c.g = mix(c.g, max(c.g, c.r * .74 + c.b * .26), pk); c.b = min(c.b, mix(c.g * 1.05, c.g * .86, pk));
             float viv = smoothstep(1.7, 3.2, c.r / max(c.b, .003)) * smoothstep(1.2, 1.7, c.r / max(c.g, .003)); c = mix(c, vec3(dot(c, vec3(.2126,.7152,.0722))) * vec3(1.45, .95, .62), viv * .6); diffuseColor.rgb = c;
           }
+          #if defined(USE_MAP) && !defined(REPETE)
+          {                                                            // a mancha esbranquiçada (sol entre as folhas, no dia da foto) e a sombra que veio pintada nela: volta para o meio, sem virar chapado
+            vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.2126, .7152, .0722)) + .002, m = dot(diffuse * textureLod(map, vMapUv, 3.6).rgb * pow(vCorE.rgb, vec3(2.2)), vec3(.2126, .7152, .0722)) * uGanho + .002, nat = smoothstep(.55, .85, nG.y);
+            float al = m > .115 ? .115 * pow(m / .115, .30) : m < .070 ? .070 * pow(m / .070, .45) : m; c *= mix(1., al / m, nat * .9); float cz = smoothstep(.22, .06, (max(c.r, c.g) - c.b) / max(max(c.r, c.g), .002)) * smoothstep(.075, .125, m); c = mix(c, dot(c, vec3(.2126, .7152, .0722)) * vec3(1.22, .99, .66), cz * nat * .75); diffuseColor.rgb = c;
+          }
+          #endif
           vec4 pG = uPiso;
           if (pG.x < 0.) {
             vec3 c = diffuseColor.rgb;
@@ -143,6 +149,15 @@ function vestir(m, U, o = {}) {
         #endif
         #ifdef PAREDE
         {
+          #if defined(USE_MAP) && !defined(SEMFOTO)
+          /* DE PERTO A FOTO É UM BORRÃO, e continua sendo: aqui ela só ganha beira. Onde a vizinhança tem dois tons (vão e parede, moldura e
+             reboco) a passagem entre eles fica curta; onde é um tom só, a mancha some e quem dá o desenho é o reboco em conta. Não volta
+             nada que a imagem não tenha: o que foi borrado de propósito continua uma mancha, só que de contorno limpo. */
+          { vec2 tP = vec2(textureSize(map, 0)), eP = fwidth(vMapUv) * tP; float am = 1. - smoothstep(.45, 1.1, max(eP.x, eP.y));
+            if (am > .01) { vec3 c0 = textureLod(map, vMapUv, 0.).rgb, sP = c0, cLo = c0, cHi = c0; float l0 = dot(c0, vec3(.3, .59, .11)), lo = l0, hi = l0;
+              for (int i = 0; i < 8; i++) { float a = float(i) * .7854 + .39; vec3 q = textureLod(map, vMapUv + vec2(cos(a), sin(a)) * 2.3 / tP, 0.).rgb; float l = dot(q, vec3(.3, .59, .11)); sP += q; if (l < lo) { lo = l; cLo = q; } if (l > hi) { hi = l; cHi = q; } }
+              sP /= 9.; float ct = smoothstep(.42, .72, (hi - lo) / (hi + .03)), k = (l0 - lo) / max(hi - lo, .004); vec3 c1 = mix(mix(c0, mix(sP, textureLod(map, vMapUv, 2.6).rgb, .6), .85), mix(cLo, cHi, smoothstep(.25, .75, k)), ct * .8); diffuseColor.rgb *= mix(vec3(1.), (c1 + .004) / (c0 + .004), am); } }
+          #endif
           { vec3 c = diffuseColor.rgb; float br = c.b / max(max(c.r, c.g), .003); c.b = mix(c.b, max(c.r, c.g) * 1.02, smoothstep(1.02, 1.12, br) * (1. - smoothstep(1.7, 2.2, c.b / max(c.r, .003))) * .85);     // cinza-lilás é o céu na foto; azul de tinta fica
             float rs = smoothstep(1.15, 1.45, c.r / max(c.g, .003)) * smoothstep(.75, .95, c.b / max(c.g, .003)) * (1. - smoothstep(1.25, 1.6, c.b / max(c.g, .003))); c.b = mix(c.b, c.g * .68, rs * .8); c.r *= 1. + .06 * rs; diffuseColor.rgb = c; }
           vec3 nP = normalize(cross(dFdx(vMundo), dFdy(vMundo))); vec4 yP = texelFetch(uAlt, ivec2(int(vEl+.5) & 1023, int(vEl+.5) >> 10), 0); float dP = distance(vMundo, cameraPosition), de = 1. - smoothstep(14., 45., dP), fP = uParede;
@@ -157,6 +172,8 @@ function vestir(m, U, o = {}) {
           if (abs(nP.y) < .35) {                                      // parede: reboco, encardido que escorre do beiral, respingo de chuva junto do chão
             float u = dot(vMundo.xz, normalize(vec2(-nP.z, nP.x))), h = vMundo.y - yP.x, a = yP.y - vMundo.y, H = yP.y - yP.x;
             float gP = (ru(vec2(u, vMundo.y) * 23.) - .5) * .13 * de + (ru(vec2(u * 1.1, vMundo.y * .8)) - .5) * .13, es = smoothstep(.45, .85, ru(vec2(u * 3.4, vMundo.y * .22 + 3.))) * smoothstep(2.6, .1, a);
+            { vec2 qP = vec2(u, vMundo.y); float g1 = ru(qP * 58.), g2 = ru(qP * 58. + vec2(.35, .45)), pt = 1. - smoothstep(5., 16., dP); diffuseColor.rgb *= 1. + fP * pt * ((g2 - g1) * .34 + (ru(qP * 7.) - .5) * .10);      // chapisco: cada grão com um lado de luz
+              diffuseColor.rgb *= 1. - .30 * fP * smoothstep(.10, .0, h) * (.6 + .4 * ru(vec2(u * 6., 2.))); }
             float pe = smoothstep(.85, .05, h + (ru(vec2(u * 2.3, 1.)) - .5) * .5);
             diffuseColor.rgb *= 1. + fP * gP; if (H > 1.4) { diffuseColor.rgb *= 1. - fP * (.24 * es + .2 * smoothstep(.45, .0, a)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.66, .60, .52), pe * fP * .8); }
           } else {                                                    // telhado: a onda da telha desce a água, com fiadas; vermelho é cerâmica, cinza é fibrocimento ou metal; plano é laje
@@ -195,7 +212,7 @@ function vestir(m, U, o = {}) {
   };
   if (o.casa) m.defines = { ...m.defines, SEMFOTO: o.casa };
   if (o.folha) m.defines = { ...m.defines, FOLHA: 1 }; if (o.casca) m.defines = { ...m.defines, CASCA: 1 }; if (o.mato || o.miolo) m.defines = { ...m.defines, MATO: 1 }; if (o.paredeK) m.defines = { ...m.defines, PAREDE: 1 }; if (o.carta) m.defines = { ...m.defines, CARTA: 1 }; if (o.pisoV) m.defines = { ...m.defines, PISO: 1 }; if (o.tipo === 'repete') m.defines = { ...m.defines, REPETE: 1 };
-  m.customProgramCacheKey = () => 'entorno-real-7' + (m.map ? 'f' : '');
+  m.customProgramCacheKey = () => 'entorno-real-8' + (m.map ? 'f' : '');
   return m;
 }
 
@@ -371,7 +388,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
     const m = new THREE.MeshStandardMaterial({ color: d.cor, roughness: d.rug, metalness: d.metal, side: d.duplo ? THREE.DoubleSide : THREE.FrontSide, alphaTest: d.recorte || 0, shadowSide: d.duplo ? THREE.DoubleSide : THREE.FrontSide });
     if (d.recorte) { m.alphaToCoverage = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; m.forceSinglePass = true; m.side = THREE.DoubleSide; }
     if (d.im) { m.map = tex[d.im] || prev[d.im] || null; if (!m.map && man.imagens[d.im].cor) m.color.multiply(new THREE.Color(man.imagens[d.im].cor)); } if (d.decalque) { m.polygonOffset = true; m.polygonOffsetFactor = -d.decalque; m.polygonOffsetUnits = -d.decalque * 2; }
-    vestir(m, U, { ...d, ...(d.recorte && opcoes.folhagem), assada: 0, folha: !!d.recorte, carta: leve && !!d.recorte, entra, mascara: opcoes.mascara, pisoV: opcoes.detalheChao && PISOS[d.piso], paredeK: /^(casa|esc)_/.test(id) ? { value: d.im && m.map ? .4 : d.im || id === 'casa_neutra' ? 1 : .55 } : null, casa: semFoto() && opcoes.casas && /^(casa|esc)_/.test(id) ? (/_cor$/.test(id) ? 3 : /^esc/.test(id) ? 2 : 1) : 0, glslCasa: opcoes.casas?.GLSL_CASA }); if (!entra) { lixo.push(m); mats[id] = m; } return m;
+    vestir(m, U, { ...d, ...(d.recorte && opcoes.folhagem), assada: 0, folha: !!d.recorte, carta: leve && !!d.recorte, entra, mascara: opcoes.mascara, pisoV: opcoes.detalheChao && PISOS[d.piso], paredeK: /^(casa|esc)_/.test(id) ? { value: d.im && m.map ? .75 : d.im || id === 'casa_neutra' ? 1 : .55 } : null, casa: semFoto() && opcoes.casas && /^(casa|esc)_/.test(id) ? (/_cor$/.test(id) ? 3 : /^esc/.test(id) ? 2 : 1) : 0, glslCasa: opcoes.casas?.GLSL_CASA }); if (!entra) { lixo.push(m); mats[id] = m; } return m;
   };
   // Junta blocos: materiais só de cor com o mesmo lado viram um; grupo pequeno vira uma malha só, grupo grande fica por célula (corte pelo enquadramento)
   const gemeo = {}, igual = (id, av) => { const { rug, im, assada, ...d } = man.materiais[id]; if (d.tipo !== 'cor' && !junta) return id; const k = JSON.stringify([im, d.cor, d.metal, d.macro, !!d.duplo, d.recorte, d.decalque, d.projeta !== false, d.ganho || 1, d.sat ?? 1, d.piso, d.tipo, av && d.tipo === 'cor']); return gemeo[k] ??= id; };
@@ -566,7 +583,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   const dono = i => regs.find(r => r.api && i >= r.de && i < r.de + r.api.elementos.length);
   const api = {
     manifesto: man, elementos: man.elementos, camadas,
-    get tudoPronto() { return pronto; }, continuar() { if (estado === 'voo') pedeVoo(); return pronto = resto(); }, pesos: total,
+    get semFoto() { return semFoto(); }, get tudoPronto() { return pronto; }, continuar() { if (estado === 'voo') pedeVoo(); return pronto = resto(); }, pesos: total,
     detalheChao(k) { U.uGraoK.value = +k; for (const r of regs) r.api?.detalheChao(k); invalidar(); },              // 0 desliga, 1 normal (só com a opção detalheChao)
     pintar(liga) { U.uPinta.value = liga ? 1 : 0; for (const r of regs) r.api?.pintar(liga); invalidar(); },
     escolher(el) { escolhido = typeof el === 'string' ? id.get(el) ?? -1 : el ?? -1; for (const r of regs) if (r.api) r.api.escolher(dono(escolhido) === r ? escolhido - r.de : -1); aplica(); return man.elementos[escolhido] || null; },   // o escolhido aparece mesmo se o estado o esconde
@@ -599,6 +616,18 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
       for (const g of regs) if (g.api) { const x = g.api.tocar(raio, camera, tela); if (x && (!r || x.dist < r.dist)) r = { ...x, el: x.el + g.de }; }
       return r;
     },
+    /* onde o capim nasce no chão medido, e de que cor: a própria imagem do chão diz (verde tem mato; barro, laje e calçada não).
+       Chão de textura só vale se o piso dele é grama. Devolve de 7 em 7: x, y, z (mundo), altura, cor */
+    pontosDeCapim(mancha, dens = 1.1) {
+      const S = [], r = sorte(17), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), fotos = new Map(), lin = v => (v / 255) ** 2.2;
+      const foto = t => { const im = t?.image; if (!im) return null; if (!fotos.has(t)) { const w = Math.min(512, im.width), h = Math.min(512, im.height), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); fotos.set(t, { w, h, d: g.getImageData(0, 0, w, h).data }); } return fotos.get(t); };
+      for (const E of estat) { const I = E.m.userData.chao, M = man.materiais[E.m.userData.material]; if (!I || !M || M.recorte || !(M.piso === 'grama' || M.tipo === 'foto')) continue; const g = E.m.geometry.attributes, P = g.position, f = M.tipo === 'foto' ? foto(E.m.material.map) : null, ass = M.assada || 0; E.m.updateMatrix();
+        for (let t = 0; t < I.length; t += 3) { A.fromBufferAttribute(P, I[t]).applyMatrix4(E.m.matrix); B.fromBufferAttribute(P, I[t + 1]).applyMatrix4(E.m.matrix); C.fromBufferAttribute(P, I[t + 2]).applyMatrix4(E.m.matrix); const ar = Math.abs((B.x - A.x) * (C.z - A.z) - (B.z - A.z) * (C.x - A.x)) / 2, n = Math.floor(ar * dens + r());
+          for (let k = 0; k < n && S.length < 210000; k++) { let u = r(), v = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const w = 1 - u - v, x = A.x * w + B.x * u + C.x * v, z = A.z * w + B.z * u + C.z * v, m = mancha(x * .55, z * .55), q = r(), J = [0, 1, 2].map(j => I[t + j]), mi = (a, c) => a.getComponent(J[0], c) * w + a.getComponent(J[1], c) * u + a.getComponent(J[2], c) * v; let c = [0, 1, 2].map(j => mi(g.aCor, j) ** 2.2);
+            if (f) { const px = Math.min(f.w - 1, mi(g.uv, 0) * f.w | 0), py = Math.min(f.h - 1, (1 - mi(g.uv, 1)) * f.h | 0), o = (py * f.w + px) * 4; c = c.map((s, j) => s * lin(f.d[o + j])); } else if (M.piso === 'grama' && E.m.material.map) c = c.map((s, j) => s * [.105, .125, .045][j]);
+            const l = c[0] * .2126 + c[1] * .7152 + c[2] * .0722 + .004, verde = M.piso === 'grama' ? 1 : Math.max(0, Math.min(1, (c[1] - Math.max(c[0] * .97, c[2] * 1.05)) / l * 6 + .1)); if (q > verde * Math.max(0, m * 1.7 - .55)) continue;
+            const e = Math.max(.045, Math.min(.11, l)) / l * .5, mv = [.085, .105, .036]; S.push(x + DES.x, A.y * w + B.y * u + C.y * v + DES.y - .01, z + DES.z, .10 + .26 * r() * m, ...c.map((s, j) => s * e + mv[j] * .5)); } } }
+      return new Float32Array(S); },
     contagem() { const c = {}; for (const e of man.elementos) c[e.sit] = (c[e.sit] || 0) + 1; return c; },
     dispor() { morto = true; for (const r of regs) r.api?.dispor(); for (const m of fanta) { m.geometry.dispose(); m.material.dispose(); } grupo.removeFromParent(); for (const x of lixo) x.dispose(); }
   };
@@ -665,10 +694,32 @@ async function abrirModulo(ctx) {
   med.antesDaObra = antes; antes(!!med.escolaAntes);
   // parte do chão medido só chega na segunda etapa: a planta dele é refeita, senão o terreno do modelo fica por cima (a cunha laranja atrás da escola)
   api.tudoPronto.then(() => { if (solto) return; volta(); volta = cobre(g, ctx, des); ctx.invalidarSombra(); ctx.invalidar(3); }, () => {});
+  /* VÃOS com moldura de verdade, onde a parede se vê da calçada e a foto só dá uma mancha. Posição e tamanho saíram da própria parede
+     retificada; o desenho (folha, quadro, peitoril) é o comum, sem nada que a imagem não sugira. Origem = canto de baixo da parede,
+     u = para a direita de quem olha. Vão: [tipo, u, v, largura, altura] */
+  const VAOS = [{ o: [-59.468, 6.38, 63.987], u: [-.9359, -.35227], cor: 0xd9c3c1, madeira: 0x6b4a33, lista: [['porta', .66, 1.24, 1.24, 1.76], ['janela', 2.62, 1.72, 2.40, 1.18]] }];
+  const vaos = (() => {
+    const P = [], N = [], C = [], c = new THREE.Color();
+    for (const w of VAOS) { const [ux, uz] = w.u, nx = -uz, nz = ux, ex = (cor, k, u, v, L, H, f0, f1) => { c.set(cor).multiplyScalar(k); const pt = (a, b, e) => [w.o[0] + ux * a + nx * e, w.o[1] + b, w.o[2] + uz * a + nz * e], q = (A, B, D, E, n) => { for (const t of [A, B, D, A, D, E]) { P.push(...t); N.push(...n); C.push(c.r, c.g, c.b); } }, a = u + L, b = v + H;
+        q(pt(u, v, f1), pt(a, v, f1), pt(a, b, f1), pt(u, b, f1), [nx, 0, nz]); q(pt(u, b, f1), pt(a, b, f1), pt(a, b, f0), pt(u, b, f0), [0, 1, 0]); q(pt(u, v, f0), pt(a, v, f0), pt(a, v, f1), pt(u, v, f1), [0, -1, 0]); q(pt(u, v, f0), pt(u, v, f1), pt(u, b, f1), pt(u, b, f0), [-ux, 0, -uz]); q(pt(a, v, f1), pt(a, v, f0), pt(a, b, f0), pt(a, b, f1), [ux, 0, uz]); };
+      for (const [tipo, u, v, L, H] of w.lista) { const j = tipo === 'janela', m = w.madeira, fl = j ? L * .27 : 0, a = u + fl, l = L - 2 * fl, e = .07;
+        ex(0x14110f, 1, a, v, l, H, 0, .012);                                                                             // o escuro de dentro
+        ex(m, 1.1, a - e, v, e, H + e, 0, .06); ex(m, 1.1, a + l, v, e, H + e, 0, .06); ex(m, 1.1, a, v + H, l, e, 0, .06);  // quadro
+        if (j) { ex(m, .9, a + l / 2 - .02, v, .04, H, 0, .035); ex(w.cor, 1, a - .12, v - .08, l + .24, .08, 0, .13);     // montante e peitoril
+          for (const x of [u, a + l + e]) { ex(m, .8, x, v, fl - e, H, 0, .035); for (let k = 0; k < 7; k++) ex(m, 1.05, x + .06, v + .07 + k * (H - .1) / 7, fl - e - .12, (H - .1) / 7 - .035, .035, .05); } }   // folha aberta, de réguas
+        else { ex(m, .8, a, v, l * .52, H, 0, .03); for (let k = 0; k < 3; k++) ex(m, 1., a + .08, v + .10 + k * (H - .1) / 3, l * .52 - .16, (H - .1) / 3 - .10, .03, .045); ex(0x8d877d, 1, a - .1, v - .10, l + .2, .10, 0, .22); } } }   // meia folha e soleira
+    const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); ge.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    const m = new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide })); m.name = 'vaos'; m.receiveShadow = true; m.raycast = () => {}; const v = () => { m.visible = !api.semFoto; ctx.invalidar(2); }; v(); api.tudoPronto.then(v, v); g.add(m); return m;   // sem foto a fachada é desenhada pelo casas.js, com os vãos dele
+  })();
+  /* capim: o do visor nasce no terreno do modelo, que aqui não existe; o daqui nasce no verde do próprio chão medido */
+  const capim = await import(new URL('./capim.js' + ctx.versao, import.meta.url).href).catch(() => null), soltaTufos = capim?.afasta(ctx, (x, y, z) => { const c = volta.chao(x, z); return c; }); let mato = null;
+  const daEscola = (x, z) => { const i = ctx.MASCARA.mEsc.value.image, c = ctx.MASCARA.cEsc.value, u = (x - c.x) / c.z, v = (c.y - z) / c.w; return i.width > 1 && u > 0 && v > 0 && u < 1 && v < 1 && i.data[Math.floor(v * i.height) * i.width + Math.floor(u * i.width)] > 127; };
+  if (capim) api.tudoPronto.then(() => { if (solto) return; const L = api.pontosDeCapim(capim.mancha); mato = capim.criar({ THREE, alta: ctx.alta, invalidar: ctx.invalidar }, L, { emissao: .45, vale: k => !daEscola(L[k * 7], L[k * 7 + 2]) }); mato.grupo.position.copy(des).negate(); mato.grupo.updateMatrix(); g.add(mato.grupo); g.updateMatrixWorld(true); api.capim = mato; ctx.invalidar(3); }, () => {});
+  let escAntes = null;
   return {
-    passo() { const mudou = api.detalhe(ctx.camera); if (api.chegou) api.chegou(ctx.camera); if (api.aproxima) api.aproxima(ctx.camera); return !!mudou; },
+    passo() { if (capim) { capim.passo(ctx); if (mato) { mato.passo(ctx.camera); if (ctx.MASCARA.mEsc.value !== escAntes) { escAntes = ctx.MASCARA.mEsc.value; mato.refaz(); } } } const mudou = api.detalhe(ctx.camera); if (api.chegou) api.chegou(ctx.camera); if (api.aproxima) api.aproxima(ctx.camera); return !!mudou; },
     tocar(raio, camera, tela) { const h = api.tocar(raio, camera, tela); return h && { ...h, info: h.info || ficha(api.elementos[h.el]) }; },
-    descartar() { solto = true; delete med.antesDaObra; volta(); api.dispor(); },
+    descartar() { solto = true; soltaTufos?.(); mato?.dispor(); vaos.removeFromParent(); vaos.geometry.dispose(); vaos.material.dispose(); delete med.antesDaObra; volta(); api.dispor(); },
   };
 }
 const SUPOSTOS = ['FU-R', 'FU-M', 'FU-B'];
@@ -702,7 +753,7 @@ function cobre(g, ctx, des) {
       for (let i = 0; i < n; i += 3) { let q = 0; const k = [0, 1, 2].map(j => I ? I.getX(i + j) : i + j); for (const j of k) { w.fromBufferAttribute(P, j).applyMatrix4(o.matrixWorld); if (tem(w.x, w.z)) q++; } if (q < 2) S.push(...k); else saiu = true; }
       if (saiu) { g.setIndex(S); desfaz.push(() => g.setIndex(I)); }
     });
-    return () => desfaz.forEach(f => f());
+    return Object.assign(() => desfaz.forEach(f => f()), { chao: tem });
   }
   function ficha(e) {
     if (!e) return null; const s = { medido: 'medido nas fotos do voo', estimado: 'estimado', ilustrativo: 'ilustrativo', 'sem foto': 'sem foto', projeto: 'projeto' }[e.sit] || e.sit;

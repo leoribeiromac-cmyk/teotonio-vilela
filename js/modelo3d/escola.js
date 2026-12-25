@@ -37,7 +37,7 @@ export function planoPrevisto(CR, cen) {
   }
 
 export async function criarEscola(ctx) {
-  const { THREE, base, des, renderer, camera, invalidar, invalidarSombra, Q_ALTA, lerPacote } = ctx, V3 = THREE.Vector3;
+  const { capim, THREE, base, des, renderer, camera, invalidar, invalidarSombra, Q_ALTA, lerPacote } = ctx, V3 = THREE.Vector3;
   const grupo = new THREE.Group(); grupo.name = 'escola'; grupo.position.copy(des);
   const lixo = [], guarda = x => (lixo.push(x), x); let morto = false;
   const [J, P] = await Promise.all([fetch(base + 'index.json').then(r => { if (!r.ok) throw new Error('escola: HTTP ' + r.status); return r.json(); }), lerPacote(base + 'pronto.bin')]);
@@ -93,6 +93,16 @@ export async function criarEscola(ctx) {
     float eLin(float d, float w, float px) { float a = px * .7 + 1e-4; return (1. - smoothstep(w - a, w + a, abs(d))) * min(1., w / a); }
     const mat2 eGira = mat2(.80, .60, -.60, .80);
     float enu(vec2 p) { return eru(p) * .55 + eru(eGira * p * 2.13 + 7.7) * .28 + eru(eGira * eGira * p * 4.9 + 1.3) * .17; }`;
+  /* A SOMBRA DAQUI É A DA AVENIDA. A oclusão do lugar (luz.js, medida de cima) e a que veio com a peça falam da mesma coisa: multiplicadas,
+     mais a cor escura da terra e da grama, davam preto. Vale a mais forte das duas, com um piso, e a luz que o chão e os muros ao sol
+     devolvem para dentro do pátio (quente, e mais em quem olha para baixo ou de lado) — que nenhuma das duas conta. */
+  const SOMBRA = ao => `{ float oc = 1.;
+      #ifdef USE_FOG
+      oc = oclusaoDoLugar();
+      #endif
+      float k = max(min(oc, ${ao}), .0) * .55 + .45; k *= .80 + .20 * ${ao}; reflectedLight.indirectDiffuse *= k; reflectedLight.indirectSpecular *= k * min(oc, ${ao});
+      vec3 cV = diffuseColor.rgb; float lV = dot(cV, vec3(.2126, .7152, .0722)), cima = (vec4(normal, 0.) * viewMatrix).y;
+      reflectedLight.indirectDiffuse += cV * vec3(1.06, 1., .90) * (.17 + .10 * (1. - abs(cima))) * k * (1. + 4. * smoothstep(.18, .03, lV)); }`;
   const MOVE = `attribute float aEl, aOr, aAo; uniform highp sampler2D uE; varying vec4 vEs; varying vec4 vPo; varying float vAo; varying vec3 vNo; varying float vBa;
     float mover(inout vec3 p, float el, float o) { int k = int(el + .5); vec4 e0 = texelFetch(uE, ivec2(k, 0), 0), e1 = texelFetch(uE, ivec2(k, 1), 0), e2 = texelFetch(uE, ivec2(k, 2), 0); float on = e0.x, sa = e0.y, md = e0.z; vBa = e1.x; vEs = vec4(e1.w, md > 3.5 && on < 1. ? on : 2., e2.x, e1.y); if (on <= 0. || sa >= 1.) return 0.;
       if (on < 1.) {
@@ -167,10 +177,10 @@ export async function criarEscola(ctx) {
         diffuseColor.rgb = c; rEsc = clamp(.98 - pm.z * .75, .28, 1.); mEsc = pm.z > .7 ? .65 : 0.;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rEsc;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mEsc;')
       .replace('#include <normal_fragment_maps>', '{ vec3 n = normalize(tEsc * nEsc.x + bEsc * nEsc.y + normalize(vNo)); normal = normalize((viewMatrix * vec4(n, 0.)).xyz) * faceDirection; }')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= aoE; reflectedLight.indirectSpecular *= aoE * aoE;')
+      .replace('#include <aomap_fragment>', SOMBRA('aoE'))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(.42, .19, .02) * vEs.z;');
   };
-  material.customProgramCacheKey = () => 'escola-2';
+  material.customProgramCacheKey = () => 'escola-3';
   const fundo = guarda(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }));
   fundo.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + MOVE).replace('#include <begin_vertex>', BEGIN).replace('#include <project_vertex>', PROJ); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vEs; varying vec4 vPo;').replace('#include <map_fragment>', `if (vPo.w > vEs.y || abs(vEs.x - ${im('cerquite')}) < .5) discard;`); };
   fundo.customProgramCacheKey = () => 'escola-fundo';
@@ -179,10 +189,25 @@ export async function criarEscola(ctx) {
   function malha(M, nome) {
     const g = guarda(new THREE.BufferGeometry()), n = new Int8Array(M.nv * 3), N = new Int8Array(M.n.buffer, M.n.byteOffset, M.n.length), o = new Uint16Array(M.nv);
     for (let i = 0; i < M.nv; i++) { for (let c = 0; c < 3; c++) n[i * 3 + c] = N[c * M.nv + i]; o[i] = M.o0[i] | M.o1[i] << 8; }
-    g.setAttribute('position', new THREE.BufferAttribute(M.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); g.setAttribute('aEl', new THREE.BufferAttribute(M.el, 1)); g.setAttribute('aOr', new THREE.BufferAttribute(o, 1, true)); g.setAttribute('aAo', new THREE.BufferAttribute(M.ao, 1, true)); g.setIndex(new THREE.BufferAttribute(M.i, 1)); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, material); m.name = nome; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = fundo; grupo.add(m); pecas.push(m); return m;
+    g.setAttribute('position', new THREE.BufferAttribute(M.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); g.setAttribute('aEl', new THREE.BufferAttribute(M.el, 1)); g.setAttribute('aOr', new THREE.BufferAttribute(o, 1, true)); g.setAttribute('aAo', new THREE.BufferAttribute(M.ao, 1, true)); g.setIndex(new THREE.BufferAttribute(M.i.slice(), 1)); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, material); m.userData.dentro = porPeca(M); m.name = nome; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = fundo; grupo.add(m); pecas.push(m); return m;
   }
   malha(P.malha, 'escola_pronta');
+  /* O QUE NÃO APARECE NÃO VAI PARA A PLACA: os triângulos ficam em ordem de peça (os da malha já vêm assim) e o índice leva só as que
+     existem no dia; de cada uma, o que ficou debaixo da terra pronta sai enquanto há terra em cima. Com a seção cortada vai tudo. */
+  function porPeca(M) { const L = []; for (let i = 0; i < M.i.length; i += 3) { const k = M.el[M.i[i]]; if (!L.length || L.at(-1).k !== k) L.push({ k, a: i, b: i }); L.at(-1).b = i + 3; } return { L, I: M.i, P: M.p, ch: '' }; }
+  function enterra(D) {   // uma vez, com o chão da obra pronta: cada peça fica com a parte à vista na frente e a enterrada atrás
+    const { L, I, P } = D, q = new Float32Array(3), so = (a, b, c) => { const n = Math.min(12, Math.ceil(Math.max(Math.hypot(P[a] - P[b], P[a + 2] - P[b + 2]), Math.hypot(P[a] - P[c], P[a + 2] - P[c + 2]), Math.hypot(P[b] - P[c], P[b + 2] - P[c + 2])) / .3) || 1);
+      for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { for (let j = 0; j < 3; j++) q[j] = (P[a + j] * (n - u - v) + P[b + j] * u + P[c + j] * v) / n; if (!sob(q[0], q[1], q[2], altFim)) return false; } return true; };
+    for (const e of L) { const f = [], d = []; for (let i = e.a; i < e.b; i += 3) (so(I[i] * 3, I[i + 1] * 3, I[i + 2] * 3) ? d : f).push(I[i], I[i + 1], I[i + 2]); I.set(f, e.a); I.set(d, e.m = e.a + f.length); const T = [...new Set(d)], p = Math.max(1, Math.ceil(T.length / 60)); e.prova = T.filter((_, i) => i % p === 0).map(i => i * 3); }
+  }
+  const sob = (x, y, z, A = alt) => { const c = Math.floor((x - T.x) / T.passo), r = Math.floor((T.z - z) / T.passo), i = r * W + c; return c >= 0 && r >= 0 && c < W - 1 && r < T.h - 1 && Q[i] && y < Math.min(A[i], A[i + 1], A[i + W], A[i + W + 1]) - .03; };
+  let inteira = false, altFim = null;
+  function recorta() {
+    for (const m of pecas) { const D = m.userData.dentro; if (!D.feito) { D.feito = true; enterra(D); }
+      const usa = D.L.map(e => { const on = aE[e.k * 4], of = aE[e.k * 4 + 1]; return !(on > 0) || of >= 1 ? 0 : inteira || e.m === e.b || !e.prova.every(i => sob(D.P[i], D.P[i + 1], D.P[i + 2])) ? 2 : 1; }), ch = usa.join(''); if (ch === D.ch) continue; D.ch = ch;
+      const ix = m.geometry.index; let n = 0; D.L.forEach((e, k) => { if (!usa[k]) return; const s = D.I.subarray(e.a, usa[k] === 1 ? e.m : e.b); ix.array.set(s, n); n += s.length; }); ix.needsUpdate = true; m.geometry.setDrawRange(0, n); m.visible = n > 0; }
+  }
 
   /* ---------- o chão: só a área que a obra da escola mexe ---------- */
   const T = P.chao, W = T.w, NC = W * T.h, alt = new Float32Array(NC), pesos = new Uint8Array(NC * 4), solta = new Float32Array(NC * 2), X = new Float32Array(NC);
@@ -214,6 +239,7 @@ export async function criarEscola(ctx) {
   const lo = {}, hi = {}; for (const f of [5, 6]) { lo[f] = new Float32Array(T.h).fill(1e9); hi[f] = new Float32Array(T.h).fill(-1e9); for (let i = 0; i < NC; i++) if (T.fa[i] === f && CA[i] && T.h2[i] > H1[i]) { const r = i / W | 0; for (let k = Math.max(0, r - 6); k <= Math.min(T.h - 1, r + 6); k++) { lo[f][k] = Math.min(lo[f][k], H1[i]); hi[f][k] = Math.max(hi[f][k], T.h2[i]); } } }
   const chaoG = guarda(new THREE.BufferGeometry()), pos = new Float32Array(NC * 3); for (let i = 0; i < NC; i++) { pos[i * 3] = X[i]; pos[i * 3 + 2] = T.z - (i / W | 0) * T.passo; }
   const dentro = i => zona[i] | zona[i + 1] | zona[i + W] | zona[i + W + 1], naRua = i => [i + 1, i + W + 1].every(j => rua(j) && j % W < beira[j / W | 0]), Q = new Uint8Array(NC); { const I = []; for (let i = 0; i < NC; i++) if (quadro(i) && dentro(i)) { Q[i] = 1; if (naRua(i)) continue; const a = i, b = i + 1, c = i + W, d = c + 1; I.push(a, b, c, b, d, c); } chaoG.setIndex(I); }
+  const iTodo = chaoG.index; let iPronto = null;
   chaoG.setAttribute('position', new THREE.BufferAttribute(pos, 3)); chaoG.setAttribute('aS', new THREE.BufferAttribute(pesos, 4, true)); chaoG.setAttribute('aH', new THREE.BufferAttribute(solta, 2));
   // onde este chão manda, o terreno do modelo e o do entorno não desenham (máscara lida no fragmento)
   const imagem = (d, f) => { const x = guarda(new THREE.DataTexture(d, W, T.h, THREE.RedFormat, THREE.UnsignedByteType)); x.unpackAlignment = 1; x.minFilter = x.magFilter = f; x.needsUpdate = true; return x; };
@@ -264,17 +290,26 @@ export async function criarEscola(ctx) {
         if (kp > 0.) { vec2 np; vec3 cp = eTri(${solo('piso', MT.piso[6])}, 1.8, 1.2, vec2(vPo.x, -vPo.z), np); c = mix(c, cp * (.88 + .24 * r), kp); nEsc = mix(nEsc, np, kp); }
         aoC = 1. - .45 * vH.y * (1. - kp); diffuseColor.rgb = c;`)
       .replace('#include <normal_fragment_maps>', '{ vec3 g = normalize(vNo), tx = xz ? vec3(0., 0., 1.) : vec3(1., 0., 0.); if (an.y > .55) tx = vec3(1., 0., 0.); tx = normalize(tx - g * dot(tx, g)); vec3 tz = cross(tx, g); if (an.y > .55 ? tz.z > 0. : tz.y < 0.) tz = -tz; normal = normalize((viewMatrix * vec4(normalize(g + tx * nEsc.x + tz * nEsc.y), 0.)).xyz); }')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= aoC; reflectedLight.indirectSpecular *= aoC;'); };
-  mChao.customProgramCacheKey = () => 'escola-chao-2';
+      .replace('#include <aomap_fragment>', SOMBRA('aoC')); };
+  mChao.customProgramCacheKey = () => 'escola-chao-3';
   const chao = new THREE.Mesh(chaoG, mChao); chao.name = 'escola_chao'; chao.receiveShadow = true; chao.castShadow = true; grupo.add(chao);
   /* o chão medido do entorno fica mais alto (ou mais baixo) que o do projeto: na borda, o barranco que fecha o degrau. Cotas do entorno em
      `encosto`, medidas por ferramentas/modelo3d-encosto.mjs */
-  if (J.encosto) { const Y = new Map(J.encosto.i.map((i, k) => [i, J.encosto.y[k] / 100])), p = [], c = [], q = (x, r) => x >= 0 && r >= 0 && x < W && r < T.h && Q[r * W + x], G = MT.grama[6], B = SOLO.aterro;
+  if (J.encosto) { const Y = new Map(J.encosto.i.map((i, k) => [i, J.encosto.y[k] / 100])), p = [], c = [], n = [], q = (x, r) => x >= 0 && r >= 0 && x < W && r < T.h && Q[r * W + x];
     const face = (a, b) => { if (!Y.has(a) || !Y.has(b)) return; const v = [a, b].map(i => { const f = T.cobre[i] ? T.piso[i] : T.h2[i], e = Y.get(i); return [X[i], T.z - (i / W | 0) * T.passo, Math.min(f, e, H0[i], H1[i]) - .06, Math.max(f, e) + .015]; }); if (v[0][3] - v[0][2] < .08 && v[1][3] - v[1][2] < .08) return;
-      const [A, D] = v; for (const [w, alto] of [[A, 0], [D, 0], [A, 1], [D, 0], [D, 1], [A, 1]]) { p.push(w[0], w[2 + alto], w[1]); const t = alto ? 1 : .72 + .12 * Math.sin(w[0] * 7 + w[1] * 5) ** 2; c.push(...G.map((g, k) => (g * t + B[k] * (1 - t)) * (alto ? .55 : .7))); } };
+      const [A, D] = v, ex = D[1] - A[1], ez = A[0] - D[0], l = Math.hypot(ex, ez) || 1; for (const [w, alto] of [[A, 0], [D, 0], [A, 1], [D, 0], [D, 1], [A, 1]]) { p.push(w[0], w[2 + alto], w[1]); c.push(0, 0, 255, alto ? 255 : 90); n.push(ex / l * .8, .6, ez / l * .8); } };
     for (let r = 0; r <= T.h - 1; r++) for (let x = 0; x < W; x++) { const i = r * W + x; if (r < T.h - 1 && !!q(x, r) !== !!q(x - 1, r)) face(i, i + W); if (x < W - 1 && !!q(x, r) !== !!q(x, r - 1)) face(i, i + 1); }
-    if (p.length) { const g = guarda(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, k) => k % 3 === 1 ? 1 : 0), 3));
-      const m = new THREE.Mesh(g, guarda(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }))); m.name = 'escola_encosto'; m.receiveShadow = true; grupo.add(m); } }
+    if (p.length) { const g = guarda(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aS', new THREE.BufferAttribute(new Uint8Array(c), 4, true)); g.setAttribute('aH', new THREE.Float32BufferAttribute(p.flatMap((v, k) => k % 3 === 1 ? [v, .25] : []), 2));
+      const m = new THREE.Mesh(g, mChao); m.name = 'escola_encosto'; m.receiveShadow = true; grupo.add(m); } }
+  /* com a obra pronta, o chão plano não precisa de um quadro a cada 25 cm: blocos que são um plano só (2 mm) e do mesmo piso viram um quadro */
+  function chaoEnxuto() {
+    const I = [], leva = new Uint8Array(NC); for (let k = 0; k < iTodo.count; k += 6) leva[iTodo.array[k]] = 1;
+    const plano = (c0, r0, n) => { const o = r0 * W + c0, A = alt[o], B = alt[o + n], C = alt[o + n * W], D = alt[o + n * W + n], S = [0, 1, 2, 3].map(j => pesos[o * 4 + j]), h = [o, o + n, o + n * W, o + n * W + n].map(i => solta[i * 2]);
+      for (let r = 0; r <= n; r++) for (let c = 0; c <= n; c++) { const i = o + r * W + c, u = c / n, v = r / n, bi = (a, b, d, e) => u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v); if (r < n && c < n && !leva[i]) return false;
+        if (Math.abs(bi(A, B, C, D) - alt[i]) > .002 || Math.abs(bi(...h) - solta[i * 2]) > .05 || solta[i * 2 + 1] > .06 || S.some((s, j) => pesos[i * 4 + j] !== s) || Math.abs(X[i] - (X[o] + (X[o + n] - X[o]) * u)) > .002) return false; } return true; };
+    for (const n of [8, 4, 2, 1]) for (let r = 0; r + n < T.h; r += n) for (let c = 0; c + n < W; c += n) { const o = r * W + c; if (!leva[o] || n > 1 && !plano(c, r, n)) continue; I.push(o, o + n, o + n * W, o + n, o + n * W + n, o + n * W); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) leva[o + y * W + x] = 0; }
+    return new THREE.BufferAttribute(new Uint32Array(I), 1);
+  }
   const viz = new Int32Array(NC).fill(-1); for (let i = W; i < NC - W; i++) if (!T.cobre[i]) viz[i] = [i - 1, i - W, i - W - 1, i + 1, i + W, i - 2].find(j => T.cobre[j]) ?? -1;
   const WD = .35, CAPA = .30, meia = THREE.DataUtils.toHalfFloat;
   function terra() {
@@ -294,7 +329,7 @@ export async function criarEscola(ctx) {
     }
     for (let i = 0; i < NC; i++) if (zona[i] && !T.cobre[i]) semPasseio[i] = viz[i] < 0 ? 255 : semPasseio[viz[i]];   // o tátil da rampa que saiu do modelo (a da escola tem o seu) some sempre; a beira do passeio acompanha a vizinha
     for (let i = 0; i < NC; i++) { const c = i % W, r = i / W | 0; let m = 0; if (zona[i] && c > 3 && r > 3 && c < W - 4 && r < T.h - 4) m = Math.max(alt[i - 1], alt[i + 1], alt[i - W], alt[i + W], alt[i - 3], alt[i + 3], alt[i - 3 * W], alt[i + 3 * W]) - alt[i]; solta[i * 2] = fixo(i) ? alt[i] + .16 : H0[i]; solta[i * 2 + 1] = lim(m * 1.1 - .15); }   // pé do corte: sombra, torrão e umidade
-    chaoG.attributes.position.needsUpdate = chaoG.attributes.aS.needsUpdate = chaoG.attributes.aH.needsUpdate = tPas.needsUpdate = tAlt.needsUpdate = true; chaoG.computeVertexNormals(); chaoG.computeBoundingSphere();
+    chaoG.attributes.position.needsUpdate = chaoG.attributes.aS.needsUpdate = chaoG.attributes.aH.needsUpdate = tPas.needsUpdate = tAlt.needsUpdate = true; chaoG.setIndex(iTodo); chaoG.computeVertexNormals(); if (t == null && !inteira) chaoG.setIndex(iPronto ??= chaoEnxuto()); chaoG.computeBoundingSphere();
   }
   /* do lado da pista não há passeio para esconder: ali a máscara repete a da beira, para a guia sair inteira, até a face dela */
   const semPasseioDaLinha = (r, Pj) => { const i = r * W + Math.max(0, beira[r]) + 1, p = lim((Pj[fp[i] || 7] - T.ph[i] / 255 * (1 - WD)) / WD); return zona[i] && T.cobre[i] && p < 1 ? 1 : 0; };
@@ -302,8 +337,8 @@ export async function criarEscola(ctx) {
   /* ---------- a obra: o que só existe durante a construção ---------- */
   let obra = null, barras = [];
   function trazObra() {
-    return obra ??= Promise.all([lerPacote(base + 'obra.bin'), lerPacote(base + 'ferro.bin')]).then(([O, B]) => { if (morto) return; foraDaPista(O.malha); malha(O.malha, 'escola_obra');
-      const cil = guarda(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true)), mB = guarda(new THREE.MeshStandardMaterial({ color: new THREE.Color(.20, .13, .095), roughness: .75, metalness: .25 }));
+    return obra ??= Promise.all([lerPacote(base + 'obra.bin'), lerPacote(base + 'ferro.bin')]).then(([O, B]) => { if (morto) return; foraDaPista(O.malha); malha(O.malha, 'escola_obra'); recorta();
+      const cil = guarda(new THREE.CylinderGeometry(1, 1, 1, Q_ALTA ? 5 : 3, 1, true)), mB = guarda(new THREE.MeshStandardMaterial({ color: new THREE.Color(.20, .13, .095), roughness: .75, metalness: .25 }));
       mB.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 iA, iB; attribute float iO; attribute vec2 iE;\n${MOVE.replace('attribute float aEl, aOr, aAo;', '')}`)
         .replace('#include <beginnormal_vertex>', 'vec3 ei = normalize(iB - iA), la = normalize(cross(ei, abs(ei.y) < .9 ? vec3(0., 1., 0.) : vec3(1., 0., 0.))), lb = cross(ei, la); vec3 objectNormal = la * normal.x + lb * normal.z;')
         .replace('#include <begin_vertex>', 'float ra = max(iE.y, distance(cameraPosition, (modelMatrix * vec4(iA, 1.)).xyz) * .00045); vec3 transformed = mix(iA, iB, position.y + .5) + objectNormal * ra; float viva = mover(transformed, iE.x, iO);').replace('#include <project_vertex>', PROJ); };
@@ -314,14 +349,26 @@ export async function criarEscola(ctx) {
   }
   // o entorno medido tem os muros de antes da obra (com as pinturas): ficam de pé até a demolição do cronograma e não existem na obra pronta
   const med = ctx.grupo.med.userData, antesDaDemolicao = sim => { if (!!med.escolaAntes === sim) return; med.escolaAntes = sim; if (med.antesDaObra) med.antesDaObra(sim); };
+  let feito = false;
   function aplica() {
     antesDaDemolicao(t != null && t <= pl.B.A09.es);
     J.elems.forEach((e, k) => { const a = k * 4, on = naPista.has(k) ? 0 : t == null ? (e.p === 'pronto' ? 1 : 0) : e.on ? prog(e.on) : 1, of = e.off ? (t == null ? 1 : prog(e.off)) : 0; aE[a] = on; aE[a + 1] = of; aE[(512 + k) * 4] = t != null && ((on > 0 && on < 1) || (of > 0 && of < 1)) ? .22 : 0; }); tE.needsUpdate = true; U.uObra.value = t == null ? 0 : 1;
     for (const m of barras) { const e = J.elems[m.userData.k], c = e.conc != null ? ID[e.conc] : -1; m.visible = t != null && aE[m.userData.k * 4] > 0 && !(c >= 0 && aE[c * 4] >= 1); }
-    const o = pecas.find(m => m.name === 'escola_obra'); if (o) o.visible = t != null;
-    terra(); invalidarSombra(); invalidar(3);
+    terra(); if (t == null) altFim ??= alt.slice(); recorta(); if (feito) mato?.refaz(); invalidarSombra(); invalidar(3);
+  }
+  /* capim: touceira no pé do muro, na beira do piso e no canto; no meio do gramado, só mancha rala e baixa. Nada nasce em piso, brita ou talude cortado */
+  function pontosDeCapim() {
+    const obst = new Uint8Array(NC), q = new Float32Array(3), M = P.malha, casa = (x, z) => { const c = Math.round((x - T.x) / T.passo), r = Math.round((T.z - z) / T.passo); return c > 1 && r > 1 && c < W - 2 && r < T.h - 2 ? r * W + c : -1; };
+    for (let i = 0; i < M.i.length; i += 3) { const [a, b, c] = [M.i[i] * 3, M.i[i + 1] * 3, M.i[i + 2] * 3], n = Math.ceil(Math.max(Math.hypot(M.p[a] - M.p[b], M.p[a + 1] - M.p[b + 1], M.p[a + 2] - M.p[b + 2]), Math.hypot(M.p[a] - M.p[c], M.p[a + 1] - M.p[c + 1], M.p[a + 2] - M.p[c + 2])) / .2) || 1;
+      for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { for (let j = 0; j < 3; j++) q[j] = (M.p[a + j] * (n - u - v) + M.p[b + j] * u + M.p[c + j] * v) / n; const k = casa(q[0], q[2]); if (k >= 0 && q[1] > alt[k] - .05 && q[1] < alt[k] + .5) obst[k] = 1; } }
+    const L = [], onde = [], G = SOLO.grama; let s = 7; const r = () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9E3779B9 | 0, (s >>> 8) / 16777216), verde = i => Q[i] && !T.cobre[i] && !obst[i] && pesos[i * 4] < 9 && pesos[i * 4 + 1] < 9 && (pesos[i * 4 + 3] > 200 || pesos[i * 4 + 2] < 9 && solta[i * 2] - alt[i] < .03);
+    for (let k = W * 2; k < NC - W * 2; k++) { if (!verde(k)) continue; let muro = 0, beira = 0, fim = 0; for (const d of [1, -1, W, -W, W + 1, W - 1, 1 - W, -1 - W]) { if (obst[k + d]) muro++; if (!Q[k + d]) fim++; if (!Q[k + d] || pesos[(k + d) * 4] > 9 || Math.abs(alt[k + d] - alt[k]) > .35) beira++; }
+      for (let vez = fim ? 4 : muro || beira ? 2 : 1; vez--;) { const x = X[k] + (r() - .5) * T.passo, z = T.z - (k / W | 0) * T.passo + (r() - .5) * T.passo, m = capim.mancha(x * .9 + 40, z * .9 + 40), p = fim ? .55 + .45 * m : muro ? .22 + .8 * m : beira ? .30 + .6 * m : .05 + .9 * Math.max(0, m - .42); if (r() > p) continue;
+      const h = (muro ? .16 + .30 * r() * m + .12 * (muro > 4) : beira ? .15 + .20 * r() : .09 + .12 * r() * m), y = alt[k] - .01, t = .80 + .35 * r(); L.push(x + des.x, y + des.y, z + des.z, h, G[0] * t * 1.06, G[1] * t, G[2] * t); onde.push(k); } }
+    return { L: new Float32Array(L), onde };
   }
   aplica();
+  const mato = capim && (() => { const { L, onde } = pontosDeCapim(), h = Float32Array.from(onde, k => alt[k]), c = capim.criar({ THREE, alta: Q_ALTA, invalidar }, L, { ambiente: SOMBRA('1.'), vale: i => t == null || pesos[onde[i] * 4 + 3] > 200 && Math.abs(alt[onde[i]] - h[i]) < .05 }); c.grupo.position.copy(des).negate(); grupo.add(c.grupo); return c; })(); feito = true;
   const pronto = imagens().catch(() => {});
 
   const ray = { hit: [] };
@@ -330,6 +377,8 @@ export async function criarEscola(ctx) {
     passeio: { tex: tPas, caixa: [T.x + des.x - T.passo / 2, T.z + des.z + T.passo / 2, T.w * T.passo, T.h * T.passo] }, chao: { alt, ...T },
     get dia() { return t; }, get cenario() { return pl.id; },
     /** dia do cronograma previsto (0 a total); null = a obra pronta */
+    /** seção cortada ou corte do cinema: a terra abre e a fundação aparece, então nada fica de fora */
+    corte(sim) { if (sim === inteira) return false; inteira = sim; aplica(); return true; }, capim: mato, meuChao: (x, y, z) => { const c = Math.round((x - des.x - T.x) / T.passo), r = Math.round((T.z - z + des.z) / T.passo), i = r * W + c; return c >= 0 && r >= 0 && c < W && r < T.h && !!Q[i] && (!T.cobre[i] || Math.abs(y - des.y - T.piso[i]) > .12); }, cortada: () => renderer.clippingPlanes.length > 0 || pecas.some(m => m.material !== material || !!m.material.clippingPlanes),
     async mostrarDia(v) { t = v == null ? null : lim(v, 0, pl.total); aplica(); if (t != null && !barras.length) await trazObra(); },
     trocarCenario(id) { if (PL[id]) { const q = t == null ? null : t; pl = PL[id]; t = q == null ? null : Math.min(q, pl.total); aplica(); } },
     fazendo: () => t == null ? [] : pl.acts.filter(a => t >= a.es && t < a.ef),
@@ -339,18 +388,19 @@ export async function criarEscola(ctx) {
         const k = h.object.geometry.attributes.aEl.getX(h.face.a), e = J.elems[k], a = k * 4; if (!(aE[a] > 0) || aE[a + 1] >= 1) continue; const at = e.on && pl.B[e.on[0]], sa = e.off && pl.B[e.off[0]], L = [], dt = s => s.split('-').reverse().join('/'); if (e.info) L.push(['Peça', e.info]); L.push(['Topo', (750 + e.y[1]).toFixed(2).replace('.', ',') + ' m']);
         if (at) L.push(['Previsto', `${at.nome} · ${dt(pl.dias[at.es])} a ${dt(pl.dias[at.ef - 1])}`]); if (sa) L.push(['Sai em', `${sa.nome} · ${dt(pl.dias[sa.es])}`]); L.push(['Executado', 'não está aqui: veja os lançamentos do RDO']); return { dist: h.distance, ponto: h.point, info: { disc: 'Escola · previsto no cronograma', t: e.nome || e.id, rows: L, src: 'modelo 4D da escola' } }; }
       return null; },
-    dispor() { morto = true; antesDaDemolicao(false); grupo.removeFromParent(); for (const x of lixo) x.dispose?.(); tex.c.dispose(); tex.n.dispose(); } };
+    dispor() { morto = true; mato?.dispor(); antesDaDemolicao(false); grupo.removeFromParent(); for (const x of lixo) x.dispose?.(); tex.c.dispose(); tex.n.dispose(); } };
 }
 
 /* ---------- o encaixe no visor (js/modelo3d/modulos.js) ---------- */
 // os muros B, C e D e a rampa do modelo saem: os da escola são os mesmos, com o que veio depois
 const REPETE = /^(Muros B e C –|Muro D –|Entrada da rampa da escola|Rampa de pedestres da escola)/;
 export async function abrir(ctx) {
-  const [api] = await Promise.all([criarEscola({ ...ctx, base: new URL('escola/', ctx.dados).href, des: new ctx.THREE.Vector3(...ctx.def.desloc), Q_ALTA: ctx.alta }),
+  const capim = await import(new URL('./capim.js' + ctx.versao, import.meta.url).href).catch(() => null);
+  const [api] = await Promise.all([criarEscola({ ...ctx, capim, base: new URL('escola/', ctx.dados).href, des: new ctx.THREE.Vector3(...ctx.def.desloc), Q_ALTA: ctx.alta }),
     ctx.modeloPronto()]);                                         // baixa enquanto a avenida termina; entra depois: as peças que ele troca já têm de estar na cena
   ctx.por('esc', api.grupo); api.grupo.updateMatrixWorld(true);
   const saem = ctx.pickables.filter(o => o.visible && o.userData.info && REPETE.test(o.userData.info.t)); for (const o of saem) o.visible = false;
-  const tira = [ctx.mascara('Esc', api.mascara.tex, api.mascara.caixa), ctx.mascara('Pas', api.passeio.tex, api.passeio.caixa)], desfaz = () => tira.forEach(f => f());
+  const tira = [ctx.mascara('Esc', api.mascara.tex, api.mascara.caixa), ctx.mascara('Pas', api.passeio.tex, api.passeio.caixa)], desfaz = () => tira.forEach(f => f()); if (capim) tira.push(capim.afasta(ctx, api.meuChao));
   let painel = null, rdo = null, frente = null;
   // no cronograma, as árvores que o projeto ainda vai plantar e os carros ilustrativos saem da frente da obra
   const d = ctx.def.desloc, limpaFrente = sim => { if (sim && !frente) frente = ctx.semInstancias(['pai', 'ilus'], (x, z) => x - d[0] > -24 && x - d[0] < 12 && z - d[2] > -52 && z - d[2] < 34); else if (!sim && frente) { frente(); frente = null; } ctx.invalidarSombra(); ctx.invalidar(3); };
@@ -360,6 +410,7 @@ export async function abrir(ctx) {
   return {
     escola: api,
     data(iso) { rdo = iso; if (iso && painel) painel.fechar(); assenta(); },
+    passo() { if (capim) { capim.passo(ctx); api.capim.passo(ctx.camera); } return api.corte(api.cortada()); },
     tocar: raio => api.tocar(raio),
     async botao() { if (!painel) { const m = await import(new URL('./escola-prevista.js' + ctx.versao, import.meta.url).href); painel = painel || m.criarPainel(api, ctx, assenta); } limpaFrente(true); painel.abrir(); },
     fecharBotao() { if (painel) painel.fechar(); },

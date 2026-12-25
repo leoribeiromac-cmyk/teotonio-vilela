@@ -14,7 +14,7 @@
    passeio e pista são os do projeto), os blocos da escola e as muretas que já existem no local.
    Os .bin são o mesmo "M3DP" dos trechos (js/modelo3d/visor.js, desempacotar). */
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
-import { abre, infla, pecas } from './modelo3d-escola-leve.mjs';
+import { abre, infla, pecas } from './modelo3d-escola-leve.mjs'; import { m3dp } from './modelo3d-m3dp.mjs';
 
 const [de, para] = process.argv.slice(2); if (!para) { console.error('uso: modelo3d-escola-importar.mjs <dados/ do 4D> <modelo3d/obra/escola>'); process.exit(1); }
 const J = n => JSON.parse(fs.readFileSync(path.join(de, n + '.json'), 'utf8'));
@@ -24,18 +24,6 @@ const D = J('cena'), C = J('cronograma'), P1 = J('pecas'), P2 = J(P1.resto || 'p
 const [NV, NT] = P1.tot, M = { pos: new Int16Array(NV * 4), nor: new Int8Array(NV * 4), aux: new Uint8Array(NV * 16), oA: new Uint16Array(NV * 2), idx: new Uint32Array(NT * 3) };
 let v = 0, t = 0; for (const K of [P1, P2]) { const r = await pecas(K, new Uint8Array(await infla(K.b)), D, M, v, t); v += r[0]; t += r[1]; }
 
-/* ---------- M3DP ---------- */
-function m3dp(root) {
-  const arrays = [], dados = []; let o = 0;
-  const poe = (a, b) => { a.o = o; arrays.push(a); dados.push(b); o += b.length; const s = -o & 7; if (s) { dados.push(Buffer.alloc(s)); o += s; } return { '@': arrays.length - 1 }; };
-  const zz = (it, n) => { const z = new Uint32Array(n); let mx = 0; for (let i = 0; i < n; i++) { const d = it(i); z[i] = (d << 1) ^ (d >> 31); if (z[i] > mx) mx = z[i]; } const w = mx < 256 ? 1 : mx < 65536 ? 2 : 4, b = Buffer.alloc(n * w); for (let k = 0; k < w; k++) for (let i = 0; i < n; i++) b[k * n + i] = z[i] >>> 8 * k; return [w, b]; };
-  const vai = x => { if (x && x.tipo === 'mm') { const { a, c } = x, [w, b] = zz(i => a[i] - (i < c ? 0 : a[i - c]), a.length); return poe({ e: 'q', n: a.length, w, c }, b); }
-    if (x && x.tipo === 'ix') { const { a } = x, [w, b] = zz(i => a[i] - (i ? a[i - 1] : 0), a.length); return poe({ e: 'd', n: a.length, w }, b); }
-    if (x && x.tipo === 'u8') return poe({ e: 'r', n: x.a.length, w: 1 }, Buffer.from(x.a.buffer, x.a.byteOffset, x.a.length));
-    if (Array.isArray(x)) return x.map(vai); if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, y]) => [k, vai(y)])); return x; };
-  const H = Buffer.from(JSON.stringify({ root: vai(root), arrays })), base = (12 + H.length + 7) & ~7, cab = Buffer.alloc(base); cab.write('M3DP', 0, 'latin1'); cab.writeUInt32LE(1, 4); cab.writeUInt32LE(H.length, 8); H.copy(cab, 12);
-  return zlib.gzipSync(Buffer.concat([cab, ...dados]), { level: 9 });
-}
 const mm = (a, c) => ({ tipo: 'mm', a, c }), ix = a => ({ tipo: 'ix', a }), u8 = a => ({ tipo: 'u8', a });
 
 /* ---------- que peça vai em que parte ---------- */

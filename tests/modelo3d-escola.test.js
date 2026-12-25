@@ -46,6 +46,19 @@ const modulo = f => import('data:text/javascript;base64,' + fs.readFileSync(path
   const m1 = caixa('tiles/t02.bin', /^Muro D/), e1 = pec(/^D\d$/); ok('muro D no mesmo lugar nos dois (norte e face da rua, até 40 cm)', Math.abs(m1[1] - e1[1]) < .4 && Math.abs(m1[2] - e1[2]) < .4, JSON.stringify([m1, e1].map(b => b.map(v => +v.toFixed(2)))));
   const T = bin('escola/pronto.bin').chao; ok('o chão da escola é uma grade completa', [T.h0, T.h1, T.h2, T.ca, T.fa, T.ph, T.zona, T.cobre].every(a => a.length === T.w * T.h));
 
+  console.log('\nPESO E CAPIM');
+  const pp = bin('escola/pronto.bin'), po = bin('escola/obra.bin'), M = pp.malha, tri = m => m.i.length / 3;
+  ok('a escola pronta e a obra foram enxutas (ferramentas/modelo3d-escola-enxugar.mjs)', tri(M) < 60000 && tri(po.malha) < 150000, [tri(M), tri(po.malha)].join(' e '));
+  { const q = J.elems.map(() => [9e9, 9e9, 9e9, -9e9, -9e9, -9e9]), n = M.p.length / 3; for (let i = 0; i < n; i++) { const b = q[M.el[i * M.el.length / n]]; for (let j = 0; j < 3; j++) { b[j] = Math.min(b[j], M.p[i * 3 + j]); b[j + 3] = Math.max(b[j + 3], M.p[i * 3 + j]); } }
+    const fora = J.elems.filter((e, k) => e.p === 'pronto' && q[k][0] < 9e8 && e.bb.some((v, j) => Math.abs(v - q[k][j]) > .02)); ok('enxugar não mudou a medida de peça nenhuma (2 cm)', !fora.length, fora.slice(0, 4).map(e => e.id).join()); }
+  const THREE = await import(require('url').pathToFileURL(path.join(RAIZ, 'vendor/three', fs.readdirSync(path.join(RAIZ, 'vendor/three')).find(f => /^three\.module/.test(f))))), capim = await modulo('capim.js');
+  const pai = new THREE.Group(), tufo = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial(), 10), m4 = new THREE.Matrix4(); tufo.userData.tufo = true; pai.add(tufo); for (let i = 0; i < 10; i++) tufo.setMatrixAt(i, m4.makeTranslation(i, 0, 0)); tufo.instanceMatrix.needsUpdate = true;
+  const ctx = { grupo: { pai } }, desfaz = capim.afasta(ctx, x => x < 4); capim.passo(ctx); const xs = [...Array(tufo.count).keys()].map(i => tufo.instanceMatrix.array[i * 16 + 12]).join();
+  ok('o tufo do visor sai de cima do chão do módulo, e só dali', xs === '4,5,6,7,8,9', xs); const ver = tufo.instanceMatrix.version; capim.passo(ctx); ok('parado, não mexe na lista de novo', tufo.instanceMatrix.version === ver); desfaz();
+  const L = []; for (let i = 0; i < 6000; i++) L.push((i % 100) * .3, 0, (i / 100 | 0) * .3, .2, .05, .08, .02); const c = capim.criar({ THREE, alta: false }, new Float32Array(L)); c.passo({ position: new THREE.Vector3(15, 2, 9) });
+  const tc = c.grupo.children.reduce((s, m) => s + m.count * m.geometry.index.count / 3, 0); ok('capim no celular: até 60 mil triângulos no pior caso, sem fazer sombra e recebendo', c.postos > 500 && tc < 60000 && c.grupo.children.every(m => m.receiveShadow && !m.castShadow), tc);
+  c.passo({ position: new THREE.Vector3(15, 80, 9) }); ok('do alto não se planta nada', c.postos === 0, c.postos);
+
   console.log('\nENTORNO MEDIDO');
   const R = JSON.parse(fs.readFileSync(path.join(DIR, 'entorno-real/real.json'), 'utf8'));
   ok('a avenida do entorno não veio', !R.blocos.some(b => b.ca === 'avenida'));
