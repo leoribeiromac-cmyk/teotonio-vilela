@@ -223,8 +223,8 @@ function vestir(m, U, o = {}) {
           #endif
           vec3 fM = mix(f2.rgb * .55, f1.rgb, smoothstep(.2, .6, f1.a)) * (.55 + .9 * rM); fM = mix(fM, dot(fM, vec3(.3, .6, .1)) * vec3(.84, 1.22, .42), .8); if (lM < .06) diffuseColor.rgb = fM * vec3(.62, .70, .50); else diffuseColor.rgb *= .35 + fM * 5.2;
           #ifndef MIOLO
-          // de perto, a parede do fundo é o escuro entre os troncos, com casca em fio: lisa e verde-clara, ela virava uma faixa na frente das folhas
-          { float pe = (1. - smoothstep(14., 46., distance(vMundo, cameraPosition))) * (1. - smoothstep(.45, .8, nM.y)), fio = ru(vec2((vMundo.x + vMundo.z) * 7., vMundo.y * .9)) * .6 + ru(vec2((vMundo.x - vMundo.z) * 17., vMundo.y * 2.3)) * .4; vec3 cE = mix(vec3(.018, .026, .010), vec3(.075, .070, .040), smoothstep(.45, .8, fio)) + fM * .22; diffuseColor.rgb = mix(diffuseColor.rgb, cE, pe * .9); }
+          // de perto, a parede do fundo é a folhagem escura entre os troncos (que são malha própria): o escuro tira dela a cara de pano
+          { float pe = (1. - smoothstep(14., 46., distance(vMundo, cameraPosition))) * (1. - smoothstep(.45, .8, nM.y)); vec3 cE = vec3(.012, .018, .007) + fM * (.07 + .17 * smoothstep(.35, .8, rM)); diffuseColor.rgb = mix(diffuseColor.rgb, cE, pe * .9); }
           #endif
         }
         #endif
@@ -394,7 +394,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   if (man.imagens?.folhas4) man.imagens.folhas4.b = 0;                                  // a folhagem é desenhada aqui, não desce
   // tronco e galho saem do material liso, que é também poste e caçamba: casca tem luz e desenho próprios
   const mLiso = man.materiais?.verde_liso || man.materiais?.chao_liso;   /* o liso das regiões do norte tem outro nome, e o tronco delas é o mesmo daqui */
-  if (mLiso) { man.materiais.casca = { ...mLiso, piso: undefined, assada: .12, macro: 0, casca: true, ganho: 1.25 }; man.materiais.mato = { ...mLiso, piso: undefined, assada: .3, macro: 0, mato: true, ganho: 1.01 }; man.materiais.miolo = { ...mLiso, piso: undefined, cor: '#4d5e2c', assada: 0, macro: 0, projeta: false, miolo: true }; for (const b of man.blocos) if (b.m === 'verde_liso') b.m = /^(arvores|fundo_arvores)/.test(b.ca) ? 'casca' : /mata/.test(b.ca) ? 'mato' : b.m; }
+  if (mLiso) { man.materiais.casca = { ...mLiso, piso: undefined, assada: .12, macro: 0, casca: true, ganho: 1.25 }; man.materiais.mato = { ...mLiso, piso: undefined, assada: .3, macro: 0, mato: true, ganho: 1.01 }; man.materiais.miolo = { ...mLiso, piso: undefined, cor: '#4d5e2c', assada: 0, macro: 0, projeta: false, miolo: true }; for (const b of man.blocos) if (b.m === 'verde_liso') b.m = /^(arvores|fundo_arvores)/.test(b.ca) ? 'casca' : /mata/.test(b.ca) ? 'casca' : b.m; }
   /* `fotos: true` no real.json diz que o pacote tem as imagens feitas de foto. Sem a marca nada é pedido (arquivo que não
      existe é erro 404 no console de quem abre) e o módulo segue com a cor lisa; ?fotos=0 no endereço mostra essa reserva. */
   const pulaFotos = opcoes.semFoto ?? (man.fotos !== true || /[?&]fotos=0(&|$)/.test(location.search));
