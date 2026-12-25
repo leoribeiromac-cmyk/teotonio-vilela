@@ -22,13 +22,21 @@ CAR=dict(
    vb=(.92,.40,2.4,1.36,.12,5.,.905),vt=(1.62,.20,2.6,1.50,.10,5.,.675),re=[(1.62,1.475),(1.9,1.525),(2.4,1.54),(2.96,1.52)],co=.035,capo=1.04,ap=.055,portas=(1.18,2.16,2.86),dlo=(1.03,1.965),bed=(3.17,4.40),nrb=6.,plast=1),
  furgao=dict(L=5.55,W=2.02,H=2.46,r=.34,ax=(.92,4.35),sill=[(0,.30),(.25,.24),(.6,.27),(1.2,.29),(4.0,.29),(5.0,.31),(5.55,.36)],sh=[(0,.94),(.1,1.0),(.3,1.10),(.6,1.19),(.9,1.24),(1.5,1.26),(5.55,1.26)],
    cap=[(0,.94),(.1,1.03),(.3,1.15),(.6,1.26),(.85,1.33),(1.0,1.35)],df=[(0,.10),(.12,.02),(.3,0),(.55,.01),(.8,.05),(1,.14)],dr=[(0,.05),(.12,.0),(.35,0),(1,.012)],hw=[(0,.93),(.1,.975),(.3,.995),(.55,1),(.8,1),(1,.985)],
-   vb=(.72,.34,2.6,.02,.10,6.,.975),vt=(1.42,.26,2.8,.06,.12,6.,.875),re=[(1.42,2.24),(1.9,2.36),(3.0,2.39),(5.5,2.38)],co=.05,capo=.90,ap=.02,portas=(1.02,2.05,3.35),dlo=(1.03,1.24),nrb=6.,fechado=1))
+   vb=(.72,.34,2.6,.02,.10,6.,.975),vt=(1.42,.26,2.8,.06,.12,6.,.875),re=[(1.42,2.24),(1.9,2.36),(3.0,2.39),(5.5,2.38)],co=.05,capo=.90,ap=.02,portas=(1.02,2.05,3.35),dlo=(1.03,1.24),nrb=6.,fechado=1),
+ # hatch quadrado dos anos 90: frente em pé, vidro em pé, para-choque preto
+ popular=dict(L=3.72,W=1.61,H=1.42,r=.282,ax=(.70,3.02),sill=[(0,.25),(.25,.21),(.6,.21),(1.2,.225),(2.8,.225),(3.3,.23),(3.72,.29)],sh=[(0,.80),(.15,.83),(.5,.86),(1.0,.885),(1.6,.90),(2.6,.91),(3.3,.915),(3.72,.91)],
+   cap=[(0,.80),(.12,.845),(.35,.885),(.7,.925),(1.05,.955),(1.3,.96)],df=[(0,.05),(.10,.0),(.36,.0),(.40,.035),(.75,.05),(1,.085)],dr=[(0,.05),(.10,.0),(.36,.0),(.40,.035),(.75,.05),(1,.06)],hw=[(0,.93),(.1,.975),(.36,.99),(.42,.985),(.6,1),(.8,.99),(1,.955)],
+   vb=(1.02,.24,3.4,.07,.20,4.6,.915),vt=(1.55,.15,3.6,.42,.12,4.8,.74),re=[(1.55,1.365),(1.8,1.395),(2.4,1.405),(3.0,1.395),(3.4,1.355)],co=.025,capo=1.08,ap=.055,portas=(1.10,2.12,2.80),dlo=(1.03,1.90),nrb=4.6,nfr=4.4,Lfr=.42,velho=1),
+ # utilitário grande, de sete lugares
+ jipao=dict(L=4.74,W=1.86,H=1.76,r=.375,ax=(.90,3.72),sill=[(0,.36),(.25,.31),(.6,.32),(1.2,.33),(3.4,.33),(4.2,.34),(4.74,.40)],sh=[(0,.97),(.1,1.01),(.35,1.06),(.7,1.095),(1.0,1.11),(1.6,1.13),(3.0,1.15),(4.2,1.17),(4.74,1.165)],
+   cap=[(0,.97),(.1,1.05),(.35,1.13),(.7,1.18),(1.05,1.205),(1.3,1.21)],df=[(0,.10),(.12,.02),(.3,0),(.6,0),(.8,.012),(.92,.04),(1,.09)],dr=[(0,.08),(.12,.015),(.35,0),(.6,.005),(1,.03)],hw=[(0,.92),(.1,.97),(.3,.99),(.55,1),(.78,1.0),(.92,.985),(1,.955)],
+   vb=(1.02,.36,2.7,.04,.20,4.4,.915),vt=(1.66,.20,2.9,.16,.12,4.6,.74),re=[(1.66,1.655),(2.0,1.71),(2.8,1.725),(3.8,1.715),(4.5,1.68)],co=.035,capo=1.10,ap=.055,portas=(1.26,2.32,3.24),dlo=(1.03,1.955),plast=1,rack=1,nrb=4.4,nfr=3.4,Lfr=.62))
 class Carro:
     def __init__(s,k):
-        s.k=k; p=s.p=CAR[k]; s.L=p['L']; s.hw0=p['W']/2; f=lambda n:pchip(*zip(*p[n])); s.sill,s.sh,s.cap,s.df,s.dr,s.hw,s.re=[f(n) for n in('sill','sh','cap','df','dr','hw','re')]; s.Hc=.74 if k!='furgao' else .95; s.nrb=p.get('nrb',3.2)
+        s.k=k; p=s.p=CAR[k]; s.L=p['L']; s.hw0=p['W']/2; f=lambda n:pchip(*zip(*p[n])); s.sill,s.sh,s.cap,s.df,s.dr,s.hw,s.re=[f(n) for n in('sill','sh','cap','df','dr','hw','re')]; s.Hc=.74 if k!='furgao' else .95; s.nrb=p.get('nrb',3.2); s.nfr=p.get('nfr',2.7); s.Lfr=p.get('Lfr',.74)
         S=np.linspace(0,3,1201); s.SS=S; P=s.corpo(S,np.full_like(S,.55)); s.sc=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; P=s.vid(S,np.full_like(S,.4)); s.sv=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; a,b=s.vid(np.array([1.4]),np.array([0.])),s.vid(np.array([1.4]),np.array([1.])); s.Hv=float(np.linalg.norm(a-b)); s.Cc,s.Cv=s.sc[-1],s.sv[-1]
     def corpo(s,S,v):
-        S,v=np.broadcast_arrays(A_(S),A_(v)); hw=s.hw0*s.hw(v); d,z=laco(S,s.df(v),.74+.0*v,2.7,s.dr(v),.46,s.nrb,hw,s.L); y=s.sill(d)*(1-v)+s.sh(d)*v
+        S,v=np.broadcast_arrays(A_(S),A_(v)); hw=s.hw0*s.hw(v); d,z=laco(S,s.df(v),s.Lfr+.0*v,s.nfr,s.dr(v),.46,s.nrb,hw,s.L); y=s.sill(d)*(1-v)+s.sh(d)*v
         g=lambda c,w:np.exp(-((v-c)/w)**2); lado=np.clip((S-.95)/.12,0,1)*np.clip((2.08-S)/.12,0,1); z=z+lado*s.hw0*(.012*g(.80,.10)-.022*g(.40,.18)); return np.stack([s.L/2-d,y,z],-1)
     def vid(s,S,u):
         S,u=np.broadcast_arrays(A_(S),A_(u)); b,t=s.p['vb'],s.p['vt']; d0,z0=laco(S,b[0],b[1],b[2],b[3],b[4],b[5],s.hw0*b[6],s.L,.02); d1,z1=laco(S,t[0],t[1],t[2],t[3],t[4],t[5],s.hw0*t[6],s.L,.02); y0=s.sh(d0)-.015; 
@@ -68,7 +76,14 @@ def sub(P,n):
 fe=lambda P:list(P)+[P[0]]
 def pinta(c,at,ppm=170):
     """desenha a faixa do corpo e a da cabine"""
-    k,p=c.k,c.p; t=at.poe(Tela(k+'_c',c.Cc,c.Hc,ppm)); g=at.poe(Tela(k+'_v',c.Cv,c.Hv,ppm)); PR=(14,14,15); FR=(34,35,37); L=c.L; r=p['r']; W=c.hw0; sg=c.sill; sh=c.sh; Y=lambda d,v:float(sg(d)*(1-v)+sh(d)*v); pl=p.get('plast')
+    k,p=c.k,c.p; t=at.poe(Tela(k+'_c',c.Cc,c.Hc,ppm)); g=at.poe(Tela(k+'_v',c.Cv,c.Hv,ppm)); velho=c.p.get('velho')
+    # a chapa já nasce com volume: escurece para baixo, sob o vinco e sob o friso do vidro
+    H_=c.Hc
+    for y0_,y1_,a_,b_ in((0,.34,.70,.96),(.34,.52,.96,1.),(.60,.70,1.,.86),(.70,.735,.86,1.),(.955,1.,1.,.84)): t.grad(0,H_*y0_,c.Cc,H_*y1_,(a_,)*3,(b_,)*3)
+    def vao(P,e_=.0135):
+        for w_,k_ in((.075,.93),(.042,.80)): t.lin(P,w_,tuple(int(255*k_) for _ in range(3)),TI)
+        t.lin([(x_+.008,y_-.004) for x_,y_ in P],.010,(255,255,255),TI); t.lin(P,e_,(10,10,11))
+    velho=p.get("velho"); PR=(14,14,15); FR=(34,35,37); L=c.L; r=p['r']; W=c.hw0; sg=c.sill; sh=c.sh; Y=lambda d,v:float(sg(d)*(1-v)+sh(d)*v); pl=p.get('plast')
     # ---- parte de baixo escura (saia, para-choque)
     if pl:
         for x in p['ax']: a=np.linspace(-.12*math.pi,1.12*math.pi,26); t.pol(c.lado([(x+(r+.135)*math.cos(q),r+(r+.135)*math.sin(q)) for q in a],1),FR)
@@ -81,6 +96,12 @@ def pinta(c,at,ppm=170):
     if k=='sedan': gr=[(0,fy(.56)),(.44,fy(.60)),(.50,fy(.72)),(.44,fy(.80)),(0,fy(.79))]; bx=[(0,fy(.10)),(.46,fy(.10)),(.60,fy(.20)),(.54,fy(.36)),(0,fy(.38))]; fa=[(.50,.79),(.53,.67),(.68,.645),(.82,.71)]
     if k=='suv': gr=[(0,fy(.52)),(.48,fy(.54)),(.55,fy(.70)),(.50,fy(.80)),(0,fy(.82))]; bx=[(0,fy(.10)),(.46,fy(.10)),(.56,fy(.22)),(.50,fy(.36)),(0,fy(.38))]; fa=[(.55,.80),(.56,.655),(.72,.63),(.84,.70)]
     if k=='picape': gr=[(0,fy(.55)),(.46,fy(.57)),(.52,fy(.70)),(.47,fy(.80)),(0,fy(.81))]; bx=[(0,fy(.10)),(.46,fy(.10)),(.56,fy(.22)),(.50,fy(.38)),(0,fy(.40))]; fa=[(.52,.80),(.54,.65),(.70,.62),(.82,.69)]
+    if k=='jipao': gr=[(0,fy(.50)),(.50,fy(.51)),(.56,fy(.56)),(.56,fy(.80)),(.50,fy(.85)),(0,fy(.86))]; bx=[(0,fy(.10)),(.52,fy(.10)),(.62,fy(.22)),(.56,fy(.36)),(0,fy(.38))]; fa=[(.58,.82),(.58,.60),(.74,.585),(.87,.64)]
+    if k=='popular': gr=[(0,fy(.56)),(.43,fy(.56)),(.43,fy(.60)),(.43,fy(.84)),(0,fy(.84))]; bx=[(0,fy(.10)),(.40,fy(.10)),(.42,fy(.14)),(.40,fy(.24)),(0,fy(.24))]; fa=[(.44,.84),(.44,.56),(.66,.56),(.72,.58)]
+    if velho:   # para-choque preto de ponta a ponta, friso na porta e saia sem pintura
+        PC=(33,34,36); t.pol([(0,H_*.02),(c.pv(1.12,0)[0],H_*.02),(c.pv(1.12,0)[0],H_*.40),(0,H_*.40)],PC); t.pol([(c.pv(1.93,0)[0],H_*.02),(c.Cc,H_*.02),(c.Cc,H_*.40),(c.pv(1.93,0)[0],H_*.40)],PC)
+        for y_,q_ in((.40,(12,12,13)),(.30,(58,60,62)),(.22,(20,20,21))): t.lin([(0,H_*y_),(c.pv(1.12,0)[0],H_*y_)],.010,q_); t.lin([(c.pv(1.93,0)[0],H_*y_),(c.Cc,H_*y_)],.010,q_)
+        t.lin(c.lado([(.98,Y(1,.47)),(2.72,Y(2.7,.47))]),.042,(26,27,28)); t.lin(c.lado([(.98,Y(1,.49)),(2.72,Y(2.7,.49))]),.008,(70,72,74))
     if k=='furgao': gr=[(0,fy(.42)),(.52,fy(.44)),(.60,fy(.56)),(.55,fy(.66)),(0,fy(.67))]; bx=[(0,fy(.08)),(.60,fy(.08)),(.70,fy(.18)),(.62,fy(.30)),(0,fy(.32))]; fa=[(.64,.86),(.62,.60),(.80,.56),(.95,.66)]
     for q,cr in((bx,0),(gr,1)):
         t.pol(c.frente(fe(q)),PR); y0,y1=min(a[1] for a in q),max(a[1] for a in q); xm=max(a[0] for a in q)
@@ -89,33 +110,49 @@ def pinta(c,at,ppm=170):
     t.eli(*c.frente([(0,(gr[0][1]+gr[-1][1])/2),(0.01,(gr[0][1]+gr[-1][1])/2)],1)[0],.055,.036,(196,200,204),VI)
     t.pol(c.frente(fe([(0,fy(.40)),(.20,fy(.40)),(.20,fy(.40)+.125),(0,fy(.40)+.125)])),(214,215,212)); t.pol(c.frente(fe([(0,fy(.40)+.098),(.20,fy(.40)+.098),(.20,fy(.40)+.125),(0,fy(.40)+.125)])),(30,58,130)); [t.pol(c.frente(fe([(z,fy(.40)+.02),(z+.026,fy(.40)+.02),(z+.026,fy(.40)+.082),(z,fy(.40)+.082)]),1),(70,72,76)) for z in(.012,.058,.104,.150)]
     # farol: carcaça escura, refletor claro, projetor e luz diurna; dobra na lateral
-    (z0,v0),(z1,v1),(z2,v2),(z3,v3)=fa; dc=.40 if k!='furgao' else .46; sf=lambda z:math.asin(min(1,z/W)**1.35)/G90; F=[c.pv(q_,w_) for q_,w_ in sub([(sf(z0),v0),(sf(z1),v1),(sf(z2),v2),(.90,v3),(1.035,v3+.085),(1.03,v3+.135),(.88,v3+.17),(.70,v0+.055),(sf(z0),v0)],4)]
-    t.pol(F,(22,24,27),VI); ce=np.mean(F,0); t.pol([ce+(A_(q)-ce)*[.88,.72] for q in F],(170,178,184),VI); t.pol([ce+(A_(q)-ce)*[.46,.44]+[-.075,-.004] for q in F],(236,240,243),VI); t.eli(*(ce+[-.085,-.004]),.040,.040,(60,68,76),VI); t.eli(*(ce+[-.085,-.004]),.028,.028,(240,246,250),VI); t.eli(*(ce+[.105,.012]),.026,.022,(214,150,60),VI); t.lin(F[2:14],.011,(250,252,255),VI)
-    t.eli(*c.frente([(.60 if k!='furgao' else .74,fy(.27))],1)[0],.050,.040,(20,21,22),VI); t.eli(*c.frente([(.60 if k!='furgao' else .74,fy(.27))],1)[0],.032,.028,(205,212,216),VI)
+    (z0,v0),(z1,v1),(z2,v2),(z3,v3)=fa; dc=.40 if k!='furgao' else .46; sf=lambda z:math.asin(min(1,z/W)**(c.nfr/2))/G90; F=[c.pv(q_,w_) for q_,w_ in sub([(sf(z0),v0),(sf(z1),v1),(sf(z2),v2),(.90,v3),(1.035,v3+.085),(1.03,v3+.135),(.88,v3+.17),(.70,v0+.055),(sf(z0),v0)],4)]
+    if velho:
+        x0_,x1_=c.pv(sf(.455),0)[0],c.pv(sf(.70),0)[0]; y0_,y1_=H_*.575,H_*.835; t.ret(x0_-.012,y0_-.012,x1_+.175,y1_+.012,(16,17,18),FO,.01); t.ret(x0_,y0_,x1_,y1_,(176,184,190),VI,.012); [t.lin([(x_,y0_+.008),(x_,y1_-.008)],.006,(120,128,134),VI) for x_ in np.arange(x0_+.022,x1_-.01,.024)]; t.eli((x0_+x1_)/2,(y0_+y1_)/2,.052,.050,(246,248,250),VI); t.eli((x0_+x1_)/2,(y0_+y1_)/2,.022,.022,(120,130,138),VI); t.ret(x1_+.012,y0_,x1_+.165,y1_,(222,132,38),VI,.012); [t.lin([(x_,y0_+.008),(x_,y1_-.008)],.005,(180,96,22),VI) for x_ in np.arange(x1_+.03,x1_+.16,.022)]
+    else:
+        t.pol(F,(22,24,27),VI); ce=np.mean(F,0); t.pol([ce+(A_(q)-ce)*[.88,.72] for q in F],(170,178,184),VI); t.pol([ce+(A_(q)-ce)*[.46,.44]+[-.075,-.004] for q in F],(236,240,243),VI); t.eli(*(ce+[-.085,-.004]),.040,.040,(60,68,76),VI); t.eli(*(ce+[-.085,-.004]),.028,.028,(240,246,250),VI); t.eli(*(ce+[.105,.012]),.026,.022,(214,150,60),VI); t.lin(F[2:14],.011,(250,252,255),VI)
+        # refletor facetado e a moldura escura que dá profundidade
+        for h_ in(.18,.34,.50,.66,.82): i_=min(int(h_*len(F)*.5),len(F)-1); t.lin([ce+(F[i_]-ce)*.80,ce+(F[i_]-ce)*.42],.005,(112,120,126),VI)
+        t.lin(list(F)+[F[0]],.010,(12,13,14),FO)
+    if not velho: t.eli(*c.frente([(.60 if k!='furgao' else .74,fy(.27))],1)[0],.050,.040,(20,21,22),VI); t.eli(*c.frente([(.60 if k!='furgao' else .74,fy(.27))],1)[0],.032,.028,(205,212,216),VI)
     t.lin(c.frente([(0,fy(.94) if k!='furgao' else fy(.80)),(z0*.9,fy(.94) if k!='furgao' else fy(.80)),(z0,fy(v0)+.01)]),.007,(26,27,28))
     t.lin(c.lado([(dc*.95,Y(dc,.78)),(p['ax'][0]-r-.03,Y(.4,.62)),(p['ax'][0]-r-.05,Y(.4,.5))]),.006,(26,27,28))
     # ---- portas, maçaneta, vinco
-    a,b,d=p['portas']; ax=p['ax']; arc=ax[1]-r-.09; DE=(18,18,19); e=.0085
+    a,b,d=p['portas']; ax=p['ax']; arc=ax[1]-r-.09; DE=(18,18,19); e=.0085; VB=.235 if pl else .075
     if k!='furgao':
-        t.lin(c.lado([(a+.02,Y(a,1.)),(a-.02,Y(a,.72)),(a-.01,Y(a,.35)),(a+.05,Y(a,.10)),(a+.12,Y(a,.075)),(b-.06,Y(b,.075)),(b,Y(b,.13)),(b+.015,Y(b,.5)),(b,Y(b,1.))]),e,DE); t.lin(c.lado([(b+.01,Y(b,.11)),(b+.07,Y(b,.075)),(arc-.12,Y(d,.075)),(arc-.04,Y(d,.14)),(arc+.02,Y(d,.34)),(arc+.12,Y(d,.58)),(d+.03,Y(d,.78)),(d,Y(d,1.))]),e,DE)
+        vao(c.lado([(a+.02,Y(a,1.)),(a-.02,Y(a,.72)),(a-.01,Y(a,.35)),(a+.05,Y(a,VB+.03)),(a+.12,Y(a,VB)),(b-.06,Y(b,VB)),(b,Y(b,VB+.05)),(b+.015,Y(b,.5)),(b,Y(b,1.))])); vao(c.lado([(b+.01,Y(b,VB+.04)),(b+.07,Y(b,VB)),(arc-.12,Y(d,VB)),(arc-.04,Y(d,VB+.07)),(arc+.02,Y(d,max(.34,VB+.12))),(arc+.12,Y(d,.58)),(d+.03,Y(d,.78)),(d,Y(d,1.))]))
         hs=[(b-.20,.80),(min(d-.16,arc+.05),.81)]
     else:
-        t.lin(c.lado([(a+.05,Y(a,1.)),(a-.02,Y(a,.7)),(a+.05,Y(a,.40)),(a+.20,Y(a,.10)),(b-.05,Y(b,.09)),(b,Y(b,.2)),(b,Y(b,1.))]),e,DE); t.lin(c.lado([(b+.03,Y(b,1.)),(b+.03,Y(b,.12)),(d,Y(d,.12)),(d,Y(d,1.))]),e,DE); t.lin(c.lado([(b+.1,Y(b,.93)),(4.9,Y(4,.93))]),.02,(30,31,32)); hs=[(b-.17,.82),(b+.18,.82)]
+        vao(c.lado([(a+.05,Y(a,1.)),(a-.02,Y(a,.7)),(a+.05,Y(a,.40)),(a+.20,Y(a,.10)),(b-.05,Y(b,.09)),(b,Y(b,.2)),(b,Y(b,1.))])); vao(c.lado([(b+.03,Y(b,1.)),(b+.03,Y(b,.12)),(d,Y(d,.12)),(d,Y(d,1.))])); t.lin(c.lado([(b+.1,Y(b,.93)),(4.9,Y(4,.93))]),.02,(30,31,32)); hs=[(b-.17,.82),(b+.18,.82)]
     for x,v in hs: q=c.lado([(x-.105,Y(x,v)),(x+.105,Y(x,v))],1); m=(A_(q[0])+q[1])/2; t.eli(m[0],m[1]-.004,.078,.028,(120,120,122),TI); t.ret(m[0]-.10,m[1]-.012,m[0]+.10,m[1]+.012,(255,255,255) if k!='furgao' else (44,45,47),TI if k!='furgao' else FO,.011); t.lin([(m[0]-.095,m[1]-.016),(m[0]+.095,m[1]-.016)],.006,(60,60,62),TI)
     t.eli(*c.lado([(L-.62,Y(L-.6,.80))],1)[0],.072,.066,(205,205,206),TI); t.eli(*c.lado([(L-.62,Y(L-.6,.80))],1)[0],.066,.060,(255,255,255),TI)
     q=c.lado([(ax[0]+r+.10,Y(1.1,.70))],1)[0]; t.ret(q[0]-.03,q[1]-.009,q[0]+.03,q[1]+.009,(226,140,40),VI,.008)
     # ---- traseira
     yb,yt=Y(L,0),Y(L,1.); h=yt-yb; fy=lambda q:yb+h*q
+    if k=='jipao': la=[(.90,.50),(.74,.50),(.70,.54),(.70,.95),(.90,.97)]; ds=.22
+    if k=='popular': la=[(.80,.45),(.56,.45),(.55,.47),(.55,.80),(.80,.82)]; ds=.17
     if k in('hatch','suv'): la=[(.86,.62),(.60,.60),(.44,.66),(.46,.80),(.86,.90)]; ds=.40
     if k=='sedan': la=[(.86,.66),(.56,.66),(.36,.72),(.38,.84),(.86,.92)]; ds=.40
     if k=='picape': la=[(.86,.42),(.70,.42),(.68,.44),(.68,.92),(.86,.94)]; ds=.17
     if k=='furgao': la=[(1.0,.36),(.86,.36),(.85,.38),(.85,.96),(1.0,.98)]; ds=.10
-    st=lambda z:3-math.asin(min(1,z/(W if k=='furgao' else .86*1.0))**(s_nr/2))/G90; s_nr=c.nrb; so={'picape':2.22,'furgao':2.2}.get(k,1.90); vm,vM=la[0][1],la[-1][1]
+    st=lambda z:3-math.asin(min(1,z/(W if k in('furgao','popular','jipao') else .86*1.0))**(s_nr/2))/G90; s_nr=c.nrb; so={'picape':2.22,'furgao':2.2,'jipao':1.955,'popular':1.985}.get(k,1.90); vm,vM=la[0][1],la[-1][1]
     F=[c.pv(q_,w_) for q_,w_ in sub([(so,vm+.05),(2.06,vm),*[(st(z),v) for z,v in la[1:-1]],(2.06,vM),(so,vM-.03),(so-.012,(vm+vM)/2),(so,vm+.05)],3)]
     t.pol(F,(92,8,8),VI); ce=np.mean(F,0); t.pol([ce+(A_(q)-ce)*[.90,.80] for q in F],(156,14,12),VI); t.pol([ce+(A_(q)-ce)*[.74,.26] for q in F],(214,40,30),VI); t.eli(*c.pv(st(la[2][0]+.07) if k not in('picape','furgao') else st(la[2][0]+.075),(la[1][1]+la[3][1])/2+.01),.028,.028,(226,222,214),VI)
-    t.lin(c.tras([(0,fy(.60 if k!='sedan' else .56)),(la[2][0]*W/.86*.99,fy(.60 if k!='sedan' else .56)),(W*.98,fy(.58))] if k not in('picape','furgao') else [(0,fy(.36)),(W*.98,fy(.36))]),.008,DE)
-    y0=fy(.66) if k=='hatch' else fy(.69) if k=='sedan' else fy(.30) if k in('picape','furgao') else fy(.66); w_=.21; t.pol(c.tras(fe([(0,y0-.012),(w_+.05,y0-.012),(w_+.03,y0+.150),(0,y0+.150)])),(38,39,41)); t.pol(c.tras(fe([(0,y0),(.20,y0),(.20,y0+.125),(0,y0+.125)])),(214,215,212)); t.pol(c.tras(fe([(0,y0+.098),(.20,y0+.098),(.20,y0+.125),(0,y0+.125)])),(30,58,130)); [t.pol(c.tras(fe([(z,y0+.02),(z+.026,y0+.02),(z+.026,y0+.082),(z,y0+.082)]),1),(70,72,76)) for z in(.012,.058,.104,.150)]
-    if not pl: t.pol(c.tras(fe([(0,fy(.0)),(.62,fy(.0)),(.55,fy(.17)),(0,fy(.19))])),(30,31,32))
+    # gomos: divisas escuras, faixa acesa em cima, pisca âmbar e ré branca embaixo; moldura em volta
+    x_a,x_b=min(q[0] for q in F),max(q[0] for q in F); y_a,y_b=min(q[1] for q in F),max(q[1] for q in F)
+    if velho or k in('jipao','furgao','picape'):
+        w_=x_b-x_a; h_=y_b-y_a; t.ret(x_a+w_*.12,y_a+h_*.10,x_b-w_*.10,y_a+h_*.30,(226,224,216),VI,.008); t.ret(x_a+w_*.12,y_a+h_*.34,x_b-w_*.10,y_a+h_*.52,(224,128,34),VI,.008); t.ret(x_a+w_*.12,y_a+h_*.58,x_b-w_*.10,y_a+h_*.90,(206,30,22),VI,.008); t.eli((x_a+x_b)/2,y_a+h_*.74,min(.05,w_*.26),min(.05,h_*.12),(244,92,70),VI)
+    else:
+        for f_ in(.30,.55,.78): x_=x_a+(x_b-x_a)*f_; t.lin([(x_,ce[1]-(y_b-y_a)*.30),(x_+.012,ce[1]+(y_b-y_a)*.32)],.006,(84,8,8),VI)
+        t.lin([ce+(A_(q)-ce)*[.80,.55] for q in F],.012,(246,84,60),VI)
+    t.lin(list(F)+[F[0]],.012,(14,12,12),FO)
+    t.lin(c.tras([(0,fy(.60 if k!='sedan' else .56)),(la[2][0]*W/.86*.99,fy(.60 if k!='sedan' else .56)),(W*.98,fy(.58))] if k not in('picape','furgao') else [(0,fy(.36)),(W*.98,fy(.36))]),.014,DE)
+    y0=fy(.54) if velho else fy(.60) if k=='jipao' else fy(.66) if k=='hatch' else fy(.69) if k=='sedan' else fy(.30) if k in('picape','furgao') else fy(.66); w_=.21; t.pol(c.tras(fe([(0,y0-.012),(w_+.05,y0-.012),(w_+.03,y0+.150),(0,y0+.150)])),(38,39,41)); t.pol(c.tras(fe([(0,y0),(.20,y0),(.20,y0+.125),(0,y0+.125)])),(214,215,212)); t.pol(c.tras(fe([(0,y0+.098),(.20,y0+.098),(.20,y0+.125),(0,y0+.125)])),(30,58,130)); [t.pol(c.tras(fe([(z,y0+.02),(z+.026,y0+.02),(z+.026,y0+.082),(z,y0+.082)]),1),(70,72,76)) for z in(.012,.058,.104,.150)]
+    if not pl and not velho: t.pol(c.tras(fe([(0,fy(.0)),(.62,fy(.0)),(.55,fy(.17)),(0,fy(.19))])),(30,31,32))
     for z in(.62,): q=c.tras([(z,fy(.25))],1)[0]; t.ret(q[0]-.05,q[1]-.014,q[0]+.05,q[1]+.014,(170,22,18),VI,.01)
     q=c.tras([(0.0,fy(.90) if k not in('picape',) else fy(.72)),(.16,fy(.90) if k!='picape' else fy(.72))],1); t.lin(q,.018,(186,190,194),VI)
     # ---- cabine
@@ -130,18 +167,18 @@ def pinta(c,at,ppm=170):
         yb,yt=float(sh(b)),2.30; g.lin(c.vidro([(b,yb),(b,yt)]),e,DE); g.lin(c.vidro([(b+.03,yb),(b+.03,yt)]),e,DE); g.lin(c.vidro([(d,yb),(d,yt)]),e,DE); g.lin(c.vidro([(b+.03,yt),(d,yt)]),e,DE); g.lin(c.vidro([(a+.1,yb+.0),(a+.25,yt-.12),(b,yt-.02)]),e,DE)
         g.lin(S([(3,0),(3,.95)]),.012,DE); g.pol(S(fe([(2.35,.08),(2.94,.08),(2.94,.62),(2.36,.62)])),BO); g.pol(S(fe([(2.39,.10),(2.91,.10),(2.91,.60),(2.40,.60)])),VD,VI)
     else:
-        q0,q1=p['dlo']; tr={'hatch':[(q0,.03),(q1,.03),(q1+.02,.35),(q1-.03,.90),(1.06,.945),(1.03,.55)],'sedan':[(q0,.03),(q1-.04,.03),(q1+.02,.40),(q1-.06,.88),(1.06,.945),(1.03,.55)],'suv':[(q0,.03),(q1,.06),(q1+.01,.45),(q1-.02,.90),(1.06,.945),(1.03,.55)],'picape':[(q0,.03),(q1,.03),(q1,.90),(1.06,.945),(1.03,.55)]}[k]
+        q0,q1=p['dlo']; tr={'popular':[(q0,.04),(q1,.04),(q1+.005,.35),(q1-.02,.90),(1.06,.93),(1.03,.55)],'jipao':[(q0,.03),(q1,.03),(q1,.45),(q1-.01,.91),(1.06,.945),(1.03,.55)],'hatch':[(q0,.03),(q1,.03),(q1+.02,.35),(q1-.03,.90),(1.06,.945),(1.03,.55)],'sedan':[(q0,.03),(q1-.04,.03),(q1+.02,.40),(q1-.06,.88),(1.06,.945),(1.03,.55)],'suv':[(q0,.03),(q1,.06),(q1+.01,.45),(q1-.02,.90),(1.06,.945),(1.03,.55)],'picape':[(q0,.03),(q1,.03),(q1,.90),(1.06,.945),(1.03,.55)]}[k]
         ce=np.mean(tr,0); g.pol(S(fe(tr)),BO); g.pol(S(fe([ce+(A_(q)-ce)*[.975,.90] for q in tr])),VD,VI)
         # bancos e encostos atrás do vidro: mancha pouco mais clara
         yb=float(sh(2)); 
         for x in(b-.18,d-.22): g.pol(c.vidro(fe([(x-.02,yb+.02),(x+.16,yb+.02),(x+.20,yb+.17),(x+.05,yb+.18)]),2),(33,35,37),VI); g.pol(c.vidro(fe([(x+.10,yb+.21),(x+.20,yb+.21),(x+.22,yb+.31),(x+.13,yb+.31)]),2),(38,40,42),VI)
         yt=float(c.re(b)); g.pol(c.vidro(fe([(b-.055,yb-.01),(b+.045,yb-.01),(b+.075,yt+.01),(b-.0,yt+.01)]),4),(12,12,13),VI if k!='hatch' else FO)
-        if k!='picape': x=d+.10 if k!='sedan' else d+.02; g.lin(c.vidro([(x,yb+.03),(x-.08,yt-.02)],4),.030,(12,12,13),FO)
-        g.lin(S([(1.0,.02),(q1+.03,.02)],16),.016,(30,31,33) if k!='sedan' else (170,174,178),FO if k!='sedan' else VI)
-        a0=dict(hatch=2.20,suv=2.16,sedan=2.10,picape=2.12)[k]; u0=dict(hatch=.10,suv=.16,sedan=.08,picape=.10)[k]; g.pol(S(fe([(a0,u0),(3,u0-.02),(3,.90),(a0+.03,.88)])),BO); g.pol(S(fe([(a0+.06,u0+.04),(3,u0+.02),(3,.86),(a0+.08,.84)])),VD,VI)
+        if k!='picape': x=d+.05 if k in('popular',) else d+.10 if k!='sedan' else d+.02; g.lin(c.vidro([(x,yb+.03),(x-.08,yt-.02)],4),.030,(12,12,13),FO)
+        g.lin(S([(1.0,.030),(q1+.03,.030)],16),.034,(30,31,33) if k!='sedan' else (170,174,178),FO if k!='sedan' else VI)
+        a0=dict(popular=2.17,jipao=2.13,hatch=2.20,suv=2.16,sedan=2.10,picape=2.12)[k]; u0=dict(popular=.10,jipao=.12,hatch=.10,suv=.16,sedan=.08,picape=.10)[k]; g.pol(S(fe([(a0,u0),(3,u0-.02),(3,.90),(a0+.03,.88)])),BO); g.pol(S(fe([(a0+.06,u0+.04),(3,u0+.02),(3,.86),(a0+.08,.84)])),VD,VI)
         if k!='picape': [g.lin(S([(a0+.08,u),(3,u)]),.0035,(48,42,38),VI) for u in np.linspace(u0+.1,.8,8)]; g.pol(S(fe([(2.8,.86),(3,.86),(3,.93),(2.8,.93)])),(150,16,14),VI)
-        if k in('hatch','suv'): g.lin(S([(2.55,u0+.06),(3,u0+.10)]),.013,(12,12,13),FO)
-RD=dict(hatch='aro5',sedan='aro10',suv='aroY',picape='calota',furgao='aco')
+        if k in('hatch','suv','popular','jipao'): g.lin(S([(2.55,u0+.06),(3,u0+.10)]),.013,(12,12,13),FO)
+RD=dict(popular='aco',jipao='aro10',hatch='aro5',sedan='aro10',suv='aroY',picape='calota',furgao='aco')
 def rodas_pintadas(at,ppm=330):
     for nome in('aro5','aro10','aroY','calota','aco','pesada'):
         R=.27; t=at.poe(Tela('rd_'+nome,2*R,2*R,ppm if nome!='pesada' else 300,(17,17,18),FO)); c=R; t.eli(c,c,R*.985,R*.985,(26,26,27)); P=lambda a,q:(c+q*R*math.cos(a),c+q*R*math.sin(a)); AL=(176,180,184); ES=(28,29,31)
@@ -214,11 +251,21 @@ def carro(k,at,q=0):
             if q==0: g.caixa([xm-.02,ym-hh-.0,sg*(zb-.05)],[xm+.035,ym-hh+.045,sg*(zb+.08)],'metal','#161718',.01); g.quad(*[[xm-.0565,ym+a*(hh-.018),sg*(zb+.075+b)] for a,b in((-1,0),(-1,.12),(1,.12),(1,0))],'brilho','#5d6a72',dois=True)
     if q==0: g.placa([(-.16,0),(.02,0),(-.10,.055),(-.15,.06)],-.012,.012,'lataria','#ffffff',.004,M=rot('y',0,(L/2-(dd[-1]-.24),p['H']-.035,0)),uv=tuple(cu)) if k!='furgao' else None
     if p.get('rack') and q<2:
-        for sg in(1,-1): xs=np.linspace(1.95,3.75,7 if q==0 else 3); g.tubo([[L/2-x,float(c.re(x))+.022+.045*min(1,(x-1.95)/.12,(3.75-x)/.12),sg*c.hw0*.61] for x in xs],.016,'metal','#26282a',5 if q==0 else 3)
+        for sg in(1,-1): xs=np.linspace(1.95,L-.52,7 if q==0 else 3); g.tubo([[L/2-x,float(c.re(x))+.022+.045*min(1,(x-1.95)/.12,(L-.52-x)/.12),sg*c.hw0*.61] for x in xs],.016,'metal','#26282a',5 if q==0 else 3)
     if bed:
         b0,b1=L/2-bed[0],L/2-bed[1]; yb,yt=.62,float(c.sh(3.8)); zi=c.hw0*.84; ze=c.hw0*.925; b1+=.03; K='#1a1b1c'; g.quad([b0,yb,zi],[b1,yb,zi],[b1,yb,-zi],[b0,yb,-zi],'metal',K,dois=True); g.quad([b0+.2,yt+.006,ze],[b1,yt+.006,ze],[b1,yt+.006,zi],[b0+.2,yt+.006,zi],'metal','#232425',dois=True); g.quad([b0+.2,yt+.006,-ze],[b1,yt+.006,-ze],[b1,yt+.006,-zi],[b0+.2,yt+.006,-zi],'metal','#232425',dois=True); g.quad([b1,yt+.006,ze],[b1-.06,yt+.006,ze],[b1-.06,yt+.006,-ze],[b1,yt+.006,-ze],'metal','#232425',dois=True)
         for sg in(1,-1): g.quad([b0+.2,yb,sg*zi],[b1,yb,sg*zi],[b1,yt+.006,sg*zi],[b0+.2,yt+.006,sg*zi],'metal',K,dois=True)
         g.quad([b1,yb,zi],[b1,yb,-zi],[b1,yt+.006,-zi],[b1,yt+.006,zi],'metal',K,dois=True); g.quad([b0+.03,yb,zi],[b0+.03,yb,-zi],[b0+.03,yt+.006,-zi],[b0+.03,yt+.006,zi],'metal',K,dois=True)
+    return g
+def longe(k,at):
+    """a mais de 230 m: a silhueta e as cores, em menos de cem triângulos"""
+    c=Carro(k); p=c.p; g=P3(); L=c.L; cu=at.uv(k+'_c',*c.lado([(1.7,float(c.sh(1.7)-.10))],1)[0])
+    S,V=np.meshgrid([0,.45,1.,1.5,2.,2.5,3.],[0,.55,1.],indexing='ij'); P=c.corpo(S,V); N=Carro.norm(c.corpo,S,V); UV=at.uv(k+'_c',*np.moveaxis(c.pv(S,V),-1,0))
+    S2,U=np.meshgrid([0,.6,1.,2.,2.4,3.],[0,1.],indexing='ij'); Q=c.vid(S2,U); M=Carro.norm(c.vid,S2,U); W=at.uv(k+'_v',*np.moveaxis(c.pg(S2,U),-1,0))
+    for sg in(1,-1):
+        z=np.array([1,1,sg]); g.grade(P*z,N*z,'lataria','#ffffff',UV); g.grade(Q*z,M*z,'lataria','#ffffff',W)
+        for X,alto in((P[:,-1],lambda q:float(c.cap(L/2-q[0]))),(Q[:,-1],lambda q:p['H'])): T=A_([[q*z,[q[0],alto(q),0]] for q in X]); g.grade(T,np.tile([0,1.,0],(*T.shape[:2],1)),'lataria','#ffffff',np.broadcast_to(cu,(*T.shape[:2],2)))
+        for e in p['ax']: r=p['r']; x=L/2-e; h=(c.hw0+.012)*sg; o=[[x+r*math.cos(t),r+r*math.sin(t),h] for t in np.linspace(0,2*math.pi,7)[:-1]]; g.tri([[o[0],o[i],o[i+1]] for i in range(1,5)],np.tile([0,0,sg],(4,3,1)),'metal','#1a1a1b')
     return g
 if __name__=='__main__':
     import sys,time; at=Atlas(2048); C={k:Carro(k) for k in CAR}; [pinta(C[k],at) for k in CAR]; rodas_pintadas(at); at.monta(); at.im.save('atlas.png'); print(at.im.size)

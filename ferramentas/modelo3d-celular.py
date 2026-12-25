@@ -28,21 +28,21 @@ def grava(im, arq, lado, q):
     return {'l': m.width, 'a': m.height, 'b': arq.stat().st_size}
 
 
-real = raiz / 'entorno-real' / 'real.json'
-if real.exists():
-    M = json.loads(real.read_text())
+for real in sorted((raiz / 'entorno-real').rglob('real.json')):     # o pacote do sul e cada região (norte1, norte2)
+    P, M = real.parent, json.loads(real.read_text())
     soma = [0, 0]
     for d in M['imagens'].values():
-        o = raiz / 'entorno-real' / d['f']
+        o = P / d['f']
         if not o.exists() or max(d['l'], d['a']) <= 1024: continue
         im = Image.open(o)
         for n, (s, lado, q) in enumerate((('m', 512, 58), ('g', 1024, 50))):
             f = d['f'][:-5] + f'_{s}.webp'
-            d[s] = {'f': f, **grava(im, raiz / 'entorno-real' / f, lado, q)}
+            d[s] = {'f': f, **grava(im, P / f, lado, q)}
             soma[n] += d[s]['b']
-    c = M.get('contato'); o = raiz / 'entorno-real' / c['f'] if c else None
+    c = M.get('contato'); o = P / c['f'] if c else None
     if o and o.exists() and o.stat().st_size > 32000: Image.open(o).copy().save(o, quality=30, method=6); c['b'] = o.stat().st_size
-    print(f'entorno: abertura {soma[0] / 1e3:.0f} KB, de perto {soma[1] / 1e3:.0f} KB')
+    real.write_text(json.dumps(M, ensure_ascii=False, separators=(',', ':')))
+    print(f'{P.name}: abertura {soma[0] / 1e3:.0f} KB, de perto {soma[1] / 1e3:.0f} KB')
 
 tex, n = raiz / 'escola' / 'tex', 0
 for o in sorted(tex.glob('*.webp')):
@@ -51,15 +51,19 @@ for o in sorted(tex.glob('*.webp')):
     n += grava(im, o.with_name(o.stem + '_m.webp'), max(im.size) // 2, 60)['b']
 if n: print(f'escola: {n / 1e3:.0f} KB')
 
+def aperta(o):
+    d = o.read_bytes()
+    if d[:2] != b'\x1f\x8b': return 0, 0
+    z = zop.compress(gzip.decompress(d), numiterations=8)
+    if len(z) < len(d): o.write_bytes(z)
+    return len(d), min(len(z), len(d))
+
+
 if zop:
-    antes = depois = 0
-    for o in sorted(raiz.rglob('*.bin')):
-        d = o.read_bytes()
-        if d[:2] != b'\x1f\x8b': continue
-        z = zop.compress(gzip.decompress(d), numiterations=8)
-        antes += len(d); depois += min(len(z), len(d))
-        if len(z) < len(d): o.write_bytes(z)
-    print(f'.bin: {antes / 1e6:.2f} -> {depois / 1e6:.2f} MB')
-if real.exists():
-    for a in M['arquivos']: a['b'] = (raiz / 'entorno-real' / a['f']).stat().st_size
+    from multiprocessing import Pool                                 # é o passo demorado: um arquivo por núcleo
+    with Pool(4) as p: r = p.map(aperta, sorted(raiz.rglob('*.bin'), key=lambda o: -o.stat().st_size), chunksize=1)
+    print(f'.bin: {sum(a for a, _ in r) / 1e6:.2f} -> {sum(b for _, b in r) / 1e6:.2f} MB')
+for real in sorted((raiz / 'entorno-real').rglob('real.json')):
+    M = json.loads(real.read_text())
+    for a in M['arquivos']: a['b'] = (real.parent / a['f']).stat().st_size
     real.write_text(json.dumps(M, ensure_ascii=False, separators=(',', ':')))

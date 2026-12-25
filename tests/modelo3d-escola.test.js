@@ -46,6 +46,35 @@ const modulo = f => import('data:text/javascript;base64,' + fs.readFileSync(path
   const m1 = caixa('tiles/t02.bin', /^Muro D/), e1 = pec(/^D\d$/); ok('muro D no mesmo lugar nos dois (norte e face da rua, até 40 cm)', Math.abs(m1[1] - e1[1]) < .4 && Math.abs(m1[2] - e1[2]) < .4, JSON.stringify([m1, e1].map(b => b.map(v => +v.toFixed(2)))));
   const T = bin('escola/pronto.bin').chao; ok('o chão da escola é uma grade completa', [T.h0, T.h1, T.h2, T.ca, T.fa, T.ph, T.zona, T.cobre].every(a => a.length === T.w * T.h));
 
+  { const W = T.w, H = T.h, q = (c, r) => c >= 0 && r >= 0 && c < W - 1 && r < H - 1 && [0, 1, W, W + 1].some(k => T.zona[r * W + c + k]), Y = new Set(J.encosto.i), falta = [];
+    for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) { const i = r * W + c, n = q(c, r) + q(c - 1, r) + q(c, r - 1) + q(c - 1, r - 1); if (!n || n === 4 || T.cobre[i]) continue; let ok = false; for (let y = -8; y <= 8 && !ok; y++) for (let x = -8; x <= 8 && !ok; x++) ok = Y.has(i + y * W + x); if (!ok) falta.push(i); }
+    ok('toda borda de terra da escola tem cota medida por perto (sem ela o barranco abre um buraco preto)', !falta.length, falta.length); }
+  for (const P of [A, B]) ok('a grama atrás do muro só nasce depois do bloco dele, e antes do fim (' + P.total + ' dias)', ['A28', 'A29'].every(k => P.B[k].ef + 1 <= P.total), JSON.stringify([P.B.A28.ef, P.B.A29.ef]));
+
+  console.log('\nPESO E CAPIM');
+  const pp = bin('escola/pronto.bin'), po = bin('escola/obra.bin'), M = pp.malha, tri = m => m.i.length / 3;
+  ok('a escola pronta e a obra foram enxutas (ferramentas/modelo3d-escola-enxugar.mjs)', tri(M) < 60000 && tri(po.malha) < 150000, [tri(M), tri(po.malha)].join(' e '));
+  { const q = J.elems.map(() => [9e9, 9e9, 9e9, -9e9, -9e9, -9e9]), n = M.p.length / 3; for (let i = 0; i < n; i++) { const b = q[M.el[i * M.el.length / n]]; for (let j = 0; j < 3; j++) { b[j] = Math.min(b[j], M.p[i * 3 + j]); b[j + 3] = Math.max(b[j + 3], M.p[i * 3 + j]); } }
+    const fora = J.elems.filter((e, k) => e.p === 'pronto' && q[k][0] < 9e8 && e.bb.some((v, j) => Math.abs(v - q[k][j]) > .02)); ok('enxugar não mudou a medida de peça nenhuma (2 cm)', !fora.length, fora.slice(0, 4).map(e => e.id).join()); }
+  const THREE = await import(require('url').pathToFileURL(path.join(RAIZ, 'vendor/three', fs.readdirSync(path.join(RAIZ, 'vendor/three')).find(f => /^three\.module/.test(f))))), capim = await modulo('capim.js');
+  const pai = new THREE.Group(), tufo = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial(), 10), m4 = new THREE.Matrix4(); tufo.userData.tufo = true; pai.add(tufo); for (let i = 0; i < 10; i++) tufo.setMatrixAt(i, m4.makeTranslation(i, 0, 0)); tufo.instanceMatrix.needsUpdate = true;
+  const ctx = { grupo: { pai } }, desfaz = capim.afasta(ctx, x => x < 4); capim.passo(ctx); const xs = [...Array(tufo.count).keys()].map(i => tufo.instanceMatrix.array[i * 16 + 12]).join();
+  ok('o tufo do visor sai de cima do chão do módulo, e só dali', xs === '4,5,6,7,8,9', xs); const ver = tufo.instanceMatrix.version; capim.passo(ctx); ok('parado, não mexe na lista de novo', tufo.instanceMatrix.version === ver); desfaz();
+  const L = []; for (let i = 0; i < 6000; i++) L.push((i % 100) * .3, 0, (i / 100 | 0) * .3, .2, .05, .08, .02); const c = capim.criar({ THREE, alta: false }, new Float32Array(L)); c.passo({ position: new THREE.Vector3(15, 2, 9) });
+  const tc = c.grupo.children.reduce((s, m) => s + m.count * m.geometry.index.count / 3, 0); ok('capim no celular: até 60 mil triângulos no pior caso, sem fazer sombra e recebendo', c.postos > 500 && tc < 60000 && c.grupo.children.every(m => m.receiveShadow && !m.castShadow), tc);
+  c.passo({ position: new THREE.Vector3(15, 80, 9) }); ok('do alto não se planta nada', c.postos === 0, c.postos);
+
+  console.log('\nCANTEIRO VIVO DO PREVISTO');
+  { const C = bin('escola/canteiro.bin'), kb = ['canteiro.bin', 'canteiro.webp'].reduce((s, f) => s + fs.statSync(path.join(DIR, 'escola', f)).size, 0) / 1024, N = C.nomes, inteiro = v => Math.round(v * 1000);
+    ok('baixa até 350 KB', kb < 350, kb); ok('todo índice dentro dos vértices', Object.values(C.malhas).every(m => m.p.length === m.nv * 3 && m.i.length === m.nt * 3 && m.i.every(i => i < m.nv)));
+    for (const [id, pl] of [['sim', A], ['seq', B]]) { const c = C.cen[id], ruim = [], bits = [8, 16, 64, 32]; ok(id + ': um bloco por dia do cronograma', c.ini.length === pl.total + 1, c.ini.length);
+      for (let d = 0; d < pl.total; d++) for (const b of bits) { const L = []; for (let i = c.ini[d]; i < c.ini[d + 1]; i++) if (!(inteiro(c.a[i * 7 + 6]) & b)) L.push(N[inteiro(c.a[i * 7])]); const g = L.filter(n => /^g_/.test(n)).length, q = n => L.filter(x => x === n).length;
+        if (!g || g > 40 || q('esc') > 2 || q('cacamba') > 1 || q('betoneira') > 1 || q('esc') + q('cacamba') + q('betoneira') > 4) ruim.push([d, b, g, q('esc'), q('cacamba'), q('betoneira')].join('/')); }
+      ok(id + ': todo quarto de dia tem gente, e cabe nas vagas do desenho', !ruim.length, ruim.slice(0, 8)); }
+    // concreto só chega em dia de concreto, e quem escava só está onde há escavação, demolição ou reaterro
+    const tem = (id, d, n) => { const c = C.cen[id]; for (let i = c.ini[d]; i < c.ini[d + 1]; i++) if (N[inteiro(c.a[i * 7])] === n) return true; return false; }, dia = a => A.B[a].es;
+    ok('escavadeira na escavação do muro D, betoneira na concretagem', [0, 1, 2, 3, 4].some(k => tem('sim', dia('A05') + k, 'esc')) && Array.from({ length: 86 }, (_, d) => d).some(d => tem('sim', d, 'betoneira'))); }
+
   console.log('\nENTORNO MEDIDO');
   const R = JSON.parse(fs.readFileSync(path.join(DIR, 'entorno-real/real.json'), 'utf8'));
   ok('a avenida do entorno não veio', !R.blocos.some(b => b.ca === 'avenida'));

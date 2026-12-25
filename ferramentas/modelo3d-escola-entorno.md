@@ -5,10 +5,18 @@ câmera chega perto (ou a camada é ligada) e saem da memória quando a camada �
 
 | parte | código | dados | importador | versão trazida |
 |---|---|---|---|---|
-| Escola (muros, escada, rampas, canteiro, cronograma previsto) | `js/modelo3d/escola.js` | `modelo3d/teotonio/escola/` | `ferramentas/modelo3d-escola-importar.mjs` | 1798120167-615f |
+| Escola (muros, escada, rampas, canteiro, cronograma previsto) | `js/modelo3d/escola.js` | `modelo3d/teotonio/escola/` | `ferramentas/modelo3d-escola-importar.mjs` | 1798143053-e6f2 |
+| Canteiro vivo do previsto (gente, máquinas, material; ilustrativo) | `js/modelo3d/escola-canteiro.js` | `escola/canteiro.bin` e `canteiro.webp` | `ferramentas/modelo3d-escola-canteiro.mjs` (`<4D> modelo3d/teotonio`; refazer sempre que a escola for reimportada: os lugares são conferidos com o chão dela) | 1798143053-e6f2 |
 | Entorno medido (casas, árvores, postes, chão) | `js/modelo3d/entorno-real.js` | `modelo3d/teotonio/entorno-real/` | `ferramentas/modelo3d-entorno-importar.py` | 1798129000-648e |
 
-Depois de importar: `python3 ferramentas/modelo3d-listar.py modelo3d/teotonio`, subir `VERSAO_MODELO3D`
+Desde a 1798143053-e6f2 os dados da escola vêm em `a.png`/`b.png`: `modelo3d-escola-pacote.py` os abre nos .json que o importador lê.
+Depois de importar a escola: `node ferramentas/modelo3d-escola-enxugar.mjs modelo3d/teotonio/escola` (tira o vértice que cai no meio de uma face plana; de 425 mil para 183 mil triângulos,
+sem mexer em cota). O capim do chão dos dois módulos é o `js/modelo3d/capim.js`: planta o deles e tira o do `verde.js` de onde o chão é deles.
+A borda entre os dois chãos é a `escola_encosto` (escola.js): a face vira barranco cortado e a grama passa em franja por cima do vizinho. A terra tem três tons
+(`st`, no shader do chão) e a sombra dela é calibrada para 20 a 25% do valor ao sol. Folha, graveto e rasto de pneu do chão medido são conta no `entorno-real.js`.
+A moldura dos vãos da casa rosa é a lista `VAOS` do `entorno-real.js` (medida na parede retificada).
+
+Depois de importar: `modelo3d-encosto.mjs`, `modelo3d-celular.py` e por último `python3 ferramentas/modelo3d-listar.py modelo3d/teotonio`; subir `VERSAO_MODELO3D`
 no `sw.js` e rodar `tests/modelo3d*.test.js`.
 
 - **Lugar**: só translação (`desloc` em `modulos.json`), conferida pelo `tests/modelo3d-escola.test.js`.
@@ -64,3 +72,12 @@ arranjo dos atlas, então imagem e json vêm sempre juntos. Cada versão nova é
 Conferidas na 1798126065-54e1 as folhas da parte sul (casas0 a casas4, esc0, esc1, chao0, chao_perto0 a 2,
 folhas4): nenhuma pessoa, rosto, placa de carro ou telefone; portas e vitrines tapadas. Continuam legíveis
 nomes de comércio, o nome da escola e os números 471 e 473.
+
+## Córrego: o voo e o projeto não se encaixam
+
+O chão medido no voo de 23/10 fica de 1,3 a 3,5 m acima da água do modelo do
+projeto (cota local −0,74 m) no trecho da boca do bueiro: a câmera viu o mato
+por cima do córrego, não o fundo. Nenhum dos dois valores foi mudado nos dados. Só no
+desenho, `abreCorrego` (`js/modelo3d/entorno-real.js`) rebaixa o chão medido em
+talude numa faixa de até 7 m da água; esse talude é ESTIMADO. Quem fecha a dúvida é
+um levantamento topográfico da margem.

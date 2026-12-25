@@ -14,7 +14,7 @@
      corpo e a roupa das pessoas são do MakeHuman, CC0: ver CREDITOS.md). O
      alfa da pintura diz o que é cada ponto: 255 tinta (leva a cor do carro),
      170 fosco, 85 vidro e lente. Mudou o formato lá, mude o ler() daqui.
-   · CADA TIPO É UMA CHAMADA POR NÍVEL. Três níveis de carro e dois de pessoa,
+   · CADA TIPO É UMA CHAMADA POR NÍVEL. Quatro níveis de carro e dois de pessoa,
      trocados quando a câmera anda (dividir()). Pessoa muito longe não é
      desenhada: teria menos de dois pontos de altura.
    · A PESSOA TEM ESQUELETO: 18 ossos, com os movimentos (andar, esperar) assados numa textura. Cada instância escolhe a linha dela — por
@@ -73,36 +73,50 @@ function gente(it, [P, N, R, K, S], F) {
    casas e árvores e pelo chão — sem isso a porta refletia céu até o asfalto */
 const REFLEXO = `
 #if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )
-{ vec3 rw = inverseTransformDirection( reflect( -geometryViewDir, geometryNormal ), viewMatrix ); float az = atan( rw.z, rw.x );
-  float hz = .10 + .05 * sin( az * 3. + 1. ) + .035 * sin( az * 7.3 ) + .02 * sin( az * 17. ); float ceu = smoothstep( hz - .02, hz + .04, rw.y ), chao = smoothstep( .0, -.10, rw.y );
-  vec3 amb = getIBLRadiance( geometryViewDir, geometryNormal, .08 ); vec3 q = mix( mix( vec3( .20, .20, .17 ), vec3( .16, .16, .165 ), chao ) * ( .35 + dot( amb, vec3( .22 ) ) ), amb, ceu );
-  float fr = pow( 1. - saturate( dot( geometryNormal, geometryViewDir ) ), 5. ); radiance *= mix( .5, 1., ceu ); q = mix( q, vec3( dot( q, vec3( .3, .55, .15 ) ) ), .55 * vidro ); radiance *= 1. - .8 * vidro; vernizV = q * mix( .055 + .95 * fr, .045 + .80 * fr, vidro ) * max( tinta, vidro ) * uVz; }
+{ vec3 rw = inverseTransformDirection( reflect( -geometryViewDir, geometryNormal ), viewMatrix ); float az = atan( rw.z, rw.x ), y = rw.y;
+  float hz = .10 + .035 * sin( az * 5. + 1. ) + .03 * smoothstep( -.3, .3, sin( az * 13. ) ) + .02 * sin( az * 31. ), ceu = smoothstep( hz - .012, hz + .03, y ), chao = smoothstep( .015, -.03, y );
+  vec3 amb = getIBLRadiance( geometryViewDir, geometryNormal, .06 ); float cl = dot( amb, vec3( .33 ) );
+  vec3 rua = mix( vec3( .30, .29, .27 ), vec3( .15, .148, .145 ), smoothstep( -.05, -.45, y ) ) * ( .45 + 1.1 * cl ), fach = mix( vec3( .27, .255, .235 ), vec3( .17, .18, .15 ), .5 + .5 * sin( az * 11. + 2. * sin( az * 4. ) ) ) * ( .35 + cl );
+  vec3 q = mix( mix( fach, rua, chao ), amb * ( 1. + .55 * smoothstep( .55, .02, y ) ), ceu );   // a faixa clara do horizonte logo acima das casas é o que desenha a lataria
+  float fr = pow( 1. - saturate( dot( geometryNormal, geometryViewDir ) ), 5. ); radiance *= mix( .42, 1., ceu ); q = mix( q, vec3( dot( q, vec3( .3, .55, .15 ) ) ), .35 * vidro ); radiance *= 1. - .8 * vidro;
+  vernizV = q * mix( .085 + .90 * fr, .13 + .80 * fr, vidro ) * max( tinta, vidro ) * uVz * ( 1. - .55 * po );
+#if NUM_DIR_LIGHTS > 0
+  vec3 meio = normalize( directLight.direction + geometryViewDir ); float bri = saturate( dot( geometryNormal, meio ) );
+  vernizV += directLight.color * ( pow( bri, 2600. ) * 5. + pow( bri, 220. ) * .16 * tinta ) * max( tinta, vidro ) * ( 1. - .7 * po );   // o sol no verniz: ponto duro, com um halo curto
+#endif
+}
 #endif
 `;
 function guardaPatch(m) { const c0 = m.clone; m.clone = function () { const c = c0.call(this); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }; return m; }   // o cinema clona o material: o clone do three.js não leva o onBeforeCompile
 function matCarro(im, alta, aniso) {
   const t = new THREE.Texture(im); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.needsUpdate = true;
-  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 1, metalness: 0 }); m.name = 'carro_pintura';
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 1, metalness: 0 }); m.name = 'carro_pintura';   // iS: metálica, sujeira, fumê, sorteio
   m.onBeforeCompile = s => { s.uniforms.uVz = { value: alta ? 1.25 : 1.15 };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aW; attribute float iA;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aW; attribute float iA; attribute vec4 iS; varying vec4 vS; varying vec3 vL;')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfloat rda = step( .001, dot( aW, aW ) ); mat2 gira = mat2( cos( iA ), -sin( iA ), sin( iA ), cos( iA ) ); if ( rda > .5 ) objectNormal.yz = gira * objectNormal.yz;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif ( rda > .5 ) transformed.yz += gira * aW - aW;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVz;')
-      .replace('#include <map_fragment>', 'vec4 pin = texture2D( map, vMapUv ); diffuseColor.rgb *= pin.rgb; float tinta = smoothstep( .69, .78, pin.a ), vidro = 1. - smoothstep( .38, .58, pin.a ); vec3 vernizV = vec3( 0. );')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif ( rda > .5 ) transformed.yz += gira * aW - aW; vS = iS; vL = position; if ( rda > .5 ) vS.y *= .6;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVz; varying vec4 vS; varying vec3 vL;')
+      .replace('#include <map_fragment>', 'vec4 pin = texture2D( map, vMapUv ); diffuseColor.rgb *= pin.rgb; float tinta = smoothstep( .69, .78, pin.a ), vidro = 1. - smoothstep( .38, .58, pin.a ), po = 0.; vec3 vernizV = vec3( 0. );')
       .replace('#include <color_fragment>', `#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
 diffuseColor.rgb *= mix( vec3( 1. ), vColor, max( tinta, smoothstep( .42, .60, pin.a ) * smoothstep( .35, .60, pin.g ) * step( pin.a, .655 ) ) );   // a beira entre o vidro e a tinta passa pelo meio da escala: também é tinta
-#endif`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( mix( .70, .36, tinta ), .07, vidro );')
+#endif
+{ // sujeira: barro que sobe da saia, jogado para trás das rodas, e um véu de pó no resto; o vidro leva o fumê
+  float man = .5 + .28 * sin( vL.z * 5.1 + vS.w * 40. ) + .22 * sin( vL.z * 13.7 + vL.y * 9. + vS.w * 17. ), alt = vL.y + .10 * man;
+  po = vS.y * ( .66 * smoothstep( .64, .18, alt ) * ( .55 + .45 * man ) + .13 ); po *= mix( 1., .45, vidro );
+  diffuseColor.rgb = mix( diffuseColor.rgb * mix( 1., 1. - .75 * vS.z, vidro * step( pin.r, .42 ) ), vec3( .215, .18, .145 ), po );
+  diffuseColor.rgb *= mix( .55, 1., smoothstep( .12, .55, vL.y ) ); }   // perto do chão chega menos céu
+float met = tinta * vS.x * ( 1. - po );`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( mix( .72, mix( .62, .40, vS.x ), tinta ), .07, vidro ) + .25 * po;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = .62 * met;')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + REFLEXO).replace('#include <opaque_fragment>', 'outgoingLight += vernizV;\n#include <opaque_fragment>'); };
-  m.customProgramCacheKey = () => 'vida-carro3' + (alta ? 'A' : 'L'); return guardaPatch(m);
+  m.customProgramCacheKey = () => 'vida-carro4' + (alta ? 'A' : 'L'); return guardaPatch(m);
 }
 /* regiões do corpo: 0 pele · 1 tronco · 2 manga · 3 calça · 4 sapato · 5 cabelo · 6 capacete · 8 mão · 9 tira escura · 11 mochila ou bolsa
    iV: linha do movimento, linha seguinte, quanto entre as duas, 1 = sem sombra do sol
-   iF: capacete, mochila, manga curta, colete (2 = bermuda também) */
+   iF: capacete, mochila (+ 2 × estampa), manga curta, colete (2 = bermuda também) */
 const OSSO = `attribute vec2 aR; attribute vec4 aJ, aS, iV, iF; uniform highp sampler2D tOs; uniform vec4 uRe;
 mat4 osso1( float b, float r ) { ivec2 p = ivec2( int( b + .5 ) * 3, int( r + .5 ) ); vec4 x = texelFetch( tOs, p, 0 ), y = texelFetch( tOs, p + ivec2( 1, 0 ), 0 ), z = texelFetch( tOs, p + ivec2( 2, 0 ), 0 ); return mat4( x.x, y.x, z.x, 0., x.y, y.y, z.y, 0., x.z, y.z, z.z, 0., x.w, y.w, z.w, 1. ); }
 mat4 osso( float b ) { return osso1( b, iV.x ) * ( 1. - iV.z ) + osso1( b, iV.y ) * iV.z; }
 mat4 pose() { mat4 m = osso( aJ.x ) * aS.x; if ( aS.y > .01 ) m += osso( aJ.y ) * aS.y; if ( aS.z > .01 ) m += osso( aJ.z ) * aS.z; if ( aS.w > .01 ) m += osso( aJ.w ) * aS.w; return m; }
-bool fora() { return aR.x > 4.5 && aR.x < 5.5 && iF.x > .5 || ( aR.x > 5.5 && aR.x < 6.5 || aR.x > 8.5 && aR.x < 9.5 ) && iF.x < .5 || aR.x > 10.5 && iF.y < .5; }
+bool fora() { return aR.x > 4.5 && aR.x < 5.5 && iF.x > .5 || ( aR.x > 5.5 && aR.x < 6.5 || aR.x > 8.5 && aR.x < 9.5 ) && iF.x < .5 || aR.x > 10.5 && mod( iF.y, 2. ) < .5; }
 // manga curta e bermuda: o pano acaba no cotovelo ou no joelho, e dali em diante é perna ou braço, mais fino
 float nu( vec3 p ) { return aR.x > 1.5 && aR.x < 2.5 && iF.z > .5 ? smoothstep( uRe.x - .035, uRe.x - .022, abs( p.x ) ) : aR.x > 2.5 && aR.x < 3.5 && iF.w > 1.5 ? smoothstep( uRe.y - .01, uRe.y - .025, p.y ) : 0.; }
 `;
@@ -126,13 +140,15 @@ if ( r < .5 && vLoc.z < uOl.w + .035 && y > uOl.z - .05 ) { // o rosto: sobrance
   vec2 s = ( f - uOl.xy - vec2( .002, .0205 - 9. * ( f.x - uOl.x ) * ( f.x - uOl.x ) ) ) / vec2( .020, .0036 ); pe = mix( pe, vCb * .8 + .004, .85 * smoothstep( 1.2, .7, length( s ) ) );
   vec2 b = ( f - vec2( 0., uOl.z ) ) / vec2( .0235, .0085 ); pe = mix( pe, pe * vec3( .80, .52, .50 ), smoothstep( 1.15, .7, length( b ) ) ); pe *= 1. - .45 * smoothstep( .0022, .0010, abs( f.y - uOl.z ) ) * step( f.x, .022 ); }
 float tec = .72 + .42 * vLu, dob = sin( y * 31. + sin( vLoc.x * 41. + vLoc.z * 33. ) * 2.4 ) * sin( vLoc.x * 53. + y * 13. + vLoc.z * 47. ); vec3 cam = vCa * ( 1. + .10 * dob ), cal = vCl * tec * ( 1. + .07 * dob );
+// estampa: 1 listra larga · 2 desenho no peito · 3 xadrez · 4 metade de cima de outra cor
+{ float es = floor( vFl.y * .5 + .1 ), ss = fract( vPe.x * 71. + vCa.y * 13. ); vec3 ou = mix( vec3( .82, .81, .76 ), vCa.brg * .8 + .02, step( .45, ss ) ); float k = 0.; if ( es == 1. ) k = step( .5, fract( y * ( 9. + 8. * ss ) ) ); else if ( es == 2. ) k = step( length( ( vec2( vLoc.x, y - uRe.w + .20 ) ) / vec2( .10, .075 ) ), 1. ) * step( 0., vLoc.z ); else if ( es == 3. ) k = .5 * ( step( .5, fract( y * 12. ) ) + step( .5, fract( ( vLoc.x + vLoc.z ) * 12. ) ) ); else if ( es == 4. ) k = step( uRe.w - .20, y ); cam = mix( cam, ou * ( 1. + .10 * dob ), k ); }
 bool obra = vFl.x > .5 && vFl.x < 1.5; float br = 0.;
 if ( obra ) { vec3 col = vec3( .50, .80, .03 ) * ( 1. + .10 * dob ); float d = min( abs( y - uRe.z + .02 ), abs( y - uRe.z - .17 ) ); br = smoothstep( .030, .026, d ); cam = r < 1.5 ? mix( col, vec3( .72, .74, .71 ), br ) : cal; float p = smoothstep( .026, .022, abs( y - .34 ) ); if ( r > 2.5 && r < 3.5 ) cal = mix( cal, vec3( .70, .72, .69 ), p ); }
 if ( r < .5 && y < uRe.w - .03 && y > uRe.z - .25 && f.x < .15 ) pe = cam;   // o corpo que aparece na fresta da gola é pano
 c = r < .5 ? pe : r < 1.5 ? cam : r < 2.5 ? cam : r < 3.5 ? cal : r < 4.5 ? mix( vec3( .022, .020, .019 ), vec3( .55, .55, .53 ), step( .70, fract( vPe.x * 91. + vCl.y * 37. ) ) ) * ( y < .022 ? .45 : 1. ) : r < 5.5 ? vCb * ( .85 + .5 * fract( sin( floor( vLoc.x * 260. ) * 12.9 + floor( vLoc.z * 90. ) * 7.1 ) * 437.5 ) ) : r < 6.5 ? vCb : r < 8.5 ? ( obra ? vec3( .30, .27, .22 ) : pe ) : r < 9.5 ? vec3( .02 ) : mix( vCl.brg * .5, vec3( .10, .045, .025 ), step( .5, fract( vCa.x * 53. ) ) );
 float nua = r > 1.5 && r < 2.5 && vFl.z > .5 ? smoothstep( uRe.x - .040, uRe.x - .034, abs( vLoc.x ) ) : r > 2.5 && r < 3.5 && vFl.x > 1.5 ? smoothstep( uRe.y - .012, uRe.y - .018, y ) : 0.; c = mix( c, vPe * .96, nua ); diffuseColor.rgb = c * mix( .70, 1., smoothstep( .0, .8, y ) ); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRg > 5.5 && vRg < 6.5 ? .32 : vRg < .5 ? .58 : vRg > 4.5 && vRg < 5.5 ? .74 : roughness;'); };
-  m.customProgramCacheKey = () => 'vida-gente3';
+  m.customProgramCacheKey = () => 'vida-gente4';
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   d.onBeforeCompile = s => { un(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + OSSO).replace('#include <begin_vertex>', 'vec3 transformed = ( pose() * vec4( position, 1. ) ).xyz; if ( fora() || iV.w > .5 ) transformed = vec3( 0. );'); };
   d.customProgramCacheKey = () => 'vida-gente-sombra'; return [guardaPatch(m), d];
@@ -154,23 +170,28 @@ class Grupo {
 }
 
 /* ---------- quem vai onde ---------- */
-const CORES = [['#b4b9bc', 26], ['#dcdedc', 25], ['#101113', 19], ['#63686c', 14], ['#7d8387', 5], ['#8a0f10', 6], ['#16315f', 3], ['#4a1417', 1], ['#7d7566', 1]];   // o que se vê na rua: prata, branco, preto e cinza são quatro em cada cinco
-const TIPO = { pickup: 'picape', van: 'furgao', caminhao: 'cacamba' };
-export const LANC = { hatch: [3.98, 1.72], sedan: [4.54, 1.76], suv: [4.27, 1.79], picape: [4.46, 1.74], furgao: [5.55, 2.02], cacamba: [8.2, 2.5], moto: [2.0, .85], onibus: [12.6, 2.55] };
-const ALT = { hatch: 1.47, sedan: 1.47, suv: 1.62, picape: 1.58, furgao: 2.46, cacamba: 2.9, moto: 1.6, onibus: 3.2 }, RAIO = { hatch: .305, sedan: .315, suv: .335, picape: .32, furgao: .34, cacamba: .52, moto: .305, onibus: .49 };
-const corDe = (r, L = CORES) => { let t = r * L.reduce((s, c) => s + c[1], 0); for (const c of L) { t -= c[1]; if (t <= 0) return c[0]; } return L[0][0]; };
+/* a cor vem de um baralho: a mistura que se vê na rua em São Paulo, embaralhada uma
+   vez, sem duas iguais seguidas na fila. [cor, metálica, quantas no baralho] */
+const TINTAS = [['#9da2a6', 1, 6], ['#e3e3df', 0, 6], ['#0c0d10', 1, 6], ['#44494e', 1, 5], ['#73797e', 1, 2], ['#8f0a0c', 0, 3], ['#5e0f16', 1, 1], ['#12336f', 1, 2], ['#2f5f93', 1, 1], ['#a3967c', 1, 2], ['#4d3a2b', 1, 1], ['#1f4a38', 1, 1]];
+const VELHAS = [['#b3b1a6', 0, 2], ['#8c1a14', 0, 3], ['#1d4a86', 0, 2], ['#777c80', 1, 2], ['#c9b98f', 0, 2], ['#2c5b45', 0, 1], ['#d6d5cc', 0, 2], ['#23262a', 0, 1]], CABINES = [['#e6e7e4', 0, 3], ['#1c4f93', 0, 2], ['#a01712', 0, 2], ['#c79a1c', 0, 1]], VANS = [['#e2e3df', 0, 2], ['#9da2a6', 1, 2], ['#44494e', 1, 1], ['#17346a', 0, 1], ['#b9b4a4', 0, 1]], MOTOS = [['#a3150f', 0, 3], ['#15171a', 0, 3], ['#1b3a6e', 0, 2], ['#c9c9c4', 0, 1]];
+const baralho = (L, s) => { const B = L.flatMap(c => Array(c[2]).fill(c)), r = aleat(s); for (let i = B.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [B[i], B[j]] = [B[j], B[i]]; } let k = 0, u = null; return () => { let c = B[k++ % B.length]; if (c === u) c = B[k++ % B.length]; return u = c; }; };
+/* a silhueta também: cada tipo do index.json vira uma sequência de carros diferentes do mesmo porte */
+const TIPO = { hatch: ['hatch', 'popular', 'hatch', 'moto', 'popular', 'suv', 'hatch', 'popular', 'moto'], sedan: ['sedan', 'suv', 'sedan', 'hatch', 'sedan', 'popular', 'sedan', 'picape'], suv: ['suv', 'jipao', 'suv'], pickup: ['picape'], van: ['bau', 'furgao', 'furgao', 'bau', 'cacamba', 'furgao'] };
+export const LANC = { hatch: [3.98, 1.72], popular: [3.72, 1.62], sedan: [4.54, 1.76], suv: [4.27, 1.79], jipao: [4.74, 1.87], picape: [4.46, 1.74], furgao: [5.55, 2.02], bau: [6.6, 2.2], cacamba: [8.2, 2.5], moto: [2.0, .85], onibus: [12.6, 2.55] };
+const ALT = { hatch: 1.47, popular: 1.42, sedan: 1.47, suv: 1.62, jipao: 1.76, picape: 1.58, furgao: 2.46, bau: 2.95, cacamba: 2.9, moto: 1.6, onibus: 3.2 }, RAIO = { hatch: .305, popular: .282, sedan: .315, suv: .335, jipao: .375, picape: .32, furgao: .34, bau: .44, cacamba: .52, moto: .305, onibus: .49 };
 function frota(carros, onibus) {
-  const F = []; let nv = 0, nh = 0;
+  const F = [], quem = {}, passeio = baralho(TINTAS, 23), velha = baralho(VELHAS, 5), cabine = baralho(CABINES, 9), van = baralho(VANS, 4), motoc = baralho(MOTOS, 6);
+  const tinta = t => (t === 'popular' ? velha : t === 'bau' || t === 'cacamba' ? cabine : t === 'furgao' ? van : t === 'moto' ? motoc : passeio)();
   const bate = (a, b) => { const R = q => { const z = q.az * RAD, d = [Math.sin(z), Math.cos(z)], n = [d[1], -d[0]], [L, W] = LANC[q.t]; return [q.p, d, n, L / 2 + .35, W / 2 + .15]; }, A = R(a), B = R(b), dx = B[0][0] - A[0][0], dy = B[0][1] - A[0][1]; return [A[1], A[2], B[1], B[2]].every(e => { const pr = q => q[3] * Math.abs(q[1][0] * e[0] + q[1][1] * e[1]) + q[4] * Math.abs(q[2][0] * e[0] + q[2][1] * e[1]); return Math.abs(dx * e[0] + dy * e[1]) < pr(A) + pr(B); }); };
   onibus.forEach(o => { if (o && o.p) F.push({ p: o.p, az: o.az || 0, pitch: o.pitch || 0, t: 'onibus', cor: '#ffffff' }); });
   const nb = F.length;
-  carros.forEach((c, i) => { if (!c || !c.p) return; const r = aleat(i * 131 + 7); let t = TIPO[c.tipo] || (LANC[c.tipo] ? c.tipo : 'sedan'); if (t === 'furgao' && ++nv % 4 === 2) t = 'cacamba'; if (t === 'hatch' && ++nh % 5 === 3) t = 'moto';
-    const q = { p: c.p, az: c.az || 0, pitch: c.pitch || 0, t, cor: t === 'cacamba' ? corDe(r(), [['#eef0ee', 3], ['#c8a21a', 1]]) : t === 'furgao' ? corDe(r(), [['#dcdedc', 7], ['#b4b9bc', 2], ['#63686c', 1]]) : t === 'moto' ? corDe(r(), [['#a3150f', 4], ['#15171a', 4], ['#1b3a6e', 2]]) : corDe(r()) };
-    if (F.some(o => bate(o, q))) { if (t === 'moto') return; q.t = 'moto'; q.cor = '#a3150f'; if (F.some(o => bate(o, q))) return; } F.push(q); });
+  carros.forEach((c, i) => { if (!c || !c.p) return; const S = TIPO[c.tipo] || TIPO.sedan, k = quem[c.tipo] = (quem[c.tipo] ?? -1) + 1, base = { p: c.p, az: c.az || 0, pitch: c.pitch || 0 };
+    // o que não cabe na vaga dá lugar ao tipo original, e este à moto
+    for (const t of [S[k % S.length], S[0] === 'bau' ? 'furgao' : S[0], 'moto']) { const q = { ...base, t }; if (F.some(o => bate(o, q))) continue; const [cor, met] = tinta(t); q.cor = cor; q.met = met; F.push(q); return; } });
   F.tirados = nb + carros.length - F.length; return F;
 }
-const PELE = ['#c08a68', '#a06a49', '#835437', '#5a3726', '#cf9f80', '#402619'], CABELO = ['#120d0b', '#17100d', '#0e0b0a', '#1d1410', '#2e1d14', '#0c0b0b', '#4a2f1c', '#8a837c'], CAPAC = ['#eeeee8', '#1f55a8', '#1f55a8', '#d9a514'];
-const CAMISA = ['#d2cfc7', '#1e2126', '#7e1a1d', '#24406c', '#4f5d45', '#b98a35', '#2f6d78', '#cfc6b6', '#5d3f5a', '#8f989d', '#a84e38', '#c3c9cc', '#17191c'], CALCA = ['#26344e', '#1a1c20', '#33425c', '#4a4238', '#54585c', '#1f2a40', '#6f6553'];
+const PELE = ['#c08a68', '#a06a49', '#7a4c31', '#54331f', '#d3a283', '#3b2217', '#b27a57'], CABELO = ['#120d0b', '#17100d', '#0e0b0a', '#1d1410', '#2e1d14', '#0c0b0b', '#5a3820', '#9a938c'], CAPAC = ['#eeeee8', '#1f55a8', '#1f55a8', '#d9a514'];
+const CAMISA = ['#ecebe4', '#c2191c', '#1b4fa3', '#f0b51f', '#17191d', '#2c8f5a', '#e8693a', '#7fb4d9', '#e9e6da', '#b3285f', '#5b3f8c', '#f2efe6', '#2b9aa0', '#9ea6ab', '#7c1c22', '#d98ea4'], CALCA = ['#2c4270', '#17191d', '#3f5f92', '#5d5140', '#5c6166', '#1f2a44', '#97886b', '#6d86ab'];
 const VEL_PE = 1.18, PASSO = 1.26 * .985;   // m/s; metros por ciclo do andar assado
 
 export function criarVida(D, { carros = [], onibus = [], pessoas = [], obstaculos = [], abrigos = [], V, alta, renderer, altura, piso }) {
@@ -178,7 +199,7 @@ export function criarVida(D, { carros = [], onibus = [], pessoas = [], obstaculo
   const cx = new THREE.Object3D(), aniso = Math.min(renderer.capabilities.getMaxAnisotropy(), alta ? 8 : 4), MC = matCarro(D.im, alta, aniso), F = frota(carros, onibus), grupos = [], G = n => D.geo[n], porT = new Map();
   const mat = (p, az, pitch, e = 1) => { cx.position.copy(V(p[0], p[1], p[2])); cx.rotation.set((pitch || 0) * RAD, -(az || 0) * RAD, 0, 'YXZ'); cx.scale.setScalar(e); cx.updateMatrix(); return cx.matrix.clone(); };
   const poe = (q, p, az, pitch, e) => { q.m = mat(p, az, pitch, e); const v = q.m.elements; q.x = v[12]; q.y = v[13]; q.z = v[14]; q.rumo = az; };
-  const veic = F.map((c, i) => { const q = { t: c.t, p: c.p, az: c.az, pitch: c.pitch, cor: new THREE.Color(c.cor), iA: i * 1.7 % 6.28 }; poe(q, c.p, c.az, c.pitch); return q; });
+  const veic = F.map((c, i) => { const r = aleat(i * 71 + 13), q = { t: c.t, p: c.p, az: c.az, pitch: c.pitch, cor: new THREE.Color(c.cor), iA: i * 1.7 % 6.28 }; q.iS = [c.met || 0, c.t === 'onibus' ? .5 : c.t === 'popular' ? .55 + r() * .45 : ['bau', 'cacamba', 'furgao'].includes(c.t) ? .5 + r() * .5 : .12 + r() * r() * .75, r() < .55 ? .7 : .15, r()]; poe(q, c.p, c.az, c.pitch); return q; });
   const mede = f => { let s = 0; f.S = f.map((q, k) => k ? s += Math.hypot(q.x - f[k - 1].x, q.z - f[k - 1].z) : 0); f.tam = s; };
 
   /* AS FAIXAS saem das próprias posições do index: os carros de uma faixa vêm em
@@ -204,14 +225,14 @@ export function criarVida(D, { carros = [], onibus = [], pessoas = [], obstaculo
   // carro parado no caminho dos que andam não entra
   { const nafila = new Set(filas.flatMap(f => f.anda.map(a => a[0]))); for (const f of filas) for (const p of f.P) for (const q of veic) if (!nafila.has(q) && Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) < 1.6 + LANC[q.t][0] / 2) q.some = true; }
   const vv = veic.filter(q => !q.some); for (const q of vv) { if (!porT.has(q.t)) porT.set(q.t, []); porT.get(q.t).push(q); }
-  for (const [t, L] of porT) { const g = [0, 1, 2].map(i => G(t + i)).filter(Boolean), gr = t === 'onibus' || t === 'cacamba' ? 1.6 : 1; grupos.push(new Grupo(g, g.length > 2 ? [(alta ? 34 : 24) * gr, (alta ? 120 : 75) * gr, 1e9] : [(alta ? 60 : 34) * gr, 1e9], L, MC, { iA: 1 })); }
+  for (const [t, L] of porT) { const g = [0, 1, 2, 3].map(i => G(t + i)).filter(Boolean), gr = t === 'onibus' || t === 'cacamba' || t === 'bau' ? 1.6 : 1; grupos.push(new Grupo(g, g.length > 2 ? [(alta ? 34 : 24) * gr, (alta ? 120 : 75) * gr, ...(g.length > 3 ? [alta ? 420 : 230] : []), 1e9] : [(alta ? 60 : 34) * gr, 1e9], L, MC, { iA: 1, iS: 4 })); }
 
   /* PESSOAS: afasta de poste, placa, coluna e das outras; quem não cabe não entra */
   const obs = [...obstaculos.map(o => [o[0], o[1], o[2] || .45]), ...abrigos.flatMap(a => a && Array.isArray(a.p) ? a.p.flatMap((q, i) => { const r = a.p[(i + 1) % a.p.length]; return [0, .25, .5, .75].map(t => [q[0] + (r[0] - q[0]) * t, q[1] + (r[1] - q[1]) * t, .5]); }) : [])], pes = [];
   const cor = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-  function vestir(i, noPonto, obra) { const r = aleat(i * 977 + 31), mulher = !obra && r() < .5, corpo = obra ? 'h' : mulher ? (r() < .68 ? 'm' : 'v') : (r() < .62 ? 'h' : 'hg'), berm = !mulher && !obra && r() < .24;
-    const mov = noPonto ? ['espera', 'parado'][r() * 2 | 0] : 'anda', q = { corpo, mov, fase: r(), obra, h: mulher ? 1.52 + r() * .18 : 1.64 + r() * .20, cor: new THREE.Color(obra ? '#4d5358' : CAMISA[(i * 5 + (r() * 3 | 0)) % CAMISA.length]), iCal: cor(obra ? '#4d5358' : berm ? ['#6f6553', '#26344e', '#3b3d40'][r() * 3 | 0] : CALCA[r() * CALCA.length | 0]), iPel: cor(PELE[r() * PELE.length | 0]), iCab: cor(obra ? CAPAC[i % CAPAC.length] : CABELO[r() * CABELO.length | 0]) };
-    q.iF = [obra ? 1 : 0, obra ? 0 : r() < (mulher ? .7 : .34) ? 1 : 0, obra || corpo === 'v' ? 0 : r() < .78 ? 1 : 0, obra ? 1 : berm ? 2 : 0]; q.iV = [0, 0, 0, 0]; return q; }
+  function vestir(i, noPonto, obra) { const r = aleat(i * 977 + 31), par = i * 7 % CAMISA.length, mulher = !obra && r() < .5, corpo = obra ? 'h' : mulher ? (r() < .68 ? 'm' : 'v') : (r() < .62 ? 'h' : 'hg'), berm = !mulher && !obra && r() < .24;
+    const mov = noPonto ? ['espera', 'parado'][r() * 2 | 0] : 'anda', q = { corpo, mov, fase: r(), obra, h: mulher ? 1.52 + r() * .18 : 1.64 + r() * .20, cor: new THREE.Color(obra ? '#4d5358' : CAMISA[par]), iCal: cor(obra ? '#4d5358' : berm ? ['#6f6553', '#26344e', '#3b3d40'][r() * 3 | 0] : CALCA[r() * CALCA.length | 0]), iPel: cor(PELE[r() * PELE.length | 0]), iCab: cor(obra ? CAPAC[i % CAPAC.length] : CABELO[r() * CABELO.length | 0]) };
+    q.iF = [obra ? 1 : 0, obra ? 0 : r() < (mulher ? .7 : .34) ? 1 : 0, obra || corpo === 'v' ? 0 : r() < .78 ? 1 : 0, obra ? 1 : berm ? 2 : 0]; q.iV = [0, 0, 0, 0]; if (!obra) q.iF[1] += 2 * [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 1][i * 3 % 11]; return q; }
   pessoas.forEach((q, i) => { if (!q || !q.p) return; const r = aleat(i * 977 + 3); let [x, y, z] = q.p; const x0 = x, y0 = y;
     for (let v = 0; v < 12; v++) { let ruim = null, d = 0; for (const o of [...obs, ...pes.map(p => [p.p[0], p.p[1], .62])]) { d = Math.hypot(x - o[0], y - o[1]); if (d < o[2]) { ruim = o; break; } } if (!ruim) break; const a = d > .02 ? Math.atan2(y - ruim[1], x - ruim[0]) : r() * 6.28; x = ruim[0] + Math.cos(a + .25) * (ruim[2] + .04); y = ruim[1] + Math.sin(a + .25) * (ruim[2] + .04); if (v === 11) return; }
     if (x !== x0 || y !== y0) { const h0 = altura && altura(x0, y0), h1 = altura && altura(x, y); if (h0 != null && h1 != null && Math.abs(h1 - h0) < .3) z += h1 - h0; }
@@ -220,14 +241,14 @@ export function criarVida(D, { carros = [], onibus = [], pessoas = [], obstaculo
       const e = Math.sign(l) * lmin - l; x += Math.cos(a) * e; y -= Math.sin(a) * e; const viz = pes.filter(p => Math.hypot(p.p[0] - x, p.p[1] - y) < 9); if (viz.length) z = Math.max(z, ...viz.map(p => p.p[2] - .02)); }
     if (F.some(c => { const a = c.az * RAD, dx = x - c.p[0], dy = y - c.p[1], [L, W] = LANC[c.t]; return Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) < L / 2 + .3 && Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) < W / 2 + .3; })) return;
     const noPonto = abrigos.some(a => a && a.p && Math.hypot(a.p[0][0] - x, a.p[0][1] - y) < 9); pes.push({ p: [x, y, z], az: q.az || 0, ...vestir(i, noPonto, !noPonto && i % 9 === 4) }); });
-  const VAGAS = { h: 90, hg: 40, m: 60, v: 40 }, gGente = {}; for (const c of ['h', 'hg', 'm', 'v']) { const [m, d] = matGente(D.ossos, G('p_' + c + '0').userData.ref); const g = gGente[c] = new Grupo([G('p_' + c + '0'), G('p_' + c + '1')], [alta ? 26 : 17, alta ? 420 : 260], [], m, { iCal: 3, iPel: 3, iCab: 3, iV: 4, iF: 4 }, VAGAS[c]); g.gente = true; g.im.forEach(im => { im.customDepthMaterial = d; im.userData.noAO = true; }); grupos.push(g); }
+  const VAGAS = { h: 110, hg: 60, m: 80, v: 50 }, gGente = {}; for (const c of ['h', 'hg', 'm', 'v']) { const [m, d] = matGente(D.ossos, G('p_' + c + '0').userData.ref); const g = gGente[c] = new Grupo([G('p_' + c + '0'), G('p_' + c + '1')], [alta ? 26 : 17, alta ? 420 : 260], [], m, { iCal: 3, iPel: 3, iCab: 3, iV: 4, iF: 4 }, VAGAS[c]); g.gente = true; g.im.forEach(im => { im.customDepthMaterial = d; im.userData.noAO = true; }); grupos.push(g); }
   const passo = (q, fase) => { const [l0, n] = D.mov[q.corpo[0] === 'h' ? 'h' : 'm'][q.mov], u = (fase % 1 + 1) % 1 * n, i = Math.floor(u) % n; q.iV[0] = l0 + i; q.iV[1] = l0 + (i + 1) % n; q.iV[2] = u - Math.floor(u); };
   const entra = q => { const g = gGente[q.corpo]; if (g.it.length >= g.vagas) return false; poe(q, q.p, q.az, 0, q.h / (q.corpo[0] === 'h' ? 1.73 : 1.62)); passo(q, q.fase); g.it.push(q); return true; };
   pes.forEach(entra);
 
   /* as manchas no chão: a de contato (todos) e a do sol (só quem anda) — duas chamadas */
   const tela = (borda, a) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), I = g.createImageData(64, 64); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const u = Math.abs(i - 31.5) / 32, v = Math.abs(j - 31.5) / 32, f = lim((1 - u) / borda, 0, 1) * lim((1 - v) / (borda * .6), 0, 1), s = f * f * (3 - 2 * f); I.data.set([4, 5, 9, a * s], (j * 64 + i) * 4); } g.putImageData(I, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const MAXN = vv.length + 230, gs = new THREE.PlaneGeometry(1, 1); gs.rotateX(-Math.PI / 2);
+  const MAXN = vv.length + 300, gs = new THREE.PlaneGeometry(1, 1); gs.rotateX(-Math.PI / 2);
   const mancha = (tx, nome, ordem) => { const m = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); m.name = nome; const im = new THREE.InstancedMesh(gs, m, MAXN); im.renderOrder = ordem; im.userData.vida = im.userData.noAO = true; im.count = 0; im.raycast = () => { }; return im; };
   const so = mancha(tela(.55, 175), 'sombra_contato', 2), sl = mancha(tela(.22, 150), 'sombra_do_sol', 2), sol = new THREE.Vector3(.5, .7, .5), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _i = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
   const tam = q => q.t ? [LANC[q.t][1], LANC[q.t][0], ALT[q.t]] : [.46, .5, q.h];
@@ -275,8 +296,9 @@ export function criarVida(D, { carros = [], onibus = [], pessoas = [], obstaculo
       const z = piso(q.p[0], q.p[1]); if (!z || z.t !== 'passeio') return false; q.p[2] = z.z; for (const a of [ru, ru + 4, ru - 4, ru + 9, ru - 9, ru + 90]) { const L = trilho(q.p[0], q.p[1], z.z, a); if (!m || L.length > m[0].length * 1.15) m = [L, a]; } if (m[0].length < 14) return false; q.az = Math.cos((q.az - m[1]) * RAD) < 0 ? m[1] + 180 : m[1]; q.tr = m[0]; q.s = m[0].findIndex(p => p[0] === q.p[0] && p[1] === q.p[1]) * .4; q.ida = q.az === m[1] ? 1 : -1; q.rg = m[1]; q.vel = VEL_PE * (.9 + q.fase * .25); return true; };
     for (const q of pes) if (q.mov === 'anda') { if (!guiar(q)) q.mov = 'parado'; } else { const h = piso(q.p[0], q.p[1]); if (h && Math.abs(h.z - q.p[2]) < .8) q.p[2] = h.z; }
     // mais gente, ao longo das calçadas
-    let i = 1000; const r = aleat(41); for (const f of filas) for (let s = 8 + r() * 14; s < f.tam; s += 15 + r() * 16) { if (pes.length >= (alta ? 170 : 130)) break; const [p, az] = noCaminho(f, s), a = az * RAD;
-      for (const d of [4.5, 6, 7.5, 9, 10.5, 12]) { const l = d + r(), x = p[0] + Math.cos(a) * l, y = p[1] - Math.sin(a) * l; if (livre(x, y, null, .2) == null || pes.some(q => Math.hypot(q.p[0] - x, q.p[1] - y) < 5)) continue; const q = { p: [x, y, 0], az: az + (r() < .5 ? 180 : 0), ...vestir(i++, false, r() < .10) }; if (guiar(q)) { pes.push(q); entra(q); } break; } }
+    let i = 1000; const r = aleat(41); for (let volta = 0; volta < 3; volta++) for (const f of filas) for (let s = 4 + r() * 12; s < f.tam; s += 8 + r() * 11) { if (pes.length >= (alta ? 230 : 190)) break; const [p, az] = noCaminho(f, s), a = az * RAD;
+      for (const d of [4.5, 6, 7.5, 9, 10.5, 12]) { const l = d + r(), x = p[0] + Math.cos(a) * l, y = p[1] - Math.sin(a) * l; if (livre(x, y, null, .2) == null || pes.some(q => Math.hypot(q.p[0] - x, q.p[1] - y) < 3.4)) continue; const q = { p: [x, y, 0], az: az + (r() < .5 ? 180 : 0), ...vestir(i++, false, r() < .10) }; if (guiar(q)) { pes.push(q); entra(q);
+        if (r() < .34) { const b = q.rg * RAD, c = { ...vestir(i++, false, false), p: [x + Math.cos(b) * .82, y - Math.sin(b) * .82, 0], az: q.az }; if (livre(c.p[0], c.p[1], null, .1) != null && guiar(c)) { c.vel = q.vel; c.fase = q.fase + .4; pes.push(c); entra(c); } } } break; } }   // um em cada três vai acompanhado
     for (const q of pes) { poe(q, q.p, q.az, 0, q.h / (q.corpo[0] === 'h' ? 1.73 : 1.62)); passo(q, q.fase); } pousado(); mexeu = true;
   }
   // faixa curta (conversão) fica como fila parada: andando, o carro sumiria no meio da pista

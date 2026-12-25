@@ -122,7 +122,7 @@ export function criarFace({ THREE, V, CH, canvasTex, speckle }) {
    TELA (tamanho fixo em px, legível a um braço do celular), com linha de chamada até o
    ponto da cena. Sai na foto, no vídeo e na apresentação, porque é cena e não HTML. */
 const VAGAS = 16;
-export function criarRotulos({ THREE, camera, renderer, alta }) {
+export function criarRotulos({ THREE, camera, renderer, alta, paineis }) {   // paineis(): os retângulos da interface que ficam por cima do modelo (só no computador)
   const E = 2, AW = 1024, tela = document.createElement('canvas'); tela.width = AW; tela.height = 1024; const g = tela.getContext('2d');
   const tex = new THREE.CanvasTexture(tela); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
   const pos = [], dad = [], idx = []; for (let v = 0; v < VAGAS; v++) for (const tipo of [0, 1, 2]) { const b = pos.length / 3; for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push(x, y, tipo); dad.push(v); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
@@ -170,6 +170,9 @@ export function criarRotulos({ THREE, camera, renderer, alta }) {
       C.sort((a, b) => (b.r.peso || 0) - (a.r.peso || 0) || a.dist - b.dist);
       for (const c of C) { let pos = null; for (const [ox, oy] of [[-c.r.w / 2, -c.r.h - 26], [18, -c.r.h - 12], [-c.r.w - 18, -c.r.h - 12], [18, 12], [-c.r.w - 18, 12]]) { const x = Math.max(6, Math.min(W - 6 - c.r.w, c.x + ox)), y = c.y + oy; if (y < topo || y + c.r.h > pe) continue; if (postos.some(o => x < o.lx + o.r.w + 5 && x + c.r.w + 5 > o.lx && y < o.ly + o.r.h + 5 && y + c.r.h + 5 > o.ly || Math.abs(o.x - c.x) < 9 && Math.abs(o.y - c.y) < 9 || (c.x > o.lx - 6 && c.x < o.lx + o.r.w + 6 && c.y > o.ly - 6 && c.y < o.ly + o.r.h + 6))) continue; pos = [x, y]; break; } if (!pos) continue; [c.lx, c.ly] = pos; postos.push(c); if (postos.length >= VAGAS) break; }
     }
+    if (modo === 'coluna' && paineis) for (const o of paineis()) for (let i = postos.length - 1; i >= 0; i--) {   // cartão embaixo de um painel sai para o lado; peça embaixo do painel não tem o que apontar
+      const c = postos[i], esq = o.left + o.right < W; if (!c.r.rodape && c.x > o.left && c.x < o.right && c.y > o.top && c.y < o.bottom) { postos.splice(i, 1); continue; }
+      if (c.lx < o.right + 8 && c.lx + c.r.w > o.left - 8 && c.ly < o.bottom && c.ly + c.r.h > o.top) c.lx = esq ? o.right + 8 : o.left - 8 - c.r.w; }
     for (let i = 0; i < VAGAS; i++) { const c = postos[i]; if (c) { U.uP.value[i].set(c.x, c.y, Math.round(c.lx), Math.round(c.ly)); U.uR.value[i].set(...c.r.uv); } else U.uR.value[i].set(0, 0, 0, 0); }
     mat.uniformsNeedUpdate = true;
   };

@@ -655,9 +655,10 @@ Dois usos, o mesmo código:
   a cada 18 m de voo. Hora do sol que anda durante um voo refaz essa sombra
   a cada quadro: no roteiro, só onde é a intenção (a varredura).
 
-**Sol baixo é dourado** (`setSun`): a cor da luz vai do branco quente (sol
-acima de 30°) ao âmbar (4°), e o céu do hemisfério acompanha; com a cor do
-meio-dia, as 17h pareciam meio-dia com sombra comprida. Trocar a hora refaz
+**A hora muda a cor do dia** (`HORAS`/`luzDaHora`, no `luz.js`): manhã fria com
+névoa, tarde âmbar, anoitecer azul com os postes do projeto acesos
+(`criarPostesAcesos`; carro e janela não acendem). O controle vai de 5h30 a
+19h. Trocar a hora refaz
 o reflexo do céu e LIBERA o anterior (`envRT.dispose()`; antes cada troca
 deixava um na GPU).
 
@@ -693,7 +694,17 @@ vale para obra sem entrada ali) em `luz.js`. As travas:
 - A vista "Corte das camadas" corta a pista de verdade (`corteDaVista`);
   qualquer outra vista, voo ou a Apresentação devolve a obra inteira. A
   estaca do corte mora no `VISTAS.corte`, uma vez só, e a apresentação lê dali.
-- O **bairro em volta é da peça `cidade.js`** (ilustrativo, a ficha diz): ruas,
+- O **entorno é o medido, na avenida inteira** (`entorno-real/`, voo de 23/10): o
+  pacote do sul e, dentro dele, `norte1/` e `norte2/`, que descem quando a
+  câmera chega perto (`regiaoPerto`, 700 m); até lá quem cobre o chão é a
+  `tampa`. Módulo com `"fundo": true` no `modulos.json` desliga o bairro
+  inventado (`fundoReal`, visor.js), e a casa simplificada do modelo (`edi`) só
+  some com as três partes na cena. Longe da avenida o relevo é estimado e as
+  casas são ilustrativas (a ficha diz). No córrego, o chão do voo passa por cima
+  da água do projeto: `abreCorrego` o rebaixa em talude (estimado) numa faixa de
+  até 7 m; a água não muda. Imagem de foto NOVA não entra no repositório sem o
+  escritório autorizar.
+- Obra **sem** entorno medido tem o bairro da peça `cidade.js` (ilustrativo, a ficha diz): ruas,
   lotes, casas e copas saem de uma planta gerada no aparelho, com semente fixa,
   sobre o relevo e o uso do solo do `arredor.bin`
   (`ferramentas/modelo3d-arredor.mjs` → `.py`). O chão (`ciChao`), o terreno do
@@ -716,6 +727,10 @@ vale para obra sem entrada ali) em `luz.js`. As travas:
   Pausar congela todos onde estão.
 - **A abertura e as miniaturas são fotos da cena** (`capa/`, `abertura.js`):
   mudou a cena ou uma câmera, rode `ferramentas/modelo3d-capas.mjs` e o listar.
+  A galeria "Imagens do modelo" (`renders/`) também sai do modelo:
+  `ferramentas/modelo3d-galeria.mjs`. Os nomes não mudam: suba o `VERSAO_MODELO3D`.
+- **A mata e a copa de quintal são cartões** (`criarMata`, `verde.js`): dez
+  plantas fotografadas no próprio aparelho ao abrir, sem imagem nova.
 - **Miudeza** (`miudeza`, visor.js): tubo enterrado e pessoa ficam na faixa 1
   das `layers` e saem do quadro na vista geral. O raio do toque enxerga as duas.
 - O relógio da apresentação espera o engasgo (`APRES.ult`): o corte é montado
