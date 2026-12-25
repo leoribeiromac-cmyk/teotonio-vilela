@@ -48,7 +48,7 @@ export function criar({ THREE, alta, invalidar }, pontos, { ambiente = '', emiss
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLam;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLam = uv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLam;')
       // o pé é a cor do chão na sombra da própria moita; a ponta, a mesma cor um pouco mais clara, e uma lâmina ou outra é seca
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(.42, 1.30, smoothstep(0., .8, vLam.y)) * (.80 + .42 * vLam.x); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(.4, .5, .1)) * vec3(1.45, 1.15, .62), step(.84, vLam.x) * vLam.y * .7);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(.62, 1.30, smoothstep(0., .8, vLam.y)) * (.80 + .42 * vLam.x); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(.4, .5, .1)) * vec3(1.45, 1.15, .62), step(.84, vLam.x) * vLam.y * .7);')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${emissao.toFixed(3)};`);
     if (ambiente) s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', ambiente);
