@@ -1422,7 +1422,7 @@ function secEnquadra(p, d, r, z) {
   const W = stage.clientWidth, H = stage.clientHeight, s = $('secSide').value === 'a' ? 1 : -1, k = dock.getBoundingClientRect(), h = hud.getBoundingClientRect(), T = visTops(); let t0 = 0, t1 = 0;
   for (let t = -34; t <= 22; t += .5) { const q = sampleTop(p[0] + r[0] * t, p[1] + r[1] * t, T), st = q && q.o.userData.stype || ''; if (/^(asfalto|rigido|ciclovia|sarjeta)/.test(st)) { t0 = Math.min(t0, t); t1 = Math.max(t1, t); } }
   const lado = k.height > H * .7, cel = telaDeCelular(), x0 = !cel && h.width && h.right < W * .5 && h.height > H * .4 ? h.right : 0, x1 = lado ? k.left : W, y0 = lado ? 8 : cel ? Math.min(h.bottom, H * .2) + 6 : 8, y1 = lado || !k.height ? H - 8 : k.top;
-  const giro = .30, meio = (t0 + t1) / 2, larg = (t1 - t0 + 2.5) * Math.cos(giro), tg = Math.tan(camera.fov * Math.PI / 360), D = Math.max(16, larg * H / (2 * tg * .96 * (x1 - x0)), 11 * H / (2 * tg * Math.max(80, y1 - y0)));
+  const giro = .30, meio = (t0 + t1) / 2, larg = (t1 - t0 + 1) * Math.cos(giro), tg = Math.tan(camera.fov * Math.PI / 360), D = Math.max(16, larg * H / (2 * tg * .96 * (x1 - x0)), 11 * H / (2 * tg * Math.max(80, y1 - y0)));
   // a câmera: um pouco para a esquerda da normal e uns 13 graus acima, para as pistas aparecerem por cima da face
   const alt = D * .23, a = Math.cos(giro) * D * .973, b = meio - Math.sin(giro) * D * .973, em = (x, y, h) => V(p[0] + s * d[0] * x + r[0] * y, p[1] + s * d[1] * x + r[1] * y, z + h), pos = em(a, b, alt), C = em(0, meio, -.6);
   // o alvo é deslocado até a face cair no meio da parte livre
