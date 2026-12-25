@@ -339,7 +339,8 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
   }
   function reassenta(g, piso) { const a = assenta(g.attributes.position.array, g.attributes.aC.array, piso); vira(g, a.pos, a.C); g.computeBoundingSphere(); g.computeBoundingBox(); }
   function vira(g, pos, C) {   // face para cima
-    const nt = pos.length / 9; g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(C, 4)); g.computeVertexNormals();
+    const nt = pos.length / 9; g.deleteAttribute('normal');   // reassentado, o piso tem mais pontos: a normal velha, curta, deixava o que sobra preto
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(C, 4)); g.computeVertexNormals();
     const N = g.attributes.normal.array; for (let t = 0; t < nt; t++) if (N[9 * t + 1] < 0) { for (const [a, w] of [[pos, 3], [C, 4]]) for (let c = 0; c < w; c++) { const i = (3 * t + 1) * w + c, j = (3 * t + 2) * w + c, q = a[i]; a[i] = a[j]; a[j] = q; } } g.computeVertexNormals(); return g;
   }
   return { U, veste, gradeDaGuia, atribuiPista, atribuiGuia, atribuiMuro, geoTatil, reassenta, refina };

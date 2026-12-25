@@ -274,6 +274,7 @@ export function criarMato(ctx) {
     modo(a) { adulto = !!a; conj.forEach(caixas); for (const C of conj) for (const it of C.itens) it.nv = null; ultima = null; invalidarSombra(); },
     /* tira a árvore cujo pé cai em testa(x, z) e devolve quem a repõe. Por ITEM, e contado (dois módulos podem tirar a mesma):
        a lista de instâncias é refeita quando a câmera anda, e zerar a matriz fazia a árvore voltar no passo seguinte */
+    copas() { const L = []; for (const C of conj) for (const it of C.itens) if (!it.fora && it.H > 2.5 && (adulto || !it.muda)) L.push({ c: new THREE.Vector3(it.pos.x, it.pos.y + it.H * .62, it.pos.z), r: Math.max(it.cr, it.H * .36) }); return L; },
     tirar(gids, testa) {
       const g = conj.filter(C => gids.includes(C.gid)).flatMap(C => C.itens).filter(it => testa(it.pos.x, it.pos.z)); for (const it of g) it.fora = (it.fora || 0) + 1; ultima = null;
       return () => { for (const it of g.splice(0)) it.fora--; ultima = null; };

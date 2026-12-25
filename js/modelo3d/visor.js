@@ -797,12 +797,18 @@ const verCamada = (id, on) => { GRP[id].visible = on; $('L_' + id).checked = on;
   for (const l of LYR.filter(l => LYR_GRUPO(l) === gi)) {
     const row = document.createElement('label'); row.className = 'lyr'; row.htmlFor = 'L_' + l.id;
     row.innerHTML = `<span class="sw" style="background:${l.sw}"></span><span class="nm">${l.name.replace(/ \((ilustrativo|terreno e vegetação|OSM\/PMSP|RDO)\)/, '')}<small>${LYR_DIZ[l.id] || ''}</small></span><span class="code">${l.code === '—' ? '' : l.code}</span><input type="checkbox" id="L_${l.id}" ${l.on ? 'checked' : ''}>`;
-    lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { GRP[l.id].visible = ev.target.checked; invalidarSombra(); invalidar(); });
+    lyrlist.appendChild(row); row.querySelector('input').addEventListener('change', ev => { if (l.id === 'ent') soProjeto(false); GRP[l.id].visible = ev.target.checked; invalidarSombra(); invalidar(); });
     if ((l.id === 'rdo' || l.id === 'fot') && !EMBED) row.hidden = true;   // fora do app não há RDO para mostrar
   }
 });
-$('lyrTudo').onclick = () => { for (const l of LYR) verCamada(l.id, l.on); setOpacity(1); invalidarSombra(); };
-$('lyrProj').onclick = () => { for (const l of LYR) verCamada(l.id, l.on && LYR_GRUPO(l) !== 2 || l.id === 'ent'); invalidarSombra(); };
+/* "Só o projeto": a rua, a casa e a mata inventadas em volta também saem; fica o terreno, para a avenida não boiar no vazio */
+let repoeEnt = null;
+function soProjeto(on) {
+  if (LONGE && LONGE.volumes) { for (const m of LONGE.volumes) m.visible = !on; CIDADE.uCiLiga.value = on ? 0 : 1; }
+  if (repoeEnt) { repoeEnt(); repoeEnt = null; } if (on) repoeEnt = MATO.tirar(['ent'], () => true); invalidarSombra(); invalidar();
+}
+$('lyrTudo').onclick = () => { soProjeto(false); for (const l of LYR) verCamada(l.id, l.on); setOpacity(1); invalidarSombra(); };
+$('lyrProj').onclick = () => { soProjeto(true); for (const l of LYR) verCamada(l.id, l.on && LYR_GRUPO(l) !== 2 || l.id === 'ent'); invalidarSombra(); };
 let ABRE = null;   // a abertura (abertura.js), enquanto a imagem está na frente do 3D
 const hud = $('hud'); const tHud = $('toggleHud');
 function fecharPainel() { if (telaDeCelular() && !hud.classList.contains('collapsed')) tHud.click(); }   // o painel aberto tapa o 3D inteiro no celular: quem mandou ir a um lugar quer ver o lugar
@@ -839,6 +845,30 @@ const prem = $('premissas');
 $('openPrem').onclick = () => { prem.hidden = false; $('closePrem').focus(); };
 $('closePrem').onclick = () => prem.hidden = true; prem.addEventListener('click', e => { if (e.target === prem) prem.hidden = true; });
 
+/* OLHO LIVRE: a câmera calculada (estaca, seção) caía dentro da copa ou da casa que o entorno pôs ali. Cinco raios saem dela para o alvo;
+   se algum bate cedo, gira em volta do alvo e, no fim, sobe. A primeira posição limpa vale; sem nenhuma, a menos tapada. */
+const olhoRay = new THREE.Raycaster(), OLHO_EM_VOLTA = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0], [.6, -.5, .6], [-.6, -.5, -.6]].map(a => new THREE.Vector3(...a).normalize());
+function olhoLivre(cam, alvo) {
+  const off = cam.clone().sub(alvo), D = off.length(), alvos = [], Y = new THREE.Vector3(0, 1, 0); let melhor = null;
+  for (const id in GRP) { if (!GRP[id].visible || ['ilus', 'rdo', 'fot', 'est', 'dre'].includes(id)) continue; GRP[id].traverseVisible(o => { if (o.isMesh && !o.userData.mato && !(o.userData.info && o.userData.info.chave)) alvos.push(o); }); }
+  const copas = MATO.copas();
+  for (const [giro, alto] of [[0, 1], [.5, 1], [-.5, 1], [1, 1.1], [-1, 1.1], [0, 1.7], [Math.PI, 1.2], [.6, 1.9], [-.6, 1.9], [0, 2.6]]) {
+    const o = off.clone().applyAxisAngle(Y, giro); o.y *= alto; o.setLength(D * (alto > 1.5 ? 1.15 : 1)); const c = alvo.clone().add(o), lado = new THREE.Vector3().crossVectors(o, Y).normalize(); let tapa = 0;
+    for (const k of copas) { const dx = c.clone().sub(k.c); if (dx.length() < k.r + 2.5) tapa += 3; else { const u = o.clone().negate().normalize(), t = -dx.dot(u); if (t > 0 && t < D * .7 && dx.addScaledVector(u, t).length() < k.r * .8) tapa += 1; } }
+    for (const u of OLHO_EM_VOLTA) { olhoRay.set(c, u); olhoRay.near = 0; olhoRay.far = 3; if (olhoRay.intersectObjects(alvos, false).length) tapa += 2; }
+    for (const [x, y] of [[0, 0], [-1, 0], [1, 0], [0, .8], [0, -.5]]) { const q = alvo.clone().addScaledVector(lado, x * D * .22).add(new THREE.Vector3(0, 1 + y * D * .16, 0)), u = q.sub(c).normalize(); olhoRay.set(c, u); olhoRay.near = 0; olhoRay.far = D * .62; if (olhoRay.intersectObjects(alvos, false).length) tapa++; }
+    if (!melhor || tapa < melhor.tapa) melhor = { tapa, c }; if (!tapa) break;
+  }
+  OLHO = { cam: cam.clone(), alvo: alvo.clone(), foi: melhor.c.clone(), n: pecasDoEntorno(), em: performance.now() }; return melhor.c;
+}
+/* o entorno medido chega DEPOIS do voo (abre com a câmera perto): confere de novo, enquanto ninguém mexeu na câmera */
+const pecasDoEntorno = () => GRP.med.children.reduce((n, g) => n + 1 + g.children.reduce((k, o) => k + 1 + o.children.length, 0), 0);
+let OLHO = null; controls.addEventListener('start', () => { OLHO = null; });
+function olhoRever(now) {
+  if (!OLHO || now - OLHO.em < 500) return; if (corteLigado || drive.on || now - OLHO.em > 30000) { OLHO = null; return; }
+  if (tween || pecasDoEntorno() === OLHO.n) return; if (camera.position.distanceTo(OLHO.foi) > .5) { OLHO = null; return; }
+  const { cam, alvo, foi } = OLHO, tgt = controls.target.clone(), novo = olhoLivre(cam, alvo); if (novo.distanceTo(foi) > .5) flyTo(novo, tgt, true);
+}
 // ---------- views + trechos
 let tween = null, focusHint = null;
 const marker = new THREE.Group(); scene.add(marker);   // a estaca aonde se foi (Ir para estaca, Seção)
@@ -1160,7 +1190,8 @@ function goStation(P, m, chave = '') {
   // nas pistas a câmera olha do canteiro, como na estaca do RDO: do lado de fora ela caía dentro das casas
   const lado = P === 'PE' ? 1 : P === 'PD' ? -1 : 1, pe = emPe() ? 1.35 : 1, tgt = V(p[0], p[1], z);
   if (corteLigado) pressView(null); marcarVista(null); $('trechoSel').value = '';
-  flyTo(V(p[0] + (r[0] * lado * 13 - d[0] * 21) * pe, p[1] + (r[1] * lado * 13 - d[1] * 21) * pe, z + 13 * pe), telaDeCelular() && !emPe() ? V(p[0], p[1], z + 3.5) : tgt);   // deitado o título tapava a placa: a estaca desce na tela
+  showInfo(null);   // a ficha da peça de antes ficava por cima do lugar novo
+  flyTo(olhoLivre(V(p[0] + (r[0] * lado * 13 - d[0] * 21) * pe, p[1] + (r[1] * lado * 13 - d[1] * 21) * pe, z + 13 * pe), tgt), telaDeCelular() && !emPe() ? V(p[0], p[1], z + 3.5) : tgt);   // deitado o título tapava a placa: a estaca desce na tela
   marcarEstaca(P, m, z, [chave, hasG ? `greide ${fmt(z + Z0, 2)} m` : `cota ${fmt(z + Z0, 2)} m`].filter(Boolean).join(' · '));
   if (ABRE) ABRE.destino(`${P} ${estStr(m)}`); fecharPainel();
   const tn = A.tnAt(m); const rows = [`<span>${esc(P)} ${estStr(m)}</span>`];
@@ -1358,6 +1389,7 @@ function drawProfile(hoverM) {
   dc._map = { lo, sx, padL };
 }
 function openDock(mode) {
+  if (telaDeCelular()) showInfo(null);   // no celular a ficha aberta tapava o desenho da seção
   dockMode = mode; dock.dataset.modo = mode; dock.hidden = false; document.body.classList.add('dock-open');
   $('dockT').textContent = mode === 'sec' ? 'Seção transversal' : 'Perfil longitudinal'; $('secCtl').hidden = mode !== 'sec'; $('perfCtl').hidden = mode !== 'perf';
   if (mode === 'sec') { if (secM == null) secM = tgtStationPD(); $('secS').value = secM; applyClip($('secClip').checked); drawSection(); } else { planeMesh.visible = false; applyClip(false); drawProfile(); }
@@ -1368,7 +1400,7 @@ function secMostrar(voar) {
   const A = ALN.PD; if (!A || secM == null) return; const p = A.pos(secM), d = A.dir(secM), r = [d[1], -d[0]]; let z = A.z(secM); if (!fin(z)) z = groundZs(p[0], p[1])[0];
   marcarEstaca('PD', secM, z, 'seção transversal'); if (!secSegue) return;
   const baixo = telaDeCelular() ? 7 : 6, pos = V(p[0] - d[0] * 34 - r[0] * 9, p[1] - d[1] * 34 - r[1] * 9, z + 20), deit = telaDeCelular() && !emPe(), alvo = deit ? V(p[0] + r[0] * 17, p[1] + r[1] * 17, z - 1) : V(p[0], p[1], z - baixo);
-  if (voar) { marcarVista(null); flyTo(pos, alvo); if (ABRE) ABRE.destino('a seção'); } else { tween = null; camera.position.copy(pos); controls.target.copy(alvo); controls.update(); }
+  if (voar) { marcarVista(null); flyTo(olhoLivre(pos, alvo), alvo); if (ABRE) ABRE.destino('a seção'); } else { tween = null; camera.position.copy(pos); controls.target.copy(alvo); controls.update(); }
 }
 $('oSec').onclick = () => { if (corteLigado) pressView(null); fecharPainel(); openDock('sec'); const P = ALN.PD && ALN.PD.pos(secM); secSegue = !!P; secMostrar(true); secSegue = telaDeCelular(); };
 $('oPerf').onclick = () => { fecharPainel(); openDock('perf'); };
@@ -1419,7 +1451,7 @@ $('sQ').addEventListener('input', e => {
   const q = normTxt(e.target.value).trim(); const box = $('results'); box.innerHTML = ''; if (q.length < 2) return;
   const hits = searchIdx.filter(x => q.split(/\s+/).every(w => x.key.includes(w))).slice(0, 30);
   if (!hits.length) { box.innerHTML = '<span class="hint">Nada encontrado nos trechos carregados.</span>'; return; }
-  for (const h of hits) { const b = document.createElement('button'); b.setAttribute('role', 'listitem'); b.textContent = h.I.t; const sm = document.createElement('small'); sm.textContent = h.I.disc; b.appendChild(sm); b.onclick = () => focusEntry(h); box.appendChild(b); }
+  for (const h of hits) { const b = document.createElement('button'); b.setAttribute('role', 'listitem'); b.textContent = h.I.t; const sm = document.createElement('small'); sm.textContent = h.I.disc; b.appendChild(sm); b.onclick = () => { focusEntry(h); fecharPainel(); }; box.appendChild(b); }
 });
 
 // ---------- sun
@@ -1435,6 +1467,7 @@ function setSun(regenEnv, hora, mes) {   // hora/mes: o cinema anda o sol sem o 
   const el = Math.asin(Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(HA));
   const az = Math.atan2(-Math.sin(HA), Math.tan(decl) * Math.cos(lat) - Math.sin(lat) * Math.cos(HA));
   const e = Math.max(el, 0.02); sunDir.set(Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e)).normalize();
+  if (hora == null) renderer.toneMappingExposure = EXPO0 * (1 - .26 * Math.max(0, Math.min(1, (Math.sin(el) - .62) / .36)));   // sol a pino estourava a pista em branco; o cinema manda a exposição dele
   CEU.hora(el, CEU.tinta); updSun(true);
   sun.intensity = el > 0 ? SUN_I * Math.min(1, Math.sin(el) * 3.2) : 0.1;
   /* SOL BAIXO É DOURADO. A luz do fim da tarde atravessa mais atmosfera e chega
@@ -1700,7 +1733,7 @@ function voarParaFaixa(e) {
   let z = A.z(s); if (!fin(z)) z = groundZ(p[0], p[1]);
   const alvo = V(p[0] + r[0] * tc, p[1] + r[1] * tc, z);
   const cam = V(p[0] + r[0] * (tc + lado * 16) - d[0] * 22, p[1] + r[1] * (tc + lado * 16) - d[1] * 22, z + 18);
-  pressView(null); marker.clear(); flyTo(cam, alvo); if (ABRE) ABRE.destino('a estaca');
+  pressView(null); marker.clear(); flyTo(olhoLivre(cam, alvo), alvo); if (ABRE) ABRE.destino('a estaca');
 }
 function irPara(d) {   // {chave} de uma estaca com serviço, ou {eixo, m} de qualquer ponto do eixo
   const e = d.chave != null && RDO.porChave.get(String(d.chave));
@@ -2200,7 +2233,7 @@ function prepararQuadro(now) {
   sky.position.copy(camera.position); updSun();
   if (GENTE && GRP.ilus.visible) GENTE.dividir(camera);
   camera.getWorldDirection(_d); const bearing = Math.atan2(_d.x, -_d.z); needle.setAttribute('transform', `rotate(${-bearing * 180 / Math.PI})`);
-  mmMaybe(now); MATO.quadro(camera, tileVer);
+  mmMaybe(now); olhoRever(now); MATO.quadro(camera, tileVer);
 }
 const MOVIM = VIDA.criarMovimento({ gente: GENTE, botao: $('movBtn'), camera, sol: sunDir, ligada: () => GRP.ilus.visible && !carregando, invalidar, sombra: invalidarSombra });
 renderer.setAnimationLoop(() => {
