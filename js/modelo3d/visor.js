@@ -2410,6 +2410,6 @@ async function loadEdif() {
   if (clipOn) applyClip(true); envK(); tileVer++; invalidar(3); invalidarSombra();
 }
 /* de perto, a parede medida ganha acabamento desenhado (js/modelo3d/casas.js). Espera sozinho o entorno entrar, e acompanha o que ele troca */
-function vestirMedido() { if (!window.__acabamento && GRP.med) window.__acabamento = CASAS.vestirMedido({ THREE, GRP, camera, alta: Q_ALTA, rua: aRua, luz: 1 / renderer.toneMappingExposure, invalidar, MODS }); }
+function vestirMedido() { if (!window.__acabamento && GRP.med) window.__acabamento = CASAS.vestirMedido({ THREE, GRP, camera, alta: Q_ALTA, rua: aRua, luz: 1 / renderer.toneMappingExposure, invalidar, MODS, quadro: () => renderer.info.render.frame }); }
 window.__dbg = { THREE, scene, renderer, sun, sky, su, MAT, PAINT, get composer() { return composer; }, get gtao() { return gtao; }, pmrem, envScene, setSun, updSun, camera, controls, GRP, HQ, MATO,
   get tampa() { return secTampa || FATIA.mesh; } };

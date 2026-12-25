@@ -340,7 +340,7 @@ export function criarEdificacoes({ THREE, E, alta, rua, addInst }) {
    ============================================================ */
 const PERTO = 120, CHEIO = 92, ALCANCE = 123, LADO_AT = 1024;
 const PAREDE_ID = /^(casa|esc|t2ncasas)_/, LETREIRO = /totem|letreiro|centro comercial|placa|cartaz|painel|bandeira/i;
-export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar, MODS }) {
+export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar, MODS, quadro = () => NaN }) {
   const med = GRP.med; if (!med) return null;
   const V3 = () => new THREE.Vector3(), A = V3(), B = V3(), C = V3(), e1 = V3(), e2 = V3(), N = V3(), grupo = new THREE.Group(); grupo.name = 'acabamento'; let W = [], assina = '', vestidas = '', chao = null, morto = false, ocupado = false;
   /* ---- materiais ---- */
@@ -540,8 +540,9 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
 
   /* ---- a vigia: olha onde a câmera está, sem gastar quadro ---- */
   let assinaF = ''; const olho = V3().setScalar(1e9);
+  let visto = -1;   // o quadro da última olhada: se nada foi desenhado desde então, nada mudou, e a cena parada não é varrida à toa
   async function vigia() {
-    if (morto || ocupado) return; ocupado = true;
+    if (morto || ocupado || visto === quadro()) return; ocupado = true; visto = quadro();
     try {
       if (grupo.parent !== med) med.add(grupo); const L = alvos(), a = L.map(o => o.uuid.slice(0, 6) + usados(o) + (o.material.map ? 1 : 0)).join(); let fu = ''; med.traverse(o => { if (o.isMesh && o.userData.fundo && !o.isInstancedMesh && o.geometry.index) fu += usados(o) + (o.visible ? 'v' : 'n'); });
       if (!L.length) return; if (fu !== assinaF) { assinaF = fu; api.fundo = casasDoFundo(); }
@@ -555,5 +556,5 @@ export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar
   const relogio = setInterval(vigia, 450);
   // a ficha da parede diz o que é medido e o que é desenhado
   if (MODS && MODS.tocar && !MODS.tocar.acabamento) { const t = MODS.tocar.bind(MODS); MODS.tocar = (...a) => { const h = t(...a); if (h && h.info && h.info.disc === 'Entorno medido' && Array.isArray(h.info.rows)) { const casa = FUNDO.test(h.info.id || '') || /edifica|casa|loja|galp|muro|mureta|com[eé]rcio|pr[eé]dio|sobrado/i.test(h.info.t || '') || W.some(w => w.v && w.nome === h.info.t); if (casa && !h.info.rows.some(r => r[0] === 'Acabamento')) h.info.rows.push(['Acabamento', 'ilustrativo sobre volume medido: reboco, janela, porta, calha e beiral vistos de perto são desenhados']); } return h; }; MODS.tocar.acabamento = true; }
-  const api = { grupo, triangulos: 0, fundo: 0, get paredes() { return W; }, async agora() { while (ocupado) await respira(); olho.setScalar(1e9); await vigia(); }, descartar() { morto = true; clearInterval(relogio); grupo.removeFromParent(); } }; return api;
+  const api = { grupo, triangulos: 0, fundo: 0, get paredes() { return W; }, get pronto() { return morto || !ocupado && visto === quadro(); }, async agora() { while (ocupado) await respira(); visto = -1; olho.setScalar(1e9); await vigia(); }, descartar() { morto = true; clearInterval(relogio); grupo.removeFromParent(); } }; return api;
 }
