@@ -223,7 +223,7 @@ function vestir(m, U, o = {}) {
           #ifdef MIOLO
           if (max(f1.a, f2.a) < .3) discard;
           #endif
-          vec3 fM = mix(f2.rgb * .55, f1.rgb, smoothstep(.2, .6, f1.a)) * (.55 + .9 * rM); if (lM < .06) diffuseColor.rgb = fM * vec3(.62, .70, .50); else diffuseColor.rgb *= .35 + fM * 5.2;
+          vec3 fM = mix(f2.rgb * .55, f1.rgb, smoothstep(.2, .6, f1.a)) * (.55 + .9 * rM); fM = mix(fM, dot(fM, vec3(.3, .6, .1)) * vec3(.84, 1.22, .42), .8); if (lM < .06) diffuseColor.rgb = fM * vec3(.62, .70, .50); else diffuseColor.rgb *= .35 + fM * 5.2;
         }
         #endif
         #ifdef CASCA
