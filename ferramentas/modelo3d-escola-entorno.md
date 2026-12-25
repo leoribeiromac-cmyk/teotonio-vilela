@@ -72,3 +72,12 @@ arranjo dos atlas, então imagem e json vêm sempre juntos. Cada versão nova é
 Conferidas na 1798126065-54e1 as folhas da parte sul (casas0 a casas4, esc0, esc1, chao0, chao_perto0 a 2,
 folhas4): nenhuma pessoa, rosto, placa de carro ou telefone; portas e vitrines tapadas. Continuam legíveis
 nomes de comércio, o nome da escola e os números 471 e 473.
+
+## Córrego: o voo e o projeto não se encaixam
+
+O chão medido no voo de 23/10 fica de 1,3 a 3,5 m acima da água do modelo do
+projeto (cota local −0,74 m) no trecho da boca do bueiro: a câmera viu o mato
+por cima do córrego, não o fundo. Nenhum dos dois valores foi mudado nos dados. Só no
+desenho, `abreCorrego` (`js/modelo3d/entorno-real.js`) rebaixa o chão medido em
+talude numa faixa de até 7 m da água; esse talude é ESTIMADO. Quem fecha a dúvida é
+um levantamento topográfico da margem.

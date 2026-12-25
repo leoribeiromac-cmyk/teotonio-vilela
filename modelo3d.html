@@ -35,11 +35,9 @@
 <style>
 @font-face{font-family:'Space Grotesk';font-style:normal;font-weight:400;font-display:swap;src:url('vendor/fontes/space-grotesk-latin-400-normal.woff2') format('woff2')}
 @font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500;font-display:swap;src:url('vendor/fontes/space-grotesk-latin-500-normal.woff2') format('woff2')}
-@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:600;font-display:swap;src:url('vendor/fontes/space-grotesk-latin-600-normal.woff2') format('woff2')}
-@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:700;font-display:swap;src:url('vendor/fontes/space-grotesk-latin-700-normal.woff2') format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:600 700;font-display:swap;src:url('vendor/fontes/space-grotesk-latin-600-normal.woff2') format('woff2')}
 @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url('vendor/fontes/jetbrains-mono-latin-400-normal.woff2') format('woff2')}
 @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:500;font-display:swap;src:url('vendor/fontes/jetbrains-mono-latin-500-normal.woff2') format('woff2')}
-@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:600;font-display:swap;src:url('vendor/fontes/jetbrains-mono-latin-600-normal.woff2') format('woff2')}
 :root{
   --panel: rgba(248,248,245,.96);
   --panel-solid:#f6f6f2;
@@ -413,7 +411,7 @@ html.cine-rec body > *:not(#stage){display:none!important}
       <div class="nomes"><h1 id="ttl">Av. Sen. Teotônio Vilela</h1><div class="sub" id="sub"></div></div>
       <button id="toggleHud" class="chip" aria-expanded="false" aria-controls="layers"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg><span id="toggleHudT">Camadas</span></button>
     </div>
-    <button class="chip" id="galBtn" hidden>Imagens fotorrealistas</button>
+    <button class="chip" id="galBtn" hidden>Imagens do modelo</button>
     <label class="trecho" id="trechoRow" for="trechoSel"><span>Trecho</span><select class="inp" id="trechoSel" aria-label="Ir para trecho da avenida"></select></label>
     <dl class="tb-row">
       <dt>PD</dt><dd class="mono" id="tbPD"></dd>
@@ -474,7 +472,7 @@ html.cine-rec body > *:not(#stage){display:none!important}
       </div>
       <div class="tool"><h4>Sol e sombras</h4>
         <div class="row"><select class="inp" id="sunM" aria-label="Mês"></select><span class="mono" id="sunHV">16:30</span></div>
-        <input id="sunH" type="range" min="6" max="18" step="0.25" value="16.5" aria-label="Hora do dia" style="accent-color:var(--accent)">
+        <input id="sunH" type="range" min="5.5" max="19" step="0.25" value="16.5" aria-label="Hora do dia" style="accent-color:var(--accent)">
       </div>
       <div class="tool"><h4>Tela</h4>
         <div class="row"><button class="btn" id="shotBtn">Capturar imagem</button><button class="btn" id="fsBtn">Tela cheia</button><button class="btn so-mouse" id="mmBtn" aria-pressed="true">Mini-mapa</button></div>
@@ -511,7 +509,7 @@ html.cine-rec body > *:not(#stage){display:none!important}
   <div class="cw"><canvas id="dockC"></canvas></div>
 </div>
 
-<div id="gal" hidden role="dialog" aria-modal="true" aria-label="Imagens fotorrealistas"><header><b id="galT"></b><span id="galD"></span><button class="nav" id="galP" aria-label="Anterior">‹</button><button class="nav" id="galN" aria-label="Próxima">›</button><button class="btn" id="galS">Baixar</button><button class="btn" id="galX">Fechar</button></header><div class="big"><img id="galI" alt=""></div><div class="th" id="galTh"></div></div>
+<div id="gal" hidden role="dialog" aria-modal="true" aria-label="Imagens do modelo"><header><b id="galT"></b><span id="galD"></span><button class="nav" id="galP" aria-label="Anterior">‹</button><button class="nav" id="galN" aria-label="Próxima">›</button><button class="btn" id="galS">Baixar</button><button class="btn" id="galX">Fechar</button></header><div class="big"><img id="galI" alt=""></div><div class="th" id="galTh"></div></div>
 <div id="shot" hidden><div class="box panel"><b>Imagem da vista</b><span class="hint so-mouse">Clique com o botão direito para salvar.</span><span class="hint so-dedo">Toque e segure a imagem para salvar.</span><img id="shotImg" alt="Captura da vista atual do modelo"><button class="btn" id="shotX" style="justify-self:start">Fechar</button></div></div>
 <div id="toast" class="panel" role="status" hidden></div>
 <div id="cineUI" hidden>
@@ -570,7 +568,7 @@ html.cine-rec body > *:not(#stage){display:none!important}
 <div id="erro" hidden><div><b>Não foi possível abrir o modelo 3D</b><span id="erroTxt"></span><button class="btn" onclick="location.reload()">Tentar de novo</button></div></div>
 
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
-<script type="module" src="js/modelo3d/visor.js?v=72"></script>
+<script type="module" src="js/modelo3d/visor.js?v=73"></script>
 <script>
   /* as peças do visor e o índice já vão descendo junto com ele, em vez de um esperar o outro */
   (function () {

@@ -59,8 +59,20 @@ function pronta(THREE, dados, S, aniso) {
 
 /* ---------- desenho em GLSL ---------- */
 const VERT = 'attribute vec4 aC; varying vec4 vC; varying vec3 vW;';
+/* a beira do piso, em planta (criarChao → medirBeira): x = distância à divisa entre o piso e a terra ou o lote (m; positiva no piso, negativa na terra) ·
+   y = distância ao pé da parede mais próxima (m). As duas param em 1,6 m. O passeio e o terreno usam o MESMO ruído, a mesma terra e o mesmo mato daqui,
+   no mesmo ponto: na linha da divisa os dois lados têm a mesma cor, e ela some. */
+const BEIRA = `uniform sampler2D cG, cN, cB; uniform vec4 cBq;
+vec2 beira(vec3 w, bool piso) { vec2 q = vec2(w.x - cBq.x, cBq.y + w.z) / cBq.zw; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return vec2(piso ? 1.6 : -1.6, 1.6); vec4 t = texture2D(cB, q); return vec2(((piso ? t.r : t.b) - .502) * 3.2, t.g * 1.6); }
+const mat2 GIRB = mat2(.799, .601, -.601, .799);
+float ondaBeira(vec2 p) { return texture2D(cN, GIRB * p / .47).g * .55 + texture2D(cN, p / .13 + .2).r * .45 - .5 + (texture2D(cN, p / 5.3 + .4).r - .5) * .9; }
+vec4 graoBeira(vec2 p) { return texture2D(cG, GIRB * p * ESC_G * 2.6); }
+vec3 terraBeira(vec4 g, vec2 p) { return vec3(.205, .160, .116) * (.55 + 1.05 * g.b) * (.72 + .56 * texture2D(cN, GIRB * p / 2.3 + .57).b); }
+float matoBeira(float e, float on) { return smoothstep(.05, -.03, abs(e) - .02 - max(on, -.05) * .62); }
+vec3 folhaBeira(vec4 g, vec2 p) { return mix(vec3(.040, .060, .015), vec3(.175, .205, .062), smoothstep(.1, .7, g.b)) * (.62 + .8 * texture2D(cN, p / .13 + .2).b); }`;
 const COMUM = `
-varying vec4 vC; varying vec3 vW; uniform sampler2D cG, cC, cN;
+varying vec4 vC; varying vec3 vW; uniform sampler2D cC;
+${BEIRA}
 vec2 chN; float chR; float chD; float chS;   // chS = lustro rasante · inclinação do relevo, rugosidade e distância da câmera
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float linha(float x, float w) { float a = fwidth(x) * .8 + 1e-5; return (1. - smoothstep(w - a, w + a, abs(x))) * clamp(w / a, 0., 1.); }
@@ -78,12 +90,16 @@ vec3 concreto(vec2 p, float claro, out vec4 n1, out vec4 n2) {
   chN = (a.rg - .5) * .9; chR = .86 - .10 * (n2.r - .5); return c; }
 /* trinca irregular: x = distância à linha média (m), já ondulada; w = meia-largura (m). Some aos poucos quando fica menor que o ponto da tela */
 float trinca(float x, float w) { float a = min(fwidth(x), .5) + 1e-4; return (1. - smoothstep(w, w + a, abs(x))) * clamp(w / a * 2.4, 0., 1.); }
+/* o que se vê com o rosto a um metro do piso: areia de 2 mm, poro e película de cimento. Some a 11 m, onde seria menor que o ponto da tela */
+void fino(inout vec3 c, vec2 p, float f) { float v = f * (1. - smoothstep(3.5, 11., chD)); if (v < .004) return; vec4 a = texture2D(cC, p * 3.1 + .3), b = texture2D(cC, GIR * p * 7.3), g = texture2D(cG, GIR * p * ESC_G * 4.6);
+  c *= 1. + v * (.62 * (a.b - .5) + .80 * (b.b - .5) + .86 * (g.b - .31)); c *= 1. - v * (.42 * a.a + .42 * smoothstep(.17, .05, g.b)); chN += v * ((a.rg - .5) * .55 + (g.rg - .5) * .85); }
 float caixa(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return max(q.x, q.y); }
 /* Pista NOVA, como a obra entrega: capa de brita à vista, pano de cada dia de serviço, emenda fria entre as faixas, marca do rolo e a trilha
    de roda dos primeiros meses. Nada de trinca, remendo ou vala: o modelo mostra o PROJETO, e defeito desenhado nele seria lido como
    defeito da obra. O tom é ilustrativo. */
 vec3 cbuq(vec2 p, vec4 k) {
-  vec4 n0 = texture2D(cN, p / 61.), n1 = texture2D(cN, GIR * p / 13.7 + .3), n2 = texture2D(cN, p / 2.7 + .7), n3 = texture2D(cN, GIR * p / .71 + .2); vec4 g = grao(p, n1.a), gg = texture2D(cG, GIR * p * ESC_G * .37 + .11);
+  vec4 n0 = texture2D(cN, p / 61.), n1 = texture2D(cN, GIR * p / 13.7 + .3), n2 = texture2D(cN, p / 2.7 + .7), n3 = texture2D(cN, GIR * p / .71 + .2); vec4 g = grao(p, n1.a); { float q = 1. - smoothstep(3., 10., chD); if (q > .01) g = mix(g, grao(p * 2.3, n1.a), q); }   // de perto, a brita da capa tem o tamanho dela (4 a 5 mm)
+  vec4 gg = texture2D(cG, GIR * p * ESC_G * .37 + .11);
   float s = k.x, d = k.y, v = k.w, fx = step(-1.55, d) + step(1.52, d), dia = floor(s / 43. + fx * .43);
   float pedra = .52 + 1.18 * g.b, solta = smoothstep(.42, .66, n1.r * .5 + n2.b * .5);
   vec3 cor = vec3(.118, .115, .109); float t = 1. + .26 * (n0.r - .5) + .28 * (n1.g - .5) + .20 * (n2.b - .5); t *= 1. + .34 * solta * (gg.b - .34);
@@ -109,25 +125,44 @@ const RECEITA = {
     float jt = perto(p.x, 5.), jl = perto(p.y + 1.52, 3.05), j = max(linha(jt, .006), linha(jl, .006)); c *= 1. - .22 * exp(-min(jt, jl) * 26.); c = mix(c, vec3(.022), j * .92); chN *= 1. - j; c *= 1. - .25 * smoothstep(.6, .42, vC.z); chS = .16;`,
   /* passeio desempenado: placa concretada a cada 1,80 m, tom de cada betonada, junta suja, mancha e pó */
   passeio: `vec4 a, b; vec2 pl = vec2(1.8, 1.8), p = vC.xy + vec2(0., .35), id = floor(p / pl), f = fract(p / pl) * pl; float h = h12(id + 3.), h2 = h12(id + 17.), h3 = h12(id + 59.), lote = h12(vec2(floor(id.x / 6.), 9.));
-    c = concreto(vW.xz, .395, a, b); vec4 lg = texture2D(cN, vW.xz / 5.3 + .4), fi = texture2D(cN, GIR * vW.xz / .47);
-    c *= mix(.86, 1.08, h) * mix(.93, 1.05, lote) * mix(vec3(1.06, 1., .90), vec3(.99, 1., .98), h2); if (h3 < .10) c *= vec3(.86, .86, .87);
-    float des = texture2D(cC, (GIR * vW.xz) * vec2(.9, .16) + h).b - .5; c *= 1. + .26 * des; chN.x += .12 * des;
-    float ar = smoothstep(.50, .72, lg.g * .5 + b.r * .5); vec4 gr = grao(vW.xz * .8, lg.r); c *= mix(1., .62 + 1.05 * gr.b, .75 * ar); chN += (gr.rg - .5) * ar;
-    vec2 bd = pl * .5 - abs(f - pl * .5); float m = min(bd.x, bd.y), j = max(linha(bd.x, .006), linha(bd.y, .006)), mus = smoothstep(.57, .68, lg.b * .6 + b.g * .4);
-    c *= 1. - (.16 + .30 * b.g) * exp(-m * 13.); float su = smoothstep(.50, .72, a.r * .45 + b.r * .55); c *= 1. - .16 * su; c = mix(c, vec3(.225, .178, .122), .20 * smoothstep(.50, .74, a.g * .6 + b.b * .4));
-    c = mix(c, vec3(.055, .046, .034), j * .9); c = mix(c, vec3(.060, .095, .028), mus * smoothstep(.022, .006, m + (fi.r - .5) * .07) * .15); chN *= 1. - j;
-    vec2 gi = floor(vW.xz / .62), gf = fract(vW.xz / .62) * .62; float gh = h12(gi), gr2 = .014 + .02 * h12(gi + 9.), gd = length(gf - .08 - .46 * vec2(h12(gi + 3.), h12(gi + 5.))); if (gh < .06) c *= 1. - .40 * (1. - smoothstep(gr2 * .7, gr2 + fwidth(gd), gd));
-    c *= 1. - .34 * exp(-vC.z * 7.); chS = .12;`,
+    c = concreto(vW.xz, .385, a, b); chN *= .6; vec4 lg = texture2D(cN, vW.xz / 5.3 + .4), fi = texture2D(cN, GIR * vW.xz / .47), mi = texture2D(cN, vW.xz / .13 + .2); vec4 gr = texture2D(cG, GIR * vW.xz * ESC_G * 2.6); float fn = fi.g * .55 + mi.r * .45;
+    c *= vec3(.955, 1., 1.055) * mix(.80, 1.10, h) * mix(.92, 1.05, lote) * mix(vec3(1.05, 1., .92), vec3(.98, 1., 1.), h2);
+    float nova = step(h3, .07); c = mix(c, vec3(dot(c, vec3(.33))) * vec3(.80, .81, .80), nova);   // a placa refeita para a ligação de alguém: mais nova, mais cinza
+    float des = texture2D(cC, (GIR * vW.xz) * vec2(.9, .16) + h).b - .5; c *= 1. + .24 * des; chN.x += .10 * des;
+    float ar = smoothstep(.50, .70, lg.g * .5 + b.r * .5) * (1. - nova); c *= mix(1., .66 + 1.02 * gr.b, .70 * ar); chN += (gr.rg - .5) * .9 * ar;   // onde a nata gastou, a areia aparece
+    vec2 bd = pl * .5 - abs(f - pl * .5) + (mi.rg - .5) * .006; float m = min(bd.x, bd.y), lj = .0042 + .006 * smoothstep(.58, .70, fn), j = max(linha(bd.x, lj), linha(bd.y, lj)), mus = smoothstep(.55, .66, lg.b * .55 + b.g * .45);
+    c *= 1. - (.12 + .26 * b.g) * exp(-m * 15.); c *= 1. + .10 * smoothstep(.03, .012, m) * (1. - j); float su = smoothstep(.50, .72, a.r * .45 + b.r * .55); c *= 1. - .17 * su; c = mix(c, vec3(.215, .176, .130), .18 * smoothstep(.50, .74, a.g * .6 + b.b * .4));
+    // trinca de retração, fina como cabelo, numa placa em cada nove
+    if (h3 > .89) { float g0 = 6.283 * h2, tr = dot(f - pl * (.35 + .3 * h), vec2(cos(g0), sin(g0))) + (fi.b - .5) * .34 + (mi.g - .5) * .035; float tk = trinca(tr, .0011); c *= 1. - .10 * exp(-abs(tr) * 60.); c = mix(c, vec3(.050, .044, .036), tk * .82); chN *= 1. - tk; }
+    c = mix(c, vec3(.050, .043, .034) * (.6 + 1.2 * gr.b), j * .92); chN *= 1. - j;
+    // mato na junta: folha miúda, em tufos, e o limo em volta
+    float mj = mus * smoothstep(.022 + .034 * mus, .0, m + (fn - .5) * .13); c = mix(c, mix(vec3(.030, .052, .012), vec3(.150, .205, .050), smoothstep(.12, .75, gr.b)) * (.75 + .6 * fi.r), smoothstep(.25, .55, mj) * .88); c = mix(c, vec3(.080, .092, .045), mus * .30 * smoothstep(.16, .0, m + (fi.r - .5) * .12));
+    vec2 gi = floor(vW.xz / .62), gf = fract(vW.xz / .62) * .62; float gh = h12(gi), gr2 = .014 + .02 * h12(gi + 9.), gd = length(gf - .08 - .46 * vec2(h12(gi + 3.), h12(gi + 5.))); if (gh < .05) c *= 1. - .34 * (1. - smoothstep(gr2 * .7, gr2 + fwidth(gd), gd));
+    // caixa de ligação (água, luz): tampa pequena, rente ao piso, uma em cada trinta placas
+    if (h12(id + 101.) < .034 && nova < .5) { vec2 q = f - vec2(.90, .72); float bx = caixa(q, vec2(0.), vec2(.20)), fr = 1. - smoothstep(.0, .004 + fwidth(bx), abs(bx) - .012), de = 1. - smoothstep(-.004, .004, bx + .012); vec2 xz = abs(fract(vec2(q.x + q.y, q.x - q.y) / .036) - .5); float rl = smoothstep(.16, .30, min(xz.x, xz.y)) * (1. - smoothstep(.006, .02, fwidth(q.x)));
+      vec3 fe = mix(vec3(.105, .088, .072), vec3(.150, .100, .062), smoothstep(.4, .7, fi.r)) * (.78 + .5 * rl); c = mix(c, fe * (.8 + .5 * gr.b), de); c *= 1. - .62 * fr; c = mix(c, vec3(.17, .14, .10), .30 * de * smoothstep(.5, .7, fn)); chR = mix(chR, .62, de); c *= 1. - .20 * smoothstep(.09, .0, bx) * (1. - de); }
+    c *= 1. - .30 * exp(-vC.z * 8.); fino(c, vW.xz, 1.);
+    // o encontro com a terra e com o muro: pó, borda comida, capim que avança; no pé da parede, limo e fuligem
+    vec2 be = beira(vW, true); float e = be.x, on = ondaBeira(vW.xz); vec3 po = terraBeira(gr, vW.xz);
+    c = mix(c, po, .30 * smoothstep(1.2, .1, e + on * 1.4) + .58 * smoothstep(.52, .02, e + on * .95)); float inv = matoBeira(e, on); c = mix(c, folhaBeira(gr, vW.xz), inv * .92); chN = mix(chN, (gr.rg - .5) * 1.6, inv);
+    float pm = be.y + on * .30; c *= 1. - .52 * smoothstep(.42, .0, pm); c = mix(c, vec3(.052, .062, .026) * (.5 + 1.2 * gr.b), .78 * smoothstep(.12, .0, pm - .05 * mus)); chS = .12;`,
   plataforma: `vec4 a, b; c = concreto(vW.xz, .40, a, b); vec2 pl = vec2(1.5, 1.5), p = vC.xy, id = floor(p / pl); c *= mix(.88, 1.08, h12(id + 9.)); vec2 bd = pl * .5 - abs(fract(p / pl) - .5) * pl; float m = min(bd.x, bd.y), j = max(linha(bd.x, .004), linha(bd.y, .004));
-    c *= 1. - .16 * exp(-m * 20.); c = mix(c, vec3(.06, .055, .048), j * .8); c *= 1. - .22 * smoothstep(.5, .85, a.r * .5 + b.g * .5); chR -= .12;`,
+    c *= 1. - .16 * exp(-m * 20.); c = mix(c, vec3(.06, .055, .048), j * .8); c *= 1. - .22 * smoothstep(.5, .85, a.r * .5 + b.g * .5); chR -= .12; fino(c, vW.xz, .8);`,
   sarjeta: `vec4 a, b; c = concreto(vW.xz, .34, a, b); float s = vC.x, z = vC.z; float j = linha(perto(s, 3.), .008); c *= .80 + .34 * h12(vec2(floor(s / 3.), 7.)); vec4 lg = texture2D(cN, vW.xz / 6.1); float fio = smoothstep(.34, .02, z + (b.g - .5) * .20);
-    c = mix(c, vec3(.215, .168, .112) * (.6 + .8 * b.b), smoothstep(.42, .60, lg.r * .5 + b.r * .5) * .62); c = mix(c, vec3(.082, .068, .050) * (.7 + .6 * b.b), fio * (.42 + .44 * a.g)); c *= 1. - .35 * exp(-z * 30.); c = mix(c, vec3(.125, .115, .100), smoothstep(.34, .47, z + (b.r - .5) * .16) * .70); chR -= .26 * fio * lg.b; chS = .15 + .5 * fio * lg.b; c = mix(c, vec3(.045), j * .85);`,
-  guia: `vec3 N = nmundo(); vec4 a, b; vec2 q = parede(N); c = concreto(q, .37, a, b); float s = vC.x, M = 1., topo = step(.7, N.y), lado = 1. - step(.7, abs(N.y)); vec2 id = vec2(floor(s / M), 3.); c *= .78 + .36 * h12(id); float jd = perto(s, M), j = linha(jd, .006);
+    c = mix(c, vec3(.215, .168, .112) * (.6 + .8 * b.b), smoothstep(.42, .60, lg.r * .5 + b.r * .5) * .62); c = mix(c, vec3(.082, .068, .050) * (.7 + .6 * b.b), fio * (.42 + .44 * a.g)); c *= 1. - .35 * exp(-z * 30.); c = mix(c, vec3(.125, .115, .100), smoothstep(.34, .47, z + (b.r - .5) * .16) * .70); chR -= .26 * fio * lg.b; chS = .15 + .5 * fio * lg.b; c = mix(c, vec3(.045), j * .85); fino(c, vW.xz, 1.);`,
+  guia: `vec3 N = nmundo(); vec4 a, b; vec2 q = parede(N); c = concreto(q, .37, a, b); float s = vC.x, M = 1., topo = step(.7, N.y), lado = 1. - step(.7, abs(N.y)); vec2 id = vec2(floor(s / M), 3.); c *= .78 + .36 * h12(id); float jd = perto(s + (texture2D(cN, q / .11).g - .5) * .006, M), j = linha(jd, .0035);
     // caiação gasta: o branco fica no topo e na face alta, falha na quina e onde o pneu raspa
     vec4 lg = texture2D(cN, vec2(s / 3.7, .3)), fi = texture2D(cN, q / .53 + .2); float cal = smoothstep(.66, .50, b.r * .34 + fi.g * .30 + lg.r * .36 - .10 + .10 * exp(-max(vC.z, 0.) * 40.) * lado) * max(topo, lado * smoothstep(.02, .06, vC.y)); c = mix(c, vec3(.80, .785, .74) * (.80 + .32 * a.b), cal * .88);
     float ras = lado * smoothstep(.60, .74, texture2D(cN, vec2(s / 1.9, vC.y * 3.)).b) ; c = mix(c, vec3(.05), ras * .18); c *= 1. - .30 * exp(-jd * 34.); c = mix(c, vec3(.045, .040, .034), j * .9);
-    c *= mix(1., .40, exp(-max(vC.y, 0.) * 26.) * lado); c = mix(c, vec3(.165, .125, .082), .62 * smoothstep(.13, .0, vC.y + (b.g - .5) * .10) * lado); c *= 1. - .22 * topo * smoothstep(.45, .70, b.b); chS = .12;`,
-  rampa: `vec4 a, b; c = concreto(vW.xz, .37, a, b); float r = perto(vC.y, .055), w = clamp(1.4 - fwidth(vC.y) / .03, 0., 1.); c *= 1. - .34 * w * smoothstep(.012, .004, r); c *= 1. - .34 * smoothstep(.48, .72, a.g * .5 + b.r * .5); c = mix(c, vec3(.22, .175, .12), .35 * smoothstep(.5, .75, b.b)); chS = .12;`,
+    c *= mix(1., .40, exp(-max(vC.y, 0.) * 26.) * lado); c = mix(c, vec3(.165, .125, .082), .62 * smoothstep(.13, .0, vC.y + (b.g - .5) * .10) * lado); c *= 1. - .22 * topo * smoothstep(.45, .70, b.b);
+    // quina lascada, com a brita à vista, e o tufo de mato no pé e na junta entre duas peças
+    vec4 gr = texture2D(cG, GIR * q * ESC_G * 1.7), mi = texture2D(cN, q / .13 + .2); float fn = fi.g * .55 + mi.r * .45, qi = lado * smoothstep(.030, .006, vC.z + (fn - .5) * .10) * smoothstep(.52, .62, lg.g * .5 + fi.b * .5); c = mix(c, vec3(.270, .250, .215) * (.45 + 1.3 * gr.b), qi * .85); chN += (gr.rg - .5) * qi;
+    // o pé da guia acima do pavimento fica a uns 15 cm do topo (o resto dela está enterrado): barro que a chuva respinga e a roda joga
+    float sj = lado * smoothstep(.030, .115, vC.z + (fn - .5) * .10 + (lg.r - .5) * .06); c = mix(c, vec3(.150, .118, .082) * (.55 + 1.1 * gr.b), sj * .74);
+    float mt = smoothstep(.50, .60, lg.b * .6 + b.r * .4) * max(smoothstep(.080, .120, vC.z + (fn - .5) * .11) * lado, smoothstep(.030, .0, jd + (fn - .5) * .10)); c = mix(c, mix(vec3(.030, .050, .012), vec3(.140, .190, .048), smoothstep(.12, .75, gr.b)), smoothstep(.2, .6, mt) * .85); chS = .12; fino(c, q, 1.);`,
+  /* rampa: concreto riscado, sulco de 4 mm a cada 3 cm, com pó dentro dele */
+  rampa: `vec4 a, b; c = concreto(vW.xz, .375, a, b); chN *= .5; c *= vec3(.965, 1., 1.04); vec4 mi = texture2D(cN, vW.xz / .13 + .2), gr = texture2D(cG, GIR * vW.xz * ESC_G * 2.6); float r = perto(vC.y + (mi.r - .5) * .004, .03), w = clamp(1.5 - fwidth(vC.y) / .012, 0., 1.), su = 1. - smoothstep(.0018, .0034 + fwidth(vC.y) * .7, r); c *= 1. - .05 * (1. - w); c = mix(c, vec3(.085, .072, .055) * (.7 + .8 * gr.b), .72 * su * w); chN.y += w * .35 * (1. - su) * smoothstep(.008, .003, r);
+    c *= 1. - .24 * smoothstep(.48, .72, a.g * .5 + b.r * .5); c = mix(c, vec3(.215, .176, .130), .28 * smoothstep(.5, .75, b.b)); chS = .12; fino(c, vW.xz, 1.);`,
   /* ciclovia: acabamento vermelho sobre a base, com grão, passada de roda, emenda e desbotado */
   ciclovia: `vec4 n1 = texture2D(cN, vW.xz / 11.3), n2 = texture2D(cN, GIR * vW.xz / 1.9 + .4), n3 = texture2D(cN, vW.xz / .43); vec4 g = grao(vW.xz, n1.a); vec2 p = vC.xy; float pano = h12(vec2(floor(p.x / 9.), 5.));
     vec3 tin = mix(vec3(.400, .058, .036), vec3(.500, .112, .072), n1.r * .7 + pano * .5 - .1) * (.66 + .80 * g.b); float rolo = texture2D(cC, vec2(p.x * .22, p.y * 2.6)).b - .5; tin *= 1. + .20 * rolo + .16 * (n2.g - .5);   // demão de rolo ao comprido
@@ -202,7 +237,8 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
   for (let i = 0; i < hc.length; i++) hc[i] = f2[i] * .55 + f1[i] * .5 - poro[i] * .6;
   const tom = new Float32Array(SC * SC); for (let i = 0; i < tom.length; i++) tom[i] = f1[i] * .5 + f2[i] * .5;
   const SN = 256, N4 = [101, 211, 307, 401].map((s, i) => fbm(SN, [5, 6, 4, 7][i], 5, s, .58)), nv = new Uint8Array(SN * SN * 4); for (let i = 0; i < SN * SN; i++) for (let k = 0; k < 4; k++) nv[4 * i + k] = N4[k][i] * 255;
-  const U = { cG: { value: pronta(THREE, rgba(SG, pd.h, .62, pd.t, pd.h), SG, aniso) }, cC: { value: pronta(THREE, rgba(SC, hc, 1.0, tom, poro), SC, aniso) }, cN: { value: pronta(THREE, nv, SN, aniso) } };
+  const vz = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1, THREE.RGBAFormat); vz.needsUpdate = true;
+  const U = { cB: { value: vz }, cBq: { value: new THREE.Vector4(0, 0, 1, 1) }, cG: { value: pronta(THREE, rgba(SG, pd.h, .62, pd.t, pd.h), SG, aniso) }, cC: { value: pronta(THREE, rgba(SC, hc, 1.0, tom, poro), SC, aniso) }, cN: { value: pronta(THREE, nv, SN, aniso) } };
   const ESC = (SG / NG) > 0 ? (1 / (NG * .0105)).toFixed(5) : '1.';
 
   /* Veste o material com a receita. A cópia (varredura do cinema, seção) leva a roupa junto:
@@ -215,7 +251,7 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT).replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = aC; ' + (/^tatil/.test(nome) ? 'transformed.y += .008; ' : '') + 'vW = (modelMatrix * vec4(transformed, 1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + COMUM.replace(/ESC_G/g, ESC))
-        .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; chN = vec2(0.); chR = .9; chS = .1; chD = length(vViewPosition); ${RECEITA[nome]} diffuseColor.rgb = max(c, vec3(.004)); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; chN = vec2(0.); chR = .9; chS = .1; chD = length(vViewPosition); ${RECEITA[nome].replace(/ESC_G/g, ESC)} diffuseColor.rgb = max(c, vec3(.004)); }`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(chR, .05, 1.);')
         // o reflexo rasante do céu azulava asfalto e concreto: superfície áspera e suja quase não espelha
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + (nome === 'agua' ? '' : `\nmaterial.specularColor *= ${nome === 'pintura' ? '.5' : nome === 'asfalto' ? '.24 + chS' : '.38'};`))
@@ -343,5 +379,46 @@ export function criarChao({ THREE, alta, aniso = 4, ALN }) {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(C, 4)); g.computeVertexNormals();
     const N = g.attributes.normal.array; for (let t = 0; t < nt; t++) if (N[9 * t + 1] < 0) { for (const [a, w] of [[pos, 3], [C, 4]]) for (let c = 0; c < w; c++) { const i = (3 * t + 1) * w + c, j = (3 * t + 2) * w + c, q = a[i]; a[i] = a[j]; a[j] = q; } } g.computeVertexNormals(); return g;
   }
-  return { U, veste, gradeDaGuia, atribuiPista, atribuiGuia, atribuiMuro, geoTatil, reassenta, refina };
+  /* A beira do piso em planta, 1 ponto = 0,5 m. A distância é a exata, até o segmento: interpolada, a linha sai lisa. Só conta a divisa que tem TERRA do outro
+     lado (a do passeio com a guia, com a rampa ou com o trecho vizinho não é beira). parede = malhas de casa e muro; entra só o que fica junto do passeio.
+     topo = [{ mesh }], pega(x, y) = { z, o } da superfície ali. Só aparência: nenhum ponto do modelo se mexe. */
+  const MOLE = new Set(['terreno', 'grama']), PX = .5, AL = 1.6; let BRD = null;
+  function medirBeira({ topo, pega, paredes }) {
+    const t0 = performance.now();
+    if (!BRD || BRD.topos !== topo.length) {
+      const S = [], b = [1e9, 1e9, -1e9, -1e9];
+      for (const { mesh } of topo) { if (!['passeio', 'plataforma', 'rampa'].includes(mesh.userData.stype) || mesh.userData.tatil) continue; const P = mesh.geometry.attributes.position.array, I = mesh.geometry.index ? mesh.geometry.index.array : null, n = I ? I.length : P.length / 3, U_ = new Map(), id = new Map();
+        const v = i => { const k = Math.round(P[3 * i] * 200) * 1048576 + Math.round(P[3 * i + 2] * 200); let q = id.get(k); if (q == null) id.set(k, q = id.size); return q; };
+        for (let t = 0; t + 2 < n; t += 3) { const q = [0, 1, 2].map(k => I ? I[t + k] : t + k), w = q.map(v); for (let k = 0; k < 3; k++) { const a = w[k], c = w[(k + 1) % 3]; if (a === c) continue; const ch = a < c ? a * 1048576 + c : c * 1048576 + a; U_.set(ch, U_.has(ch) ? null : [q[k], q[(k + 1) % 3], q[(k + 2) % 3]]); } }
+        for (const e of U_.values()) { if (!e) continue; const [A, B, C] = e.map(i => [P[3 * i], -P[3 * i + 2]]), dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy); if (l < .02) continue; let nx = dy / l, ny = -dx / l; if ((C[0] - A[0]) * nx + (C[1] - A[1]) * ny > 0) { nx = -nx; ny = -ny; }   // para fora
+          const h = pega((A[0] + B[0]) / 2 + nx * .22, (A[1] + B[1]) / 2 + ny * .22); if (h && !MOLE.has(h.o.userData.stype)) continue; S.push([A[0], A[1], B[0], B[1], nx, ny]); for (const p of [A, B]) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); } } }
+      if (!S.length) return null; b[0] -= 2; b[1] -= 2; b[2] += 2; b[3] += 2; const W = Math.ceil((b[2] - b[0]) / PX), H = Math.ceil((b[3] - b[1]) / PX), D = new Float32Array(W * H).fill(AL), F = new Float32Array(W * H), LD = new Int8Array(W * H).fill(1);
+      BRD = { S, b, W, H, D, LD, topos: topo.length, perto: new Set() }; for (const s of S) { for (let x = Math.floor((Math.min(s[0], s[2]) - 2) / 4); x <= Math.floor((Math.max(s[0], s[2]) + 2) / 4); x++) for (let y = Math.floor((Math.min(s[1], s[3]) - 2) / 4); y <= Math.floor((Math.max(s[1], s[3]) + 2) / 4); y++) BRD.perto.add(x * 65536 + y);
+        // no canto, dois segmentos empatam: manda o que está mais de frente para o ponto
+        varre(s, (o, d, px, py) => { const pe = Math.abs(px * s[4] + py * s[5]); if (d < D[o] - 1e-4 || (d < D[o] + 1e-4 && pe > F[o])) { D[o] = d; F[o] = pe; LD[o] = px * s[4] + py * s[5] > 0 ? -1 : 1; } }); }
+      // longe de toda beira o ponto não tem lado: vale +1,6 para quem lê do piso (vermelho) e −1,6 para quem lê da terra (azul)
+    }
+    const { b, W, H, D, LD, perto } = BRD, G = new Float32Array(W * H).fill(AL), feito = new Set(), p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; let np = 0;
+    for (const m of paredes) { const g = m.geometry, P = g.attributes.position, I = g.index ? g.index.array : null, n = Math.min(I ? I.length : P.count, g.drawRange.count); m.updateWorldMatrix(true, false); const E = m.matrixWorld;
+      for (let t = 0; t + 2 < n; t += 3) { p[0].fromBufferAttribute(P, I ? I[t] : t).applyMatrix4(E); if (!perto.has(Math.floor(p[0].x / 4) * 65536 + Math.floor(-p[0].z / 4))) continue; p[1].fromBufferAttribute(P, I ? I[t + 1] : t + 1).applyMatrix4(E); p[2].fromBufferAttribute(P, I ? I[t + 2] : t + 2).applyMatrix4(E);
+        const [A, B, C] = p, ux = B.x - A.x, uz = B.z - A.z, vx = C.x - A.x, vz = C.z - A.z, ar = Math.abs(ux * vz - uz * vx), y0 = Math.min(A.y, B.y, C.y), y1 = Math.max(A.y, B.y, C.y); if (y1 - y0 < .5) continue;
+        let q = [A, B], L = Math.hypot(ux, uz); { const l2 = Math.hypot(vx, vz), l3 = Math.hypot(C.x - B.x, C.z - B.z); if (l2 > L) { q = [A, C]; L = l2; } if (l3 > L) { q = [B, C]; L = l3; } } if (L < .3 || ar > .04 * L) continue;   // de pé, em planta, é uma linha
+        const k = q.map(v => Math.round(v.x * 4) * 65536 + Math.round(v.z * 4)).sort().join(); if (feito.has(k)) continue; const h = pega((q[0].x + q[1].x) / 2, -(q[0].z + q[1].z) / 2); if (h && (y0 > h.z + .5 || y1 < h.z + .4)) continue; feito.add(k); np++;
+        varre([q[0].x, -q[0].z, q[1].x, -q[1].z], (o, d) => { if (d < G[o]) G[o] = d; }); } }
+    function varre(s, f) { const dx = s[2] - s[0], dy = s[3] - s[1], l2 = dx * dx + dy * dy || 1, i0 = Math.max(0, Math.floor((Math.min(s[0], s[2]) - AL - BRD.b[0]) / PX)), i1 = Math.min(BRD.W - 1, Math.ceil((Math.max(s[0], s[2]) + AL - BRD.b[0]) / PX)), j0 = Math.max(0, Math.floor((BRD.b[3] - Math.max(s[1], s[3]) - AL) / PX)), j1 = Math.min(BRD.H - 1, Math.ceil((BRD.b[3] - Math.min(s[1], s[3]) + AL) / PX));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = BRD.b[0] + (i + .5) * PX - s[0], y = BRD.b[3] - (j + .5) * PX - s[1], t = Math.max(0, Math.min(1, (x * dx + y * dy) / l2)), ex = x - t * dx, ey = y - t * dy, d = Math.hypot(ex, ey); if (d < AL) f(j * BRD.W + i, d, ex, ey); } }
+    const o = new Uint8Array(W * H * 4), q = v => Math.max(0, Math.min(255, Math.round(128 + v / 3.2 * 255))); for (let i = 0; i < W * H; i++) { const d = D[i], l = d >= AL; o[4 * i] = q(l ? AL : LD[i] * d); o[4 * i + 1] = Math.round(G[i] / AL * 255); o[4 * i + 2] = q(l ? -AL : LD[i] * d); o[4 * i + 3] = 255; }
+    const t = new THREE.DataTexture(o, W, H, THREE.RGBAFormat); t.unpackAlignment = 1; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.cB.value.dispose(); U.cB.value = t; U.cBq.value.set(b[0], b[3], W * PX, H * PX);
+    return { beiras: BRD.S.length, paredes: np, ms: Math.round(performance.now() - t0), W, H };
+  }
+  /* O chão medido tira o do modelo onde existe (mEnt). Parte dele é SUPOSTA e fica escondida, mas a planta a marcava assim mesmo: ali não desenhava nem um nem
+     outro, e pelo buraco se via o fundo escuro com o listrado da sombra (as manchas pretas do lote da esquina). Aqui a marca sai. */
+  function semSuposto(tex, caixa, grupo, supostos) {
+    const { data: a, width: W, height: H } = tex.image; if (!grupo || !a || W * H !== a.length) return 0; const S = new Uint8Array(a.length), T = new Uint8Array(a.length), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; let api = null, n = 0; grupo.traverse(o => { api ||= o.userData.api || null; }); if (!api) return 0; const lx = caixa[2] / W, lz = caixa[3] / H;
+    grupo.traverse(o => { const E = o.isMesh && o.geometry.attributes.aEl; if (!E) return; const P = o.geometry.attributes.position; let pronta_ = false;
+      for (const I of [o.userData.chao, o.userData.fundo]) if (I) for (let t = 0; t < I.length; t += 3) { const sup = supostos.includes((api.elementos[E.getX(I[t])] || {}).id); if (!pronta_) { o.updateWorldMatrix(true, false); pronta_ = true; } const [A, B, C] = v.map((q, k) => { q.fromBufferAttribute(P, I[t + k]).applyMatrix4(o.matrixWorld); return [(q.x - caixa[0]) / lx, (caixa[1] - q.z) / lz]; }), d = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if (Math.abs(d) < 1e-6) continue; const M = sup ? S : T;
+        for (let y = Math.max(0, Math.ceil(Math.min(A[1], B[1], C[1]) - .5)); y <= Math.min(H - 1, Math.floor(Math.max(A[1], B[1], C[1]) - .5)); y++) for (let x = Math.max(0, Math.ceil(Math.min(A[0], B[0], C[0]) - .5)); x <= Math.min(W - 1, Math.floor(Math.max(A[0], B[0], C[0]) - .5)); x++) { const px = x + .5, py = y + .5, s = ((px - A[0]) * (C[1] - A[1]) - (py - A[1]) * (C[0] - A[0])) / d, u = ((B[0] - A[0]) * (py - A[1]) - (B[1] - A[1]) * (px - A[0])) / d; if (s >= 0 && u >= 0 && s + u <= 1) M[y * W + x] = 1; } } });
+    for (let i = 0; i < a.length; i++) if (a[i] && S[i] && !T[i]) { a[i] = 0; n++; } if (n) tex.needsUpdate = true; return n;
+  }
+  return { U, BEIRA: BEIRA.replace(/ESC_G/g, ESC), medirBeira, semSuposto, veste, gradeDaGuia, atribuiPista, atribuiGuia, atribuiMuro, geoTatil, reassenta, refina };
 }

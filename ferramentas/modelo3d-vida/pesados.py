@@ -140,6 +140,34 @@ def basculante(at,q=0):
     # carga: monte irregular; o osso sobe e achata
     n,m=((14,8),(8,5),(4,3))[q]; r=np.random.default_rng(2); X=np.linspace(x0+.02,x1-.08,n+1); Z=np.linspace(-h+e,h-e,m+1); Y=np.array([[1.30+.66*math.sin(math.pi*(i+.25)/(n+.5))**.8*math.sin(math.pi*(j+.3)/(m+.6))**.9+(r.normal(0,.035) if 0<i<n and 0<j<m else -.04) for j in range(m+1)] for i in range(n+1)]); P=np.array([[[X[i],Y[i,j],Z[j]] for j in range(m+1)] for i in range(n+1)]); N=un(np.cross(np.gradient(P,axis=0),np.gradient(P,axis=1))); N*=np.sign(N[...,1:2]); g.grade(P,N,'terra','#ffffff',None,2)
     return g
+BAU=dict(x0=-3.32,x1=1.92,y0=1.0,y1=3.36,h=1.23)
+def bau_pinta(at,ppm=70):
+    """lateral e traseira do baú: chapa branca com nervura, faixa na cor da cabine, ferragem e lameira"""
+    b=BAU; L=b['x1']-b['x0']; H=b['y1']-b['y0']; W=2*b['h']; CH=(222,224,222); t=at.poe(Tela('bau_l',L,H,ppm,CH,FO)); rg=np.random.default_rng(9)
+    for x in np.arange(.22,L-.05,.31): t.lin([(x,.14),(x,H-.10)],.016,(196,199,198)); t.lin([(x+.018,.14),(x+.018,H-.10)],.010,(238,240,238))
+    t.pol([(0,.62),(L,1.02),(L,1.40),(0,1.0)],(255,255,255),TI); t.pol([(0,.50),(L,.90),(L,.96),(0,.56)],(255,255,255),TI)
+    for i in range(26): x=rg.uniform(.1,L-.1); h=rg.uniform(.25,1.0); t.lin([(x,H-.09),(x+rg.uniform(-.01,.01),H-.09-h)],rg.uniform(.012,.03),(205,204,198),None)
+    for y0,y1 in((0,.13),(H-.09,H)): t.ret(0,y0,L,y1,(150,154,156),FO)
+    [t.ret(x,.025,x+.30,.085,(196,34,26) if i%2 else (232,232,226),FO) for i,x in enumerate(np.arange(.15,L-.3,.42))]; t.grad(0,0,L,.75,(.74,.71,.66),(1,1,1))
+    t=at.poe(Tela('bau_t',W,H,ppm,CH,FO)); [t.ret(*q,(150,154,156),FO) for q in((0,0,W,.14),(0,H-.12,W,H),(0,0,.09,H),(W-.09,0,W,H))]; t.lin([(W/2,.14),(W/2,H-.12)],.022,(40,42,44))
+    for s in(-1,1):
+        for d in(.16,.42): x=W/2+s*d; t.lin([(x,.10),(x,H-.08)],.035,(120,125,128)); t.lin([(x-.02,.95),(x+s*.16,.95)],.045,(60,64,67))
+        for y in(.35,1.0,1.65,2.1): t.ret(W/2+s*(W/2-.17)-.09,y-.035,W/2+s*(W/2-.17)+.09,y+.035,(130,134,137),FO)
+    [t.ret(x,.03,x+.22,.10,(196,34,26) if i%2 else (232,232,226),FO) for i,x in enumerate(np.arange(.14,W-.3,.30))]; t.grad(0,0,W,.9,(.66,.63,.58),(1,1,1))
+def bau(at,q=0,e=.88):
+    """caminhão baú leve (3/4), 6,55 m"""
+    g=P3(); cb_malha(g,at,q); b=BAU; x0,x1,y0,y1,h=[b[k] for k in('x0','x1','y0','y1','h')]; B='#1c1e20'
+    for s in(1,-1):
+        g.caixa([x0+.05,.72,s*.36],[3.9,.96,s*.46],'metal',B,.01); roda(g,at,2.82,s*1.06,.50,.26,'pesada',q); roda(g,at,-1.75,s*1.07,.50,.26,'pesada',q,True)
+        if q<2: roda(g,at,-1.75,s*.78,.50,.24,'pesada',2,True); g.caixa([x0+.25,.40,s*.66],[x0+.29,.86,s*1.18],'metal','#151617',.0); g.caixa([-.95,.50,s*1.10],[1.55,.58,s*1.16],'metal','#8d9296',.01); g.caixa([-.95,.74,s*1.10],[1.55,.82,s*1.16],'metal','#8d9296',.01)
+        U=[at.uv('bau_l',a,c_) for a,c_ in((0,0),(x1-x0,0),(x1-x0,y1-y0),(0,y1-y0))]; g.quad([x0,y0,s*h],[x1,y0,s*h],[x1,y1,s*h],[x0,y1,s*h],'atlas','#ffffff',U,dois=False) if s>0 else g.quad([x1,y0,-h],[x0,y0,-h],[x0,y1,-h],[x1,y1,-h],'atlas','#ffffff',[U[1],U[0],U[3],U[2]])
+    U=[at.uv('bau_t',a,c_) for a,c_ in((0,0),(2*h,0),(2*h,y1-y0),(0,y1-y0))]; g.quad([x0,y0,-h],[x0,y0,h],[x0,y1,h],[x0,y1,-h],'atlas','#ffffff',U)
+    g.quad([x1,y0,h],[x1,y0,-h],[x1,y1,-h],[x1,y1,h],'metal','#cfd2d0'); g.quad([x0,y1,h],[x1,y1,h],[x1,y1,-h],[x0,y1,-h],'metal','#d6d8d5'); g.quad([x0,y0,-h],[x1,y0,-h],[x1,y0,h],[x0,y0,h],'metal','#17181a')
+    if q<2:   # quinas de alumínio, para-choque, lanternas e tanque
+        for s in(1,-1): g.caixa([x0-.03,y0-.02,s*(h-.03)],[x0+.05,y1+.02,s*(h+.02)],'metal','#a9adaf',.01); g.caixa([x1-.05,y0-.02,s*(h-.03)],[x1+.02,y1+.02,s*(h+.02)],'metal','#a9adaf',.01); g.caixa([x0,y1-.03,s*(h-.04)],[x1,y1+.02,s*(h+.015)],'metal','#a9adaf',.01); g.caixa([x0-.05,.74,s*.72],[x0+.02,.90,s*1.16],'placa','#b8241c',.01); g.caixa([x0-.055,.78,s*.72],[x0,.86,s*.84],'placa','#e0dcd0',.0)
+        g.caixa([x0-.02,.46,-1.12],[x0+.06,.58,1.12],'placa','#d8d8d3',.01); [g.caixa([x0-.026,.46,z],[x0+.02,.58,z+.20],'placa','#b8241c',.0) for z in(-1.05,-.62,-.19,.24,.67)]; g.caixa([x0-.03,.62,-.24],[x0,.74,.24],'placa','#d6d7d4',.0); g.tubo([[.35,.62,-.86],[1.35,.62,-.86]],.23,'metal','#a9adb0',8)
+        g.placa([(x1-.10,y1-.70),(x1+.9,y1-.70),(x1+.72,y1-.28),(x1+.05,y1-.02)],-.85,.85,'lataria','#ffffff',.03,uv=tuple(at.uv('cab_r',.0,2.0))) if False else None
+    M=np.eye(4); M[:3,:3]*=e; o=P3(); o.soma(g,M); o.W=[w*e for w in o.W]; return o
 TAMB=dict(c0=(-3.62,2.62,0),c1=(1.55,1.98,0))
 def betoneira(at,q=0):
     """ossos: 0 chassi, 1 tambor (gira no eixo inclinado), 2 calha"""

@@ -6,8 +6,8 @@
           python3 ferramentas/modelo3d-listar.py modelo3d/teotonio      (depois)
 
    Sai em <modelo>/capa/:
-     geral-r.webp   a primeira vista na tela em pé       (até 70 KB)
-     geral-d.webp   a primeira vista na tela deitada     (até 65 KB)
+     geral-r.webp   a primeira vista na tela em pé       (até 110 KB)
+     geral-d.webp   a primeira vista na tela deitada     (até 100 KB)
      vistas.webp    as miniaturas, uma tira só           (até 40 KB)
      vistas.json    a ordem e o nome de cada uma         (a barra nasce dele, antes do three.js)
 
@@ -36,6 +36,8 @@ async function abrir(w, h, q, dpr) {
   await p.goto(base + '&q=' + q); await p.waitForFunction(() => window.__allTiles && (window.__edifDone || window.__hqDone), null, { timeout: 280000, polling: 500 });
   await p.evaluate(() => { window.__pause = false; window.__invalidar(3); });
   await p.waitForFunction(() => window.__aberto === 'inteiro' || performance.now() > 1.2e5 && window.__aberto, null, { timeout: 200000, polling: 500 });
+  // o levantamento chega em partes (sul, norte1, norte2): a imagem espera a avenida inteira
+  await p.evaluate(async () => { const g = window.__dbg.GRP.med && window.__dbg.GRP.med.children.find(o => o.userData.api && o.userData.api.regioes); if (!g) return; const a = g.userData.api; await a.tudoPronto; for (const r of a.regioes) await a.trazer(r.nome); }).catch(e => console.error('entorno:', e.message));
   await espera(p); return p;
 }
 const espera = (p, ms = 1500) => p.evaluate(ms => new Promise(r => { const t = performance.now(), f = () => { if (performance.now() - t < ms || window.__rdo.voando) return setTimeout(f, 100); window.__invalidar(3); requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))); }; f(); }), ms);
@@ -46,8 +48,8 @@ const grava = (n, [u, q]) => { const d = Buffer.from(u.split(',')[1], 'base64');
 
 if (!so || so === 'capas') {
   // em pé: a proporção mais larga que ainda conta como "em pé" (a tela mostra a altura toda e corta dos lados)
-  let p = await abrir(676, 800, 'leve', 1.5); grava('geral-r.webp', await foto(p, 760, 900, 68)); await p.context().close();
-  p = await abrir(1500, 680, 'leve', 1); grava('geral-d.webp', await foto(p, 1200, 544, 62)); await p.context().close();
+  let p = await abrir(676, 800, 'leve', 1.5); grava('geral-r.webp', await foto(p, 760, 900, 110)); await p.context().close();
+  p = await abrir(1500, 680, 'leve', 1); grava('geral-d.webp', await foto(p, 1200, 544, 100)); await p.context().close();
 }
 if (!so || so === 'vistas') {
   const L = 192, A = 112, p = await abrir(L * 2, A * 2, 'leve', 1.5), T = [];

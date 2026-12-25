@@ -246,7 +246,8 @@ def casca():
 
 
 LARGA = [(86, 112, 44), (74, 102, 40), (98, 122, 50), (64, 92, 38)]
-ESCURA = [(56, 88, 38), (48, 78, 34), (66, 98, 42), (112, 96, 46)]
+# folha velha é uma em trinta: com uma em quatro, quase toda árvore da avenida saía salpicada de amarelo
+ESCURA = [(56, 88, 38), (48, 78, 34), (66, 98, 42), (60, 92, 38), (52, 84, 38)] * 6 + [(98, 100, 44)]
 CLARA = [(110, 134, 54), (96, 124, 48), (124, 142, 62)]
 MANACA = [(72, 98, 44), (62, 88, 40), (84, 108, 50)]
 CAPIM = [(98, 126, 48), (84, 114, 42), (114, 138, 56), (72, 102, 38)]
@@ -260,7 +261,7 @@ CASAS = [
     ('manaca1', lambda d, r: simples(d, r, MANACA, 60, 21, 10, .9, flor=lambda d, r, R: flores_manaca(d, r, R, 46))),
     ('manaca2', lambda d, r: simples(d, r, MANACA, 62, 21, 12, .9, flor=lambda d, r, R: flores_manaca(d, r, R, 18))),
     ('jangada', lambda d, r: simples(d, r, LARGA, 60, 27, 12, flor=panicula((246, 242, 226), 6, 58, 24, 26))),
-    ('cigarra', lambda d, r: pinada(d, r, CLARA, 86, 20, 7, 5, flor=panicula((246, 206, 44), 6, 92, 22, 34))),
+    ('cigarra', lambda d, r: pinada(d, r, CLARA, 86, 20, 7, 5, flor=panicula((246, 206, 44), 2, 74, 18, 26))),
     ('acoita', lambda d, r: simples(d, r, LARGA, 53, 25, 13, flor=soltas([(240, 206, 220), (228, 176, 200), (248, 232, 236)], 24, (9, 14)))),
     ('sebe', lambda d, r: simples(d, r, CLARA + LARGA, 32, 17, 16, junto=2, ramos=11)),
     ('sebeflor', lambda d, r: simples(d, r, LARGA, 34, 17, 14, junto=2, ramos=10, flor=soltas([(214, 70, 130), (232, 104, 156)], 34, (8, 13)))),

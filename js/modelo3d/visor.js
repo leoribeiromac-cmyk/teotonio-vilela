@@ -608,8 +608,8 @@ const MASC_GLSL = 'uniform sampler2D mEnt, mEsc; uniform vec4 cEnt, cEsc; bool t
 /* a parte PLANA do terreno levantado continua o chão dos arredores (cidade.js); o corte e o aterro ficam como são */
 const CIDADE = { uPlM: { value: vazia() }, uPlC: { value: vazia() }, uUso: { value: vazia() }, uCopa: { value: vazia() }, uCiLiga: { value: 0 } };
 { const m = MAT.terreno, obc = m.onBeforeCompile, k = m.customProgramCacheKey();
-  m.onBeforeCompile = sh => { obc(sh); Object.assign(sh.uniforms, MASCARA, CIDADE); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCiLiga;' + MASC_GLSL + CID.GLSL).replace('#include <roughnessmap_fragment>', `if (uCiLiga > .5) { vec3 nC = normalize(cross(dFdx(vMacroP), dFdy(vMacroP))); diffuseColor.rgb = mix(diffuseColor.rgb, ciChao(vec2(vMacroP.x, -vMacroP.z), distance(vMacroP, cameraPosition)).rgb, smoothstep(.90, .975, abs(nC.y))); }\n#include <roughnessmap_fragment>`).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (temChao(mEnt, cEnt, vMacroP) || temChao(mEsc, cEsc, vMacroP)) discard;'); };
-  m.customProgramCacheKey = () => k + 'mk2'; }
+  m.onBeforeCompile = sh => { obc(sh); Object.assign(sh.uniforms, MASCARA, CIDADE, { cB: CH.U.cB, cBq: CH.U.cBq, cG: CH.U.cG, cN: CH.U.cN }); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCiLiga;' + MASC_GLSL + CID.GLSL + CH.BEIRA + CID.GLSL_PERTO).replace('#include <roughnessmap_fragment>', `if (uCiLiga > .5) { vec3 nC = normalize(cross(dFdx(vMacroP), dFdy(vMacroP))); float dC = distance(vMacroP, cameraPosition); diffuseColor.rgb = mix(ciTalude(diffuseColor.rgb, vMacroP, nC, dC, tSolo), ciPerto(ciChao(vec2(vMacroP.x, -vMacroP.z), dC).rgb, vMacroP, dC, beira(vMacroP, false), map, tSolo), smoothstep(.90, .975, abs(nC.y))); }\n#include <roughnessmap_fragment>`).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (temChao(mEnt, cEnt, vMacroP) || temChao(mEsc, cEsc, vMacroP)) discard;'); };
+  m.customProgramCacheKey = () => k + 'mk4'; }
 /* O PASSEIO que ainda não foi feito: no cronograma da escola, o piso, a grama, o tátil, a guia e a tampa da
    boca de lobo (e o solo do corte, que passava por cima da cava) só aparecem onde a atividade de passeio já terminou
    (mPas: 255 = ainda não). A pista não entra
@@ -623,23 +623,30 @@ for (const m of [...['passeio', 'grama', 'plataforma', 'rampa', 'guia', 'tatil_a
 /* O chão GROSSO do entorno (as malhas de fundo e a tampa, com quadrados de 9 m) passava 60 cm abaixo da
    avenida: cobria o córrego e o bueiro e, com a pista translúcida, tapava a rede inteira. Onde o modelo tem
    superfície própria ele não desenha. mMod é a planta do modelo, 1 px = 0,75 m: vermelho = tem chão do
-   modelo; verde = tem piso de projeto (vale até onde o entorno medido manda no terreno). */
+   modelo; verde = tem piso de projeto (vale até onde o entorno medido manda no terreno); azul = o contorno exato, sem
+   a folga do vermelho, para a tampa (com a folga sobrava uma beira de céu até o trecho norte chegar). */
 const MODELO = { mMod: { value: vazia() }, cMod: { value: new THREE.Vector4(0, 0, 1, 1) } };
 function mascaraDoModelo() {
   const b = new THREE.Box3(); for (const e of TOP) { if (!e.mesh.geometry.boundingBox) e.mesh.geometry.computeBoundingBox(); b.union(e.mesh.geometry.boundingBox); } if (b.isEmpty()) return;
   const px = .75, w = Math.ceil((b.max.x - b.min.x) / px) + 2, h = Math.ceil((b.max.z - b.min.z) / px) + 2, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
   const pinta = (cor, so, larg) => { g.fillStyle = g.strokeStyle = cor; g.lineWidth = larg; for (const e of TOP) { if (!so(e.mesh.userData.stype)) continue; const P = e.mesh.geometry.attributes.position.array, I = e.mesh.geometry.index ? e.mesh.geometry.index.array : null, n = I ? I.length : P.length / 3; g.beginPath(); for (let t = 0; t + 2 < n; t += 3) for (let k = 0; k < 3; k++) { const i = 3 * (I ? I[t + k] : t + k), x = (P[i] - b.min.x) / px + 1, y = (P[i + 2] - b.min.z) / px + 1; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.fill(); g.stroke(); } };
-  pinta('#f00', k => k === 'terreno', 4); pinta('#ff0', k => k !== 'terreno', 1); const D = g.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) o.set(D.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
-  const t = new THREE.DataTexture(o, w, h, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; MODELO.mMod.value.dispose(); MODELO.mMod.value = t; MODELO.cMod.value.set(b.min.x - px, b.max.z + px, w * px, h * px); furaEntorno(); invalidar(3); invalidarSombra();
+  pinta('#f00', k => k === 'terreno', 4); pinta('#f0f', k => k === 'terreno', .2); pinta('#fff', k => k !== 'terreno', 1); const D = g.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) o.set(D.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+  const t = new THREE.DataTexture(o, w, h, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; MODELO.mMod.value.dispose(); MODELO.mMod.value = t; MODELO.cMod.value.set(b.min.x - px, b.max.z + px, w * px, h * px); furaEntorno(); medirBeira(); invalidar(3); invalidarSombra();
 }
+/* onde o passeio encontra a terra e o muro (chao.js, medirBeira): sujeira, mato e transição são desenhados por essa distância.
+   Refeita quando o entorno medido chega ou sai, porque as paredes são dele. */
+let beiraEm = 0;
+function medirBeira() { clearTimeout(beiraEm); beiraEm = setTimeout(() => { try { const L = []; for (const id of ['edi', 'med', 'exi']) GRP[id]?.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position && !(o.material && o.material.transparent)) L.push(o); });
+  window.__beira = CH.medirBeira({ topo: TOP, pega: (x, y) => sampleTop(x, y, TOP), paredes: L }); invalidar(3); } catch (e) { console.warn('Beira do passeio não medida:', e && e.message); } }, 60); }
 let furouEm = 0; const CHAO_GROSSO = /^(campo|patio|verde_liso|fundo_quintal|capim|chao_|ch_)/;
 function furaEntorno() {
   const med = GRP.med; if (!med) return; med.traverse(o => { if (!o.isMesh || Array.isArray(o.material) || o.material.userData.furado) return; const m = o.material; let fundo = o.name === 'tampa' || o.name === 'chao_provisorio'; for (let p = o; p && !fundo; p = p.parent) if (p.name === 'fundo' && CHAO_GROSSO.test(m.name)) fundo = true; if (!fundo) return;
+    const tampa = o.name === 'tampa';   /* a tampa é só reserva: onde o modelo tem chão ela nunca aparece */
     m.userData.furado = true; const ob = m.onBeforeCompile, ck = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => { ob.call(m, sh, r); Object.assign(sh.uniforms, MODELO, { mE2: MASCARA.mEnt, cE2: MASCARA.cEnt });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFuro;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFuro = (modelMatrix * vec4(position, 1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFuro; uniform sampler2D mMod, mE2; uniform vec4 cMod, cE2; bool mod2(vec2 q) { return q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.; }')
-        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ vec2 q = vec2(vFuro.x - cMod.x, cMod.y - vFuro.z) / cMod.zw, e = vec2(vFuro.x - cE2.x, cE2.y - vFuro.z) / cE2.zw; if (mod2(q)) { vec4 k = texture2D(mMod, q); if (k.g > .5 || (k.r > .5 && !(mod2(e) && texture2D(mE2, e).r > .5))) discard; } }'); };
-    m.customProgramCacheKey = () => ck + '|furo'; m.needsUpdate = true; });
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ vec2 q = vec2(vFuro.x - cMod.x, cMod.y - vFuro.z) / cMod.zw, e = vec2(vFuro.x - cE2.x, cE2.y - vFuro.z) / cE2.zw; if (mod2(q)) { vec4 k = texture2D(mMod, q); if (' + (tampa ? 'k.b > .5' : 'k.g > .5 || (k.r > .5 && !(mod2(e) && texture2D(mE2, e).r > .5))') + ') discard; } }'); };
+    m.customProgramCacheKey = () => ck + '|furo' + (tampa ? 't' : ''); m.needsUpdate = true; });
 }
 // ---------- a continuação do córrego fora do modelo (Alta). O chão e a mata dos arredores são os da peça cidade.js, nos dois modos
 async function loadEntorno() {
@@ -753,7 +760,7 @@ function consolidar(gid) {
   window.__consolidados = { pecas: n, ms: Math.round(performance.now() - t0) }; }
 
 // ---------- módulos de fora (js/modelo3d/modulos.js): o visor empresta a cena, a busca e o toque
-const MODS = criarModulos(MODS_DEF, { THREE, M, V, ALN, camera, controls, renderer, scene, alta: Q_ALTA, versao: VER, grupo: GRP, addTo, lerArquivo, invalidar, invalidarSombra,
+const MODS = criarModulos(MODS_DEF, { THREE, M, V, ALN, camera, controls, renderer, scene, alta: Q_ALTA, versao: VER, grupo: GRP, addTo, lerArquivo, invalidar, invalidarSombra, fundoReal: on => fundoReal(on),
   gz: (x, y) => { const h = sampleTop(x, y, TOP); return h ? h.z : groundZ(x, y); },
   casas: CASAS, rua: (x, y) => aRua(x, y),     // o desenho das fachadas e a distância até o eixo (entorno medido)
   esconder: (id, sim) => { if (GRP[id]) { GRP[id].visible = !sim; const c = $('L_' + id); if (c) c.checked = !sim; invalidarSombra(); invalidar(); } },
@@ -771,7 +778,9 @@ const MODS = criarModulos(MODS_DEF, { THREE, M, V, ALN, camera, controls, render
         g.push(i); if (ja) ja.n++; else { F.set(i, { m: m.clone(), n: 1 }); o.setMatrixAt(i, zero); } }
       if (g.length) { o.instanceMatrix.needsUpdate = true; volta.push(() => { for (const i of g) { const q = F.get(i); if (q && !--q.n) { o.setMatrixAt(i, q.m); F.delete(i); } } o.instanceMatrix.needsUpdate = true; }); } });
     return () => volta.splice(0).forEach(f => f()); },
-  mascara: (qual, tex, caixa) => { const m = MASCARA['m' + qual], c = MASCARA['c' + qual].value, antes = m.value, vt = c.clone(); m.value = tex; c.set(...caixa); return () => { m.value = antes; c.copy(vt); }; },
+  mascara: (qual, tex, caixa) => { const m = MASCARA['m' + qual], c = MASCARA['c' + qual].value, antes = m.value, vt = c.clone(); m.value = tex; c.set(...caixa);
+    if (qual === 'Ent') { const limpa = () => { if (m.value !== tex) return; window.__semSuposto = CH.semSuposto(tex, caixa, GRP.med, ['FU-R', 'FU-M', 'FU-B']); medirBeira(); invalidar(3); }; setTimeout(limpa, 0); }   // o módulo entra na cena logo depois de pedir a máscara
+    return () => { m.value = antes; c.copy(vt); }; },
   tirar: o => { const no = x => { while (x) { if (x === o) return true; x = x.parent; } return false; };
     for (let i = pickables.length - 1; i >= 0; i--) if (no(pickables[i])) pickables.splice(i, 1);
     for (let i = searchIdx.length - 1; i >= 0; i--) if (no(searchIdx[i].o)) searchIdx.splice(i, 1); } });
@@ -804,7 +813,7 @@ const verCamada = (id, on) => { GRP[id].visible = on; $('L_' + id).checked = on;
 /* "Só o projeto": a rua, a casa e a mata inventadas em volta também saem; fica o terreno, para a avenida não boiar no vazio */
 let repoeEnt = null;
 function soProjeto(on) {
-  if (LONGE && LONGE.volumes) { for (const m of LONGE.volumes) m.visible = !on; CIDADE.uCiLiga.value = on ? 0 : 1; }
+  if (LONGE && LONGE.volumes) { for (const m of LONGE.volumes) m.visible = !on; CIDADE.uCiLiga.value = on || FUNDO_REAL ? 0 : 1; }
   if (repoeEnt) { repoeEnt(); repoeEnt = null; } if (on) repoeEnt = MATO.tirar(['ent'], () => true); invalidarSombra(); invalidar();
 }
 $('lyrTudo').onclick = () => { soProjeto(false); for (const l of LYR) verCamada(l.id, l.on); setOpacity(1); invalidarSombra(); };
@@ -1244,7 +1253,7 @@ function tampaDaFatia(A, m, t0, t1, prof, lado, degraus) {
     superficie: (x, y) => { const h = sampleTop(x, y, sup); if (h) return { z: h.z, st: h.o.userData.stype || 'terreno' }; const z = ngZ(x, y); return fin(z) ? { z, st: 'terreno' } : null; } });
 }
 /* ---------- rótulos na cena e rede acesa (corte.js) ---------- */
-const ROT = CORTE.criarRotulos({ THREE, camera, renderer, alta: Q_ALTA }); scene.add(ROT.malha);
+const ROT = CORTE.criarRotulos({ THREE, camera, renderer, alta: Q_ALTA, paineis: () => innerWidth < 900 || innerHeight < 500 ? [] : ['titleblock', 'layers', 'mini', 'info', 'dock'].map(id => $(id)).filter(e => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).opacity > .1).map(e => e.getBoundingClientRect()) }); scene.add(ROT.malha);
 const cm = v => fmt(v * 100, 0) + ' cm';
 // um dono só dos rótulos: o corte aberto manda; sem ele, a rede acesa; sem nenhum dos dois, some
 function rotular() { if (FATIA.mesh && FATIA.cfg && FATIA.cfg.rotulos) rotulosDoCorte(FATIA.cfg); else if (redeAcesa.on) rotulosDaRede(); else ROT.tirar(); }
@@ -1310,11 +1319,11 @@ function drawSection(hoverT) {
   // 3D plane + clip
   const d3 = new THREE.Vector3(d[0], 0, -d[1]), r3 = new THREE.Vector3(r[0], 0, -r[1]), P0 = V(p[0], p[1], 0);
   const zc = fin(gpd) ? gpd : groundZ(p[0], p[1]); const tc = (T0 + T1) / 2;
-  planeMesh.position.copy(V(p[0] + r[0] * tc, p[1] + r[1] * tc, zc + 2)); planeMesh.lookAt(planeMesh.position.clone().add(d3)); planeMesh.visible = true;
+  planeMesh.position.copy(V(p[0] + r[0] * tc, p[1] + r[1] * tc, zc + 2)); planeMesh.lookAt(planeMesh.position.clone().add(d3)); planeMesh.visible = !clipOn;   // cortado, a folha laranja só tingia a face
   const keepBefore = $('secSide').value === 'a'; const n1 = d3.clone().multiplyScalar(keepBefore ? -1 : 1);
   CLIP[0].set(n1, -n1.dot(P0)); CLIP[1].set(r3.clone(), -r3.dot(P0) - LAT); CLIP[2].set(r3.clone().negate(), r3.dot(P0) - LAT);
   // cortado, o modelo mostra na face as camadas da seção (era oco: só a casca da superfície)
-  if (clipOn) { const ch = m.toFixed(2) + '|' + keepBefore + '|' + tileVer; if (ch !== secTampaChave) { secTampaChave = ch; largarTampa(secTampa); secTampa = tampaDaFatia(A, m, T0, T1, 3, keepBefore ? -1 : 1); scene.add(secTampa); invalidar(2); } }
+  if (clipOn) { const ch = m.toFixed(2) + '|' + keepBefore + '|' + tileVer; if (ch !== secTampaChave) { secTampaChave = ch; largarTampa(secTampa); secTampa = tampaDaFatia(A, m, T0, T1, 7, keepBefore ? -1 : 1); scene.add(secTampa); invalidar(2); } }
   // sample along the normal
   const tops = visTops(); const pts = []; let corte = 0, aterro = 0, hits = 0;
   for (let i = 0; i <= NS; i++) {
@@ -1396,18 +1405,22 @@ function openDock(mode) {
 }
 /* A seção no celular: o painel recolhe, o desenho fica no pé e a câmera vai à estaca, acima dele; a placa anda com ela. */
 let secSegue = false;
-function secMostrar(voar) {
+function secMostrar(voar, forcar) {
   const A = ALN.PD; if (!A || secM == null) return; const p = A.pos(secM), d = A.dir(secM), r = [d[1], -d[0]]; let z = A.z(secM); if (!fin(z)) z = groundZs(p[0], p[1])[0];
-  marcarEstaca('PD', secM, z, 'seção transversal'); if (!secSegue) return;
+  marcarEstaca('PD', secM, z, 'seção transversal'); if (!secSegue && !forcar) return;
   const baixo = telaDeCelular() ? 7 : 6, pos = V(p[0] - d[0] * 34 - r[0] * 9, p[1] - d[1] * 34 - r[1] * 9, z + 20), deit = telaDeCelular() && !emPe(), alvo = deit ? V(p[0] + r[0] * 17, p[1] + r[1] * 17, z - 1) : V(p[0], p[1], z - baixo);
-  if (voar) { marcarVista(null); flyTo(olhoLivre(pos, alvo), alvo); if (ABRE) ABRE.destino('a seção'); } else { tween = null; camera.position.copy(pos); controls.target.copy(alvo); controls.update(); }
+  if (clipOn) {   // cortado: do lado que saiu, de frente para a face e perto dela — por trás só se via a borda da pista contra o vazio
+    const s = $('secSide').value === 'a' ? 1 : -1, cel = telaDeCelular(), q = (a, b, h) => V(p[0] + s * d[0] * a + r[0] * b, p[1] + s * d[1] * a + r[1] * b, z + h);
+    pos.copy(deit ? q(10.5, -5 - s * 3.6, 3.9) : cel ? q(12.5, -3.2, 5.2) : q(14, -5 + s * 2, 5)); alvo.copy(deit ? q(0, -5 - s * 4.4, -.7) : cel ? q(0, -4.6, -3.6) : q(0, -5 + s * 2, -4.2));   // o painel da seção: à direita na tela deitada, no pé nas outras
+  }
+  if (voar) { marcarVista(null); flyTo(clipOn ? pos : olhoLivre(pos, alvo), alvo); if (ABRE) ABRE.destino('a seção'); } else { tween = null; camera.position.copy(pos); controls.target.copy(alvo); controls.update(); }
 }
 $('oSec').onclick = () => { if (corteLigado) pressView(null); fecharPainel(); openDock('sec'); const P = ALN.PD && ALN.PD.pos(secM); secSegue = !!P; secMostrar(true); secSegue = telaDeCelular(); };
 $('oPerf').onclick = () => { fecharPainel(); openDock('perf'); };
 $('dockX').onclick = () => { marker.clear(); secSegue = false; dock.hidden = true; dockMode = null; planeMesh.visible = false; applyClip(false); document.body.classList.remove('dock-open'); };
-$('secS').addEventListener('input', () => { secM = +$('secS').value; drawSection(); secMostrar(false); }); $('secSide').addEventListener('change', () => drawSection()); $('vex').addEventListener('change', () => dockMode === 'sec' ? drawSection() : drawProfile());
+$('secS').addEventListener('input', () => { secM = +$('secS').value; drawSection(); secMostrar(false); }); $('secSide').addEventListener('change', () => { drawSection(); if (clipOn) secMostrar(true, true); }); $('vex').addEventListener('change', () => dockMode === 'sec' ? drawSection() : drawProfile());
 $('secPrev').onclick = () => setSec((secM ?? tgtStationPD()) - 1); $('secNext').onclick = () => setSec((secM ?? tgtStationPD()) + 1);
-$('secClip').addEventListener('change', e => { applyClip(e.target.checked); $('secSide').hidden = !e.target.checked; drawSection(); });
+$('secClip').addEventListener('change', e => { applyClip(e.target.checked); $('secSide').hidden = !e.target.checked; drawSection(); secMostrar(true, true); });
 const seg2 = (a, b, on) => { $(a).setAttribute('aria-pressed', on); $(b).setAttribute('aria-pressed', !on); };
 $('pfPD').onclick = () => { perfP = 'PD'; seg2('pfPD', 'pfPE', true); drawProfile(); };
 $('pfPE').onclick = () => { perfP = 'PE'; seg2('pfPD', 'pfPE', false); drawProfile(); };
@@ -1457,7 +1470,8 @@ $('sQ').addEventListener('input', e => {
 // ---------- sun
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const sunM = $('sunM'); MONTHS.forEach((m, i) => { const o = document.createElement('option'); o.value = i; o.textContent = m; sunM.appendChild(o); }); sunM.value = LUZ.OLHAR.mes;   // abre no fim de tarde de março, o ano todo com a mesma luz: a do mês corrente punha a avenida a contraluz em junho
-const SUN_COR = new THREE.Color().setRGB(1, .94, .85), SUN_OURO = new THREE.Color().setRGB(1, .52, .20), HEMI_COR = new THREE.Color(0xdfe9f2), HEMI_OURO = new THREE.Color(0xf2c9a4);
+const HEMI_I = hemi.intensity; let nevoaBase = NEVOA0, nevoaHora = 1; const nevoaPor = () => { if (scene.fog && scene.fog.isFogExp2) scene.fog.density = nevoaBase * nevoaHora; };
+const POSTES = LUZ.criarPostesAcesos(THREE, { postes: feat('postes').filter(p => p && p.p), V, lente: mLens, alta: Q_ALTA, chao: (x, y) => groundZ(x, y) }); GRP.ilu.add(POSTES.grupo);
 function setSun(regenEnv, hora, mes) {   // hora/mes: o cinema anda o sol sem o passo de 15 min do controle
   const mo = mes != null ? +mes : +sunM.value, h = hora != null ? +hora : +$('sunH').value;
   CEU.h = hora; CEU.mes = mes;
@@ -1467,14 +1481,12 @@ function setSun(regenEnv, hora, mes) {   // hora/mes: o cinema anda o sol sem o 
   const el = Math.asin(Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(HA));
   const az = Math.atan2(-Math.sin(HA), Math.tan(decl) * Math.cos(lat) - Math.sin(lat) * Math.cos(HA));
   const e = Math.max(el, 0.02); sunDir.set(Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e)).normalize();
-  if (hora == null) renderer.toneMappingExposure = EXPO0 * (1 - .26 * Math.max(0, Math.min(1, (Math.sin(el) - .62) / .36)));   // sol a pino estourava a pista em branco; o cinema manda a exposição dele
-  CEU.hora(el, CEU.tinta); updSun(true);
-  sun.intensity = el > 0 ? SUN_I * Math.min(1, Math.sin(el) * 3.2) : 0.1;
-  /* SOL BAIXO É DOURADO. A luz do fim da tarde atravessa mais atmosfera e chega
-     alaranjada; com a mesma cor do meio-dia, as 17h30 pareciam meio-dia com
-     sombra comprida. A cor vai do branco quente (acima de 38°) ao âmbar (4°). */
-  const kOuro = 1 - Math.max(0, Math.min(1, (el * 180 / Math.PI - 4) / 34)), ko = Math.pow(kOuro, 1.8);
-  sun.color.copy(SUN_COR).lerp(SUN_OURO, ko); hemi.color.copy(HEMI_COR).lerp(HEMI_OURO, ko * .6);
+  /* A LUZ MUDA COM A HORA (luz.js, HORAS): manhã fresca e azulada, tarde âmbar com
+     o sol à vista, noite azul com os postes acesos. O cinema manda a exposição dele. */
+  const g = el * 180 / Math.PI, manha = h < 12, L = LUZ.luzDaHora(g, manha);
+  if (hora == null) renderer.toneMappingExposure = EXPO0 * L.expo * (1 - .26 * Math.max(0, Math.min(1, (Math.sin(el) - .62) / .36)));   // sol a pino estourava a pista em branco
+  CEU.hora(el, CEU.tinta, manha); updSun(true); sun.intensity = SUN_I * L.forca; sun.color.setRGB(...L.sol); hemi.color.setRGB(...L.ceu); hemi.intensity = HEMI_I * L.forcaCeu;
+  nevoaHora = L.nevoa; nevoaPor(); POSTES.forca(L.postes);
   invalidar(2);
   if (regenEnv) { const velho = envRT; envRT = pmrem.fromScene(envScene); scene.environment = envRT.texture; velho.dispose(); }   // o reflexo velho saía da GPU só com a página
 }
@@ -1492,10 +1504,10 @@ async function saveBlob(name, blob) {
 }
 $('shotBtn').onclick = () => { renderNow(); imagemSelada().toBlob(async blob => { const ok = await saveBlob(SELO.v ? SELO.v.arquivo + '.png' : 'teotonio-vilela-vista.png', blob); if (!ok) { $('shotImg').src = URL.createObjectURL(blob); $('shot').hidden = false; } }, 'image/png'); };
 $('shotX').onclick = () => $('shot').hidden = true;
-// ---------- gallery of photoreal renders
+// ---------- galeria: imagens tiradas do próprio modelo (ferramentas/modelo3d-galeria.mjs)
 {
   const R = (Array.isArray(M.renders) ? M.renders : []).map(r => ({ ...r, f: BASE + r.f, th: r.th ? BASE + r.th : '' })); let gi = 0;
-  if (R.length) { $('galBtn').hidden = false; $('galBtn').textContent = `Imagens fotorrealistas (${R.length})`; }
+  if (R.length) { $('galBtn').hidden = false; $('galBtn').textContent = `Imagens do modelo (${R.length})`; }
   const show = i => { gi = (i + R.length) % R.length; const r = R[gi]; $('galI').src = r.f; $('galI').alt = r.t; $('galT').textContent = r.t; $('galD').textContent = r.d || ''; [...$('galTh').children].forEach((b, k) => b.setAttribute('aria-current', k === gi)); };
   R.forEach((r, k) => { const b = document.createElement('button'); b.title = r.t; const im = document.createElement('img'); im.loading = 'lazy'; im.src = r.th || r.f; im.alt = r.t; b.appendChild(im); b.onclick = () => show(k); $('galTh').appendChild(b); });
   $('galBtn').onclick = () => { $('gal').hidden = false; show(gi); };
@@ -1524,7 +1536,7 @@ setMM(mmOn); $('mmX').onclick = () => setMM(false); $('mmBtn').onclick = () => s
 const ST = (x, y) => [x * Uv[0] + y * Uv[1], x * Rv[0] + y * Rv[1]];
 let MMB = null; { let s0 = Infinity, s1 = -Infinity, t0 = Infinity, t1 = -Infinity; for (const A of Object.values(ALN)) for (let i = 0; i < A.n; i++) { const [s, t] = ST(A.xy[2 * i], A.xy[2 * i + 1]); s0 = Math.min(s0, s); s1 = Math.max(s1, s); t0 = Math.min(t0, t); t1 = Math.max(t1, t); } if (fin(s0)) MMB = [s0 - 15, s1 + 15, t0 - 15, t1 + 15]; }
 function mmDraw() {
-  const c = mm.c, r = c.getBoundingClientRect(); if (!r.width || !MMB) return; const k = Math.min(devicePixelRatio, 2);
+  const c = mm.c, r = c.getBoundingClientRect(); if (!r.width || !MMB) return false; const k = Math.min(devicePixelRatio, 2);
   if (c.width !== Math.round(r.width * k) || c.height !== Math.round(r.height * k)) { c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); }
   const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); const W = r.width, H = r.height; g.clearRect(0, 0, W, H);
   const [s0, s1, t0, t1] = MMB, pad = 8, top = 16; const sc = Math.min((W - 2 * pad) / (s1 - s0), (H - pad - top) / (t1 - t0)); const ox = W / 2 - sc * (s0 + s1) / 2, oy = top + (H - pad - top) / 2 - sc * (t0 + t1) / 2; mm.map = { sc, ox, oy };
@@ -1548,8 +1560,9 @@ function mmDraw() {
 function mmMaybe(now) {
   if (!mmOn || now - mm.t < 100) return; mm.t = now; const q = v => Math.round(v * 2);
   const sig = [q(camera.position.x), q(camera.position.y), q(camera.position.z), q(controls.target.x), q(controls.target.z), tileVer, innerWidth, document.documentElement.dataset.theme || ''].join('|');
-  if (sig !== mm.sig) { mm.sig = sig; mmDraw(); }
+  if (sig !== mm.sig && mmDraw() !== false) mm.sig = sig;   // escondido (na abertura, na apresentação) não conta como desenhado
 }
+if (window.ResizeObserver) new ResizeObserver(() => { mm.sig = ''; mm.t = 0; invalidar(2); }).observe(mm.c);   // apareceu ou mudou de tamanho: desenha já, sem esperar a câmera andar
 mm.c.addEventListener('click', e => {
   const mp = mm.map; if (!mp) return; const r = mm.c.getBoundingClientRect(); const s = (e.clientX - r.left - mp.ox) / mp.sc, t = (e.clientY - r.top - mp.oy) / mp.sc;
   const x = s * Uv[0] + t * Rv[0], y = s * Uv[1] + t * Rv[1]; const q1 = V(x, y, groundZ(x, y)); const off = camera.position.clone().sub(controls.target); if (off.length() > 140) off.setLength(110); if (off.y < 8) off.y = 8;
@@ -1849,16 +1862,19 @@ let firstDone = false;
 /* o terreno de longe (luz.js, com as ruas, as casas e a mata de cidade.js) entra quando a borda do modelo está
    completa. Depois dele o piso liso não aparece mais. */
 const ARREDOR = CID.lerArredor(BASE + 'arredor.bin', M);
-let LONGE = null;
+let LONGE = null, FUNDO_REAL = false;
+/* O levantamento cobre a avenida toda e o fundo dela (modulos.json, "fundo"): quando ele chega, o terreno suposto sai. */
+function fundoReal(on) { FUNDO_REAL = on; const v = !on; if (LONGE && LONGE.chao) { LONGE.chao.visible = v; CIDADE.uCiLiga.value = on ? 0 : 1; } invalidar(3); invalidarSombra(); }
 async function porLonge(saias, extra) {
   if (LONGE || !saias.length) return; LONGE = 'montando';
   try {
     const zl = (x, y) => { const h = sampleTop(x, y, TOP); if (h) return h.z; return extra ? gridZ(extra, x, y) : NaN; };
     const eixo = AXES.flatMap(k => { const L = []; for (let m = ALN[k].m0; m <= ALN[k].m1; m += 40) { const q = ALN[k].pos(m); L.push([q[0], q[1]]); } return L; }), dm = MODS_DEF.find(d => d.id === 'entorno');
-    LONGE = LUZ.criarLonge(THREE, { saias, z: zl, az: AZ, alta: Q_ALTA, CID, ar: await ARREDOR, medido: dm && dm.caixa, eixo });
+    LONGE = LUZ.criarLonge(THREE, { saias, z: zl, az: AZ, alta: Q_ALTA, CID, ar: await ARREDOR, medido: dm && dm.caixa, soChao: !!(dm && dm.fundo), eixo, mata: MATO.mata(renderer) });
     if (!LONGE) return; 
     addTo('ent', LONGE.chao, null); LONGE.chao.userData.info = LONGE.info; pickables.push(LONGE.chao); LONGE.chao.userData.noAO = true; for (const m of LONGE.volumes) { m.userData.noAO = true; addInst('ent', m, new Array(m.count).fill(LONGE.info), false); } for (const k in LONGE.unis) CIDADE[k].value = LONGE.unis[k].value; CIDADE.uCiLiga.value = 1;   // a oclusão a quilômetros dava pontos pretos no horizonte da Alta
     MATO.plantar(LONGE.arvores.map(a => ({ ...a, info: LONGE.info })), 'ent', false);
+    if (FUNDO_REAL) fundoReal(true);
     const piso = scene.getObjectByName('piso'); if (piso) piso.visible = false;
     scene.traverse(o => { if (o.userData.sideSkirt) o.visible = false; });
     invalidar(3); invalidarSombra();
@@ -1948,7 +1964,7 @@ function aguaNoQuadro(now) {
 const CTX_CINE = { THREE, camera, controls, GRP, ALN, V, scene, renderer, invalidar, invalidarSombra,
   superficie: (x, y) => { const h = sampleTop(x, y, visTops()); if (h) return h.z; const z = ngZ(x, y); return fin(z) ? z : NaN; },
   opacidade: v => setOpacity(v),
-  nevoa: d => { if (scene.fog && scene.fog.isFogExp2) scene.fog.density = d == null ? NEVOA0 : d; },
+  nevoa: d => { nevoaBase = d == null ? NEVOA0 : d; nevoaPor(); },
   exposicao: v => { renderer.toneMappingExposure = v == null ? EXPO0 : v; },
   sol: (h, regen, mes) => setSun(regen, h, mes),
   sombra: cfg => sombraConfig(cfg),
@@ -2133,7 +2149,7 @@ function pararApresentacao(fim) {
     setOpacity(a.opac); planeMesh.visible = a.plano; marker.visible = a.anel; mGroup.visible = a.med;
     if (a.clip) { applyClip(true); if (dockMode === 'sec') drawSection(); }
   }
-  setSun(true);   // o fecho é às 17h30: a hora de quem usa volta
+  setSun(true);   // o fecho é no pôr do sol: a hora de quem usa volta
   document.documentElement.classList.remove('cine-on'); cineUI.hidden = true; legendaAparece(null);
   if (APRES.grav) gravacaoFim(!!fim);
   telaAcesa(false); conferirVista();   // parou no meio do voo: nenhum botão marcado, a não ser que a câmera esteja mesmo numa vista
@@ -2230,7 +2246,7 @@ function miudeza() {
 // tudo o que o laço faz antes de desenhar um quadro (o gravador chama o mesmo)
 function prepararQuadro(now) {
   miudeza();
-  sky.position.copy(camera.position); updSun();
+  sky.position.copy(camera.position); updSun(); POSTES.altura(renderer.domElement.height); POSTES.assentar(tileVer);
   if (GENTE && GRP.ilus.visible) GENTE.dividir(camera);
   camera.getWorldDirection(_d); const bearing = Math.atan2(_d.x, -_d.z); needle.setAttribute('transform', `rotate(${-bearing * 180 / Math.PI})`);
   mmMaybe(now); olhoRever(now); MATO.quadro(camera, tileVer);
@@ -2248,13 +2264,14 @@ renderer.setAnimationLoop(() => {
   }
   if (aguaNoQuadro(now) && now - ultimoQuadro > 33) { SOLID.agua.normalMap.offset.set((now * 1.2e-5) % 1, (now * 0.8e-5) % 1); invalidar(1); }
   if (carregando && now - ultimoQuadro > 250) invalidar(1);
-  MODS.vigia(now); if (now - furouEm > 600) { furouEm = now; furaEntorno(); }
+  if (!tween) MODS.vigia(now);   /* no voo não: só de passar por cima da escola ela descia inteira */
+  if (now - furouEm > 600) { furouEm = now; furaEntorno(); }
   if (ABRE && !ABRE.quase) return;   // com a imagem da abertura na frente, desenhar só atrasava a chegada dos trechos
   MOVIM.vigia(now, APRES.on);
   if (sujo <= 0) { quadroAnterior = false; return; }
   sujo--; ultimoQuadro = now;
   prepararQuadro(now);
-  if (MODS.passo(now)) invalidar(1);
+  if (!tween && MODS.passo(now)) invalidar(1);   // no meio do voo não: a câmera que só passa por um telhado baixava a imagem grande dele
   renderNow(); quadrosFeitos++;
   if (APRES.grav) gravacaoQuadro();
   // o aviso de "pesada" mede quadros SEGUIDOS (câmera andando), não o intervalo entre dois toques

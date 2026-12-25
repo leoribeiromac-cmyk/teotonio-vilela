@@ -28,6 +28,7 @@ export const OLHAR = {
   poente: [.98, .60, .34],             // horizonte do lado do sol baixo
   chao: [.215, .205, .165],            // o que o chão ao sol devolve para cima
 };
+const suave = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 const f = v => v.toFixed(5), v3 = a => `vec3(${a.map(f).join(', ')})`;
 
 /* Curva de filme: pé curto, meio reto e ombro longo. Antes dela, a VEGETAÇÃO é
@@ -52,6 +53,51 @@ const HOR = `uniform vec3 uHz, uHzSol, uSolD;
 // three.js clona o que é Vector3 para cada material, e aí o sol andava só no primeiro
 const U = { uHz: { value: { x: .5, y: .64, z: .8 } }, uHzSol: { value: { x: .8, y: .78, z: .74 } }, uSolD: { value: { x: 0, y: 1, z: 0 } }, uOcl: { value: { x: 0, y: 0, z: 1, w: 0 } } };
 const OCL = { rt: null };
+
+/* ---------- AS HORAS DO DIA ----------
+   Com o sol acima de ~22° manda a fórmula de sempre (é a luz de abertura). Abaixo
+   disso a manhã e a tarde são DIAS diferentes: manhã fresca, azulada, com
+   cerração baixa; tarde âmbar, com a faixa acesa no horizonte e o disco do sol à
+   vista; depois a noite azul, com os postes acesos. */
+const HORAS = {
+  manha: { zen: [.055, .165, .420], meio: [.230, .400, .660], hz: [.500, .640, .800], sol: [1.02, .90, .72], disco: [1.0, .84, .62], faixa: [.10, .06, .02], nuC: [1.62, 1.60, 1.60], nuE: [.52, .64, .82], neutro: .12, luz: .92 },
+  tarde: { zen: [.030, .070, .200], meio: [.140, .165, .225], hz: [.420, .235, .165], sol: [1.10, .400, .095], disco: [1.0, .42, .10], faixa: [.80, .240, .035], nuC: [1.45, .560, .240], nuE: [.225, .180, .205], neutro: .45, luz: .62 },
+  noite: { zen: [.011, .018, .042], meio: [.033, .049, .078], hz: [.100, .098, .124], sol: [.480, .200, .110], disco: [.0, .0, .0], faixa: [.300, .095, .030], nuC: [.150, .108, .112], nuE: [.040, .052, .080], neutro: .30, luz: .06 },
+};
+const misto = (a, b, k) => { const o = {}; for (const c in a) o[c] = Array.isArray(a[c]) ? a[c].map((v, i) => v + (b[c][i] - v) * k) : a[c] + (b[c] - a[c]) * k; return o; };
+const misturaHora = (dia, g, manha) => misto(misto(dia, manha ? HORAS.manha : HORAS.tarde, manha ? 1 - suave(14, 27, g) : 1 - suave(6, 21, g)), HORAS.noite, 1 - suave(-6, 2.5, g));
+/* O que o visor aplica junto: cor e força do sol, luz do céu, exposição, névoa e postes. g em graus, manha: antes do meio-dia */
+export function luzDaHora(g, manha) {
+  const m = manha ? 1 - suave(14, 27, g) : 0, t = manha ? 0 : 1 - suave(6, 21, g), n = 1 - suave(-6, 2.5, g), ko = Math.pow(1 - Math.max(0, Math.min(1, (g - 4) / 34)), 1.8), c = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  return { sol: c(c(c([1, .94, .85], [1, .52, .20], ko), [1, .84, .64], m), [1, .47, .16], t * .8), forca: g > 18 ? 1 : Math.max(.004, Math.min(1, Math.sin(Math.max(0, g + 1.6) * Math.PI / 180) * 3.35)) * (1 - .22 * m),
+    ceu: c(c(c([.875, .914, .949], [.949, .788, .643], ko * .6), [.45, .72, 1.0], m), [.56, .66, .90], n), forcaCeu: 1 + 2.6 * m + 1.0 * t, expo: (1 + .10 * m + .16 * t) * (1 + .75 * n), nevoa: 1 + 2.4 * m + .35 * t, postes: 1 - suave(0, 7, g) };
+}
+
+/* ---------- POSTES ACESOS ----------
+   Os postes do projeto acendem quando o sol encosta no horizonte: a lente, um
+   halo e a poça de luz no chão — esta MULTIPLICA o que já está pintado (a faixa
+   branca fica branca e o asfalto continua asfalto). Duas chamadas de desenho, e
+   só nas horas em que aparecem. */
+export function criarPostesAcesos(THREE, { postes, V, chao, lente, alta }) {
+  const g = new THREE.Group(); g.visible = false; const Q = []; for (const p of postes) for (let b = 0; b < (+p.bracos >= 2 ? 2 : 1); b++) { const a = ((+p.az || 0) + b * 180) * Math.PI / 180; Q.push([p.p[0] + Math.sin(a) * 2.24, p.p[1] + Math.cos(a) * 2.24, p.p[2], Math.sin(a), Math.cos(a)]); }
+  const e0 = lente.emissiveIntensity, uk = { value: 0 }, uAlt = { value: 400 }; if (!Q.length) return { grupo: g, forca() { }, assentar() { } };
+  const CAMADAS = alta ? 1 : 2;   // no Leve a mistura satura em 2×: duas camadas chegam a 4×
+  const luz = { transparent: true, depthWrite: false, toneMapped: false, fog: false };
+  const poca = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ ...luz, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -60, uniforms: { k: uk },
+    vertexShader: 'varying vec2 q; void main() { q = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 q; uniform float k; void main() { float r = length(q), f = pow(max(1. - r * r, 0.), 1.6); gl_FragColor = vec4(${alta ? 'vec3(2.9, 2.1, 1.2)' : 'vec3(.56, .43, .25)'} * f * k, 1.); }` }), Q.length * CAMADAS);
+  poca.frustumCulled = false; poca.renderOrder = 3; poca.userData.noAO = true; poca.raycast = () => { };
+  const pos = []; for (const q of Q) { const v = V(q[0], q[1], q[2] + 8.8); pos.push(v.x, v.y, v.z); }
+  const halo = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)), new THREE.ShaderMaterial({ ...luz, blending: THREE.AdditiveBlending, uniforms: { k: uk, alt: uAlt },
+    vertexShader: 'uniform float alt; varying float vD; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); vD = -p.z; gl_Position = projectionMatrix * p; gl_PointSize = clamp(4.6 * alt * projectionMatrix[1][1] / vD, 7., alt * .22); }',
+    fragmentShader: 'varying float vD; uniform float k; void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; float f = pow(1. - r, 3.) * .55 + smoothstep(.22, .06, r) * 1.2; gl_FragColor = vec4(vec3(1., .84, .58) * f * k * exp(-vD * .0011), 1.); }' }));
+  halo.frustumCulled = false; halo.renderOrder = 45; halo.userData.noAO = true; halo.raycast = () => { }; g.add(poca, halo);
+  const m = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(); let feito = null;
+  return { grupo: g, halo, altura(h) { uAlt.value = h / 2; },
+    assentar(ver) { if (!g.visible || ver === feito) return; feito = ver; const R = 15, z = (x, y, r) => { const v = chao(x, y); return Number.isFinite(v) && Math.abs(v - r) < 2.5 ? v : r; };
+      Q.forEach((q, i) => { const cx = q[0] + q[3] * 1.5, cy = q[1] + q[4] * 1.5, h = z(cx, cy, q[2]), gx = (z(cx + 5, cy, h) - z(cx - 5, cy, h)) / 10, gy = (z(cx, cy + 5, h) - z(cx, cy - 5, h)) / 10; X.set(1, gx, 0).normalize(); Z.set(0, -gy, 1).normalize(); Y.crossVectors(Z, X).normalize(); m.makeBasis(X, Y, Z).scale(new THREE.Vector3(R, 1, R)); const c = V(cx, cy, h + .12); m.setPosition(c); for (let c = 0; c < CAMADAS; c++) poca.setMatrixAt(i + c * Q.length, m); }); poca.instanceMatrix.needsUpdate = true; },
+    forca(k) { uk.value = k; g.visible = k > .01; lente.emissiveIntensity = e0 + 7 * k; } };
+}
 
 export function preparar(THREE) {
   const C = THREE.ShaderChunk;
@@ -158,25 +204,27 @@ function assarNuvens(THREE, renderer, lado) {
 }
 export function criarCeu(THREE, renderer, { alta, sunDir }) {
   const nuv = assarNuvens(THREE, renderer, alta ? 1024 : 512); nuv.anisotropy = 4;
-  const UC = { tNuv: { value: nuv }, uZen: { value: new THREE.Vector3() }, uMeio: { value: new THREE.Vector3() }, uSolC: { value: new THREE.Vector3() }, uLuzN: { value: 1 }, ...U };
+  const UC = { tNuv: { value: nuv }, uZen: { value: new THREE.Vector3() }, uMeio: { value: new THREE.Vector3() }, uSolC: { value: new THREE.Vector3() }, uLuzN: { value: 1 }, uFaixa: { value: new THREE.Vector3() }, uNuC: { value: new THREE.Vector3() }, uNuE: { value: new THREE.Vector3() }, uNeutro: { value: .62 }, uDisco: { value: 0 }, ...U };
   const mat = captura => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: !captura, uniforms: UC,
     vertexShader: `varying vec3 vDir; void main() { vec4 w = modelMatrix * vec4(position, 1.); vDir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; gl_Position.z = gl_Position.w * .999999; }`,
-    fragmentShader: `varying vec3 vDir; uniform sampler2D tNuv; uniform vec3 uZen, uMeio, uSolC; uniform float uLuzN; ${HOR}
+    fragmentShader: `varying vec3 vDir; uniform sampler2D tNuv; uniform vec3 uZen, uMeio, uSolC, uFaixa, uNuC, uNuE; uniform float uLuzN, uNeutro, uDisco; ${HOR}
       void main() { vec3 d = normalize(vDir); float y = max(d.y, 0.); vec3 hz = horizonte(d);
         vec3 c = mix(mix(hz, uMeio, smoothstep(0., .24, y)), uZen, smoothstep(.18, .95, y));
-        float s = max(dot(d, uSolD), 0.); c += uSolC * (pow(s, 6.) * .10 + pow(s, 48.) * .22);
-        ${captura ? '' : 'c += uSolC * (pow(s, 900.) * 2.2 + smoothstep(.99975, .99985, s) * 30.);'}
+        float s = max(dot(d, uSolD), 0.), ls = dot(d.xz, uSolD.xz) / max(length(d.xz) * length(uSolD.xz), 1e-4) * .5 + .5;
+        c += uFaixa * exp(-y * 7.5) * (.12 + .88 * pow(max(ls, 0.), 5.));           // a faixa acesa junto do horizonte, do lado do sol baixo
+        c += uSolC * (pow(s, 6.) * .10 + pow(s, 48.) * .22 + uDisco * (pow(s, 260.) * .9 + pow(s, 22.) * .30));
+        ${captura ? '' : 'c += uSolC * pow(s, 900.) * 2.2; c = mix(c, uSolC * mix(30., 5.5, uDisco) + c, smoothstep(mix(.99975, .99935, uDisco), mix(.99985, .99965, uDisco), s) * step(-.002, d.y));'}
         if (d.y > .004) {
           vec2 q = d.xz / (d.y + .11); vec4 a = texture2D(tNuv, q * .115 + vec2(.13, .41)), b = texture2D(tNuv, q * .34 + vec2(.57, .20));
           float n = a.r + (b.r - .46) * .34, n2 = a.g + (b.g - .46) * .34, lim = .585;
           float cob = smoothstep(lim, lim + .19, n), corpo = smoothstep(lim, lim + .30, n);
           float lado = clamp(.60 + (n - n2) * 5.5 - corpo * .22, .18, 1.);           // face virada para o sol clara, miolo e base cinza-azulados
-          vec3 claro = vec3(1.85, 1.80, 1.72) * uLuzN * mix(vec3(1.), uSolC, .45), escuro = mix(uMeio, vec3(.74, .78, .85), .85) * uLuzN;
+          vec3 claro = uNuC * mix(.55, 1.25, uDisco * pow(max(ls, 0.), 2.) + (1. - uDisco) * .643), escuro = uNuE;
           vec3 nu = mix(escuro, claro, lado) + uSolC * pow(s, 10.) * (1. - corpo) * .5;
-          float ci = smoothstep(.40, .80, a.b) * .50 * smoothstep(.05, .35, d.y); c = mix(c, vec3(1.02, 1.03, 1.05) * uLuzN * .92, ci);
+          float ci = smoothstep(.40, .80, a.b) * .50 * smoothstep(.05, .35, d.y); c = mix(c, uNuC * .53, ci);
           float some = smoothstep(.012, .15, d.y); nu = mix(hz * 1.06, nu, smoothstep(.02, .30, d.y)); c = mix(c, nu, cob * some * .96);
         }
-        ${captura ? `if (d.y < 0.) c = mix(hz * .6, ${v3(OLHAR.chao)} * uLuzN * 1.3, smoothstep(0., -.16, d.y)); c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))) * vec3(1.02, 1., .97), .62);  /* a luz do céu é quase neutra: com o azul cheio, toda sombra saía azul */` : ''}
+        ${captura ? `if (d.y < 0.) c = mix(hz * .6, ${v3(OLHAR.chao)} * uLuzN * 1.3, smoothstep(0., -.16, d.y)); c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))) * vec3(1.02, 1., .97), uNeutro);  /* a luz do céu é quase neutra: com o azul cheio, toda sombra saía azul */` : ''}
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -184,14 +232,14 @@ export function criarCeu(THREE, renderer, { alta, sunDir }) {
   const ceu = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 20), mat(false)); ceu.frustumCulled = false; ceu.renderOrder = 40; ceu.userData.noAO = true; ceu.raycast = () => { };
   const cena = new THREE.Scene(); cena.add(new THREE.Mesh(new THREE.SphereGeometry(500, 24, 16), mat(true)));
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), poe = (o, a, m = 1) => { o.x = a[0] * m; o.y = a[1] * m; o.z = a[2] * m; };
-  /* a cor do céu pela altura do sol: k = 0 com sol alto, 1 no poente; noite = sol abaixo do horizonte */
-  function hora(el, tinta) {
-    const g = el * 180 / Math.PI, k = 1 - Math.max(0, Math.min(1, (g - 3) / 34)), dia = Math.max(.06, Math.min(1, (g + 7) / 14));
-    poe(UC.uZen.value, mix(OLHAR.zenite, [.050, .105, .270], k), dia); poe(UC.uMeio.value, mix(OLHAR.meio, [.250, .300, .450], k), dia);
-    let h = mix(OLHAR.horizonte, [.50, .46, .56], k); if (tinta) h = h.map((v, i) => v * .35 + tinta[i] * .65);
-    poe(U.uHz.value, h, dia); poe(U.uHzSol.value, mix([.66, .72, .78], OLHAR.poente, k), dia);
-    poe(UC.uSolC.value, mix([1.0, .95, .86], [1.0, .56, .24], k), Math.max(.12, dia)); UC.uLuzN.value = dia * (1 - .22 * k);
-    poe(U.uSolD.value, [sunDir.x, sunDir.y, sunDir.z]);
+  /* a cor do céu pela altura do sol e pelo lado do dia (HORAS): do sol alto à noite */
+  function hora(el, tinta, manha) {
+    const g = el * 180 / Math.PI, k = 1 - Math.max(0, Math.min(1, (g - 3) / 34)), uz = 1 - .22 * k, solC = mix([1.0, .95, .86], [1.0, .56, .24], k);
+    const dia = { zen: mix(OLHAR.zenite, [.050, .105, .270], k), meio: mix(OLHAR.meio, [.250, .300, .450], k), hz: mix(OLHAR.horizonte, [.50, .46, .56], k), sol: mix([.66, .72, .78], OLHAR.poente, k), disco: solC, faixa: [0, 0, 0], neutro: .62, luz: uz };
+    dia.nuC = [1.85, 1.80, 1.72].map((v, i) => v * uz * (1 + (solC[i] - 1) * .45)); dia.nuE = mix(dia.meio, [.74, .78, .85], .85).map(v => v * uz);
+    const p = misturaHora(dia, g, manha); let h = p.hz; if (tinta) h = h.map((v, i) => v * .35 + tinta[i] * .65);
+    poe(UC.uZen.value, p.zen); poe(UC.uMeio.value, p.meio); poe(U.uHz.value, h); poe(U.uHzSol.value, p.sol); poe(UC.uSolC.value, p.disco); poe(UC.uFaixa.value, p.faixa); poe(UC.uNuC.value, p.nuC); poe(UC.uNuE.value, p.nuE);
+    UC.uLuzN.value = p.luz; UC.uNeutro.value = p.neutro; UC.uDisco.value = manha ? 0 : 1 - suave(6, 16, g); poe(U.uSolD.value, [sunDir.x, sunDir.y, sunDir.z]);
   }
   return { mesh: ceu, cena, hora };
 }
@@ -232,7 +280,6 @@ function ruido2(seed) {
     return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b; };
   return (x, y) => n(x, y) * .55 + n(x * 2.1 + 7, y * 2.1 + 3) * .28 + n(x * 4.3 + 1, y * 4.3 + 9) * .17;
 }
-const suave = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 /* a beira de cima das saias do modelo: arestas cujos dois pontos são os mais altos do seu (x, y) */
 function bordaDasSaias(geos) {
   const topo = new Map(), K = (x, y) => Math.round(x * 50) + '|' + Math.round(y * 50), tri = [];
@@ -248,8 +295,8 @@ function pintarMata(THREE, r) {   // copas vistas de cima (64 m de lado)
     const gr = g.createRadialGradient(x + dx - R * .3, y + dy - R * .35, 0, x + dx, y + dy, R); const h = 78 + k * 30, l = 20 + r() * 9; gr.addColorStop(0, `hsla(${h},31%,${l + 11}%,.95)`); gr.addColorStop(.7, `hsla(${h},32%,${l - 1}%,.9)`); gr.addColorStop(1, `hsla(${h},40%,9%,0)`); g.fillStyle = gr; g.beginPath(); g.arc(x + dx, y + dy, R, 0, 7); g.fill(); } }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-/* { saias: geometrias das saias da borda, z: (x, y) → cota do que já existe ali (NaN fora), az: rumo da avenida, CID: a peça cidade.js, ar: a base dela (null: tudo sorteado), medido: caixa do chão medido [x0, y0, x1, y1], eixo: pontos da avenida } */
-export function criarLonge(THREE, { saias, z, az = 0, alta = false, CID, ar, medido, eixo }) {
+/* { saias: geometrias das saias da borda, z: (x, y) → cota do que já existe ali (NaN fora), az: rumo da avenida, CID: a peça cidade.js, ar: a base dela (null: tudo sorteado), medido: caixa do chão medido [x0, y0, x1, y1], eixo: pontos da avenida, mata: MATO.mata() do verde.js, soChao: só o relevo, sem casa nem copa inventada } */
+export function criarLonge(THREE, { saias, z, az = 0, alta = false, CID, ar, medido, eixo, mata, soChao = false }) {
   const beira = bordaDasSaias(saias); if (beira.length < 8) return null;
   const rnd = lgn(77), R1 = ruido2(5), R2 = ruido2(19);
   // amostras da borda, uma a cada ~7 m
@@ -294,8 +341,8 @@ export function criarLonge(THREE, { saias, z, az = 0, alta = false, CID, ar, med
   const chao = new THREE.Mesh(g, mat); chao.name = 'longe'; chao.receiveShadow = true;
   // 3) o que tem altura: casas e copas (cidade.js); junto da avenida, algumas árvores da peça do verde (arvores), que o visor planta
   const livre = (x, y) => !mundo.ocupado(x, y) && !noMedido(x, y, -6);
-  const volumes = CID.levantar(THREE, { plano, ar: mundo, H: (x, y) => { const m = z(x, y); return Number.isFinite(m) ? m : H(x, y)[0]; }, livre, eixo, copaTex: tM, alta });
-  const arv = []; for (let i = 0; i < 9000 && arv.length < (alta ? 420 : 40); i++) { const a = rnd() * 6.283, d = 10 + rnd() * 45, q = am[(rnd() * am.length) | 0], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (mundo.classe(x, y) === 1 || !livre(x, y) || Number.isFinite(z(x, y))) continue; arv.push({ sp: rnd() < .6 ? '_exist' : '_gen', p: [x, y, H(x, y)[0] - .1], H: 6 + rnd() * 5, cr: 2.6 + rnd() * 2, rot: rnd() * 6.28 }); }
+  const volumes = soChao ? [] : CID.levantar(THREE, { plano, ar: mundo, H: (x, y) => { const m = z(x, y); return Number.isFinite(m) ? m : H(x, y)[0]; }, livre, eixo, mata, alta });
+  const arv = []; for (let i = 0; !soChao && i < 9000 && arv.length < (alta ? 420 : 40); i++) { const a = rnd() * 6.283, d = 10 + rnd() * 45, q = am[(rnd() * am.length) | 0], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (mundo.classe(x, y) === 1 || !livre(x, y) || Number.isFinite(z(x, y))) continue; arv.push({ sp: rnd() < .6 ? '_exist' : '_gen', p: [x, y, H(x, y)[0] - .1], H: 6 + rnd() * 5, cr: 2.6 + rnd() * 2, rot: rnd() * 6.28 }); }
   return { chao, volumes, unis, arvores: arv, info: { disc: 'Ilustrativo', t: 'Arredores (ilustrativo)', rows: [['Observação', 'ruas, lotes, casas e copas desenhados só para dar contexto — não é levantamento nem projeto'], ['Relevo e ocupação', ar ? 'supostos: onde é bairro, mata ou campo segue o entorno do modelo' : 'supostos, a partir da borda do modelo']], src: 'modelo' } };
 }
 
@@ -316,7 +363,7 @@ export const VISTAS = {
                  d: [[10.2, -11.6, 4.7], [.9, -14.0, -.95]], r: [[9.4, -14.9, 4.9], [1.3, -15.85, -.80]] },
     muro:      { d: [[36.6, 61.1, 7.55], [50.0, 83.6, 6.55]],     r: [[35.9, 61.6, 7.75], [47.6, 82.4, 6.35]] },
     planta:    { d: [[-52.6, -136.5, 690], [-53.5, -136, 0]], r: [[-54, -136.9, 1030], [-53.5, -136, 0]] },
-    corrego:   { d: [[-93, -45.6, 2.7], [-79.5, -54.8, .7]],     r: [[-93.6, -45.2, 3.1], [-79.7, -54.6, .75]] },
+    corrego:   { d: [[-94.5, -47, 3.0], [-79.2, -55.6, .9]],     r: [[-95, -47, 3.2], [-79, -56, .1]] },
     aerea:     { d: [[-54.5, -145.4, 50], [34.8, 48.9, 4]],  r: [[-68, -140, 62], [30, 48, 2]] },
     // só a apresentação usa: o fim da tarde, da ponta norte olhando para o sol que se põe
     fecho:     { d: [[196, 262, 74], [40, 60, 0]],           r: [[186, 262, 84], [70, 90, 0]] },
@@ -342,9 +389,9 @@ export const FILME_OBRA = {
     if (c.tubos) P.push({ id: 'drenagem', dur: 8, corte: true, ease: [.1, .4], opac: { v: [1, .16], t: [.12, .42] }, camadas: { est: false, ilus: false, pai: false }, cam: { pos: [[-60, -100, 36], [-55, -87, 27]], alvo: [[-62, -56, 0], [-58, -50, 0]] }, legenda: { t: 'A rede de drenagem', s: c.tubos, k: 'Por baixo da pista' } });
     if (c.corte) { const k = c.corte, d = k.pos.map((v, i) => v - k.tgt[i]); P.push({ id: 'camadas', dur: 6, corte: true, ease: [.1, .5], camadas: { est: false, ilus: false }, fatia: k.fatia, cam: { pos: [k.pos.map((v, i) => v + d[i] * .45 + (i === 2 ? .8 : 0)), k.pos], alvo: [k.tgt, k.tgt] }, legenda: { t: 'As camadas do pavimento', s: 'corte na PD ' + k.est, k: 'Por baixo da pista' } }); }
     P.push({ id: 'muro', dur: 6, corte: true, ease: [.1, .3], camadas: { est: false }, cam: { pos: [[19, 33.5, 12.5], [32.5, 54.5, 10]], alvo: [[42, 68, 7], [54, 88, 7]] }, legenda: { t: 'Muro E e ciclovia', s: 'PE 129+15 a 136+10', k: 'Entre as duas pistas' } });
-    P.push({ id: 'fecho', dur: 10, corte: true, ease: [.06, .6], hora: 18, mes: 11, exposicao: c.expo * 1.22, camadas: c.camadasFim || {}, cam: pe
-      ? { pos: [[112, 158, 24], [140, 196, 42], [176, 246, 66]], alvo: [[60, 84, 12], [46, 66, 10], [40, 60, 12]] }
-      : { pos: [[112, 158, 22], [140, 196, 36], [172, 240, 54]], alvo: [[50, 72, 14], [36, 62, 14], [28, 62, 14]] }, legenda: { ...c.fecho, fim: true } });
+    P.push({ id: 'fecho', dur: 10, corte: true, ease: [.06, .6], fov: pe ? 62 : 46, hora: 18.55, mes: 11, exposicao: c.expo * 1.12, camadas: c.camadasFim || {}, cam: pe
+      ? { pos: [[103, 143, 25], [122, 160, 37], [150, 196, 60]], alvo: [[-24, 54, 17], [-10, 72, 13], [2, 92, 3]] }
+      : { pos: [[103, 143, 22], [122, 160, 32], [148, 190, 48]], alvo: [[-20, 48, 16], [-2, 58, 13], [8, 78, 6]] }, legenda: { ...c.fecho, fim: true } });
     return P; },
 };
 /* corte: a câmera é dada na estaca da fatia — [metros à frente, metros à direita, altura sobre o greide] */
