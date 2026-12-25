@@ -1880,7 +1880,7 @@ const faltaAqui = () => tween ? faltaRegiao(tween.p1, tween.q1) : faltaRegiao(ca
 ABRE = ABERTURA.criarAbertura({ $, N: TILES.length, invalidar, quadros: () => quadrosFeitos,
   trechos: () => TILES.filter(t => t.st === 'ok' || t.st === 'fail').length,
   resto: () => (window.__edifDone || window.__hqDone ? 0 : .1) + (medidoPronto() ? .5 * faltaAqui() : (faltaAqui(), .85)) + (texAndando ? .05 : 0),
-  perto: () => { const f = [controls.target.x, -controls.target.z], alto = camera.position.distanceTo(controls.target) > 260; return !tween && medidoPronto() && !faltaAqui() && !fundoAndando && (window.__allTiles && window.__edifDone !== false && window.__hqDone !== false || performance.now() > 16000) && TILES.every(t => t.st === 'ok' || t.st === 'fail' || !alto && tileDist(t, f) > 150) && (alto || !texAndando); },
+  perto: () => { const f = [controls.target.x, -controls.target.z], alto = camera.position.distanceTo(controls.target) > 260; return !tween && medidoPronto() && !faltaAqui() && !faltaFundo() && (window.__allTiles && window.__edifDone !== false && window.__hqDone !== false || performance.now() > 16000) && TILES.every(t => t.st === 'ok' || t.st === 'fail' || !alto && tileDist(t, f) > 150) && (alto || !texAndando); },
   aoAbrir: () => { CORTINA = ABRE || CORTINA; ABRE = null; soltosEsperam(); if (apresEspera) { const a = apresEspera; apresEspera = null; apresentar({ ...a, ja: true }); } } });
 let CORTINA = null;   // a mesma tela da abertura, guardada: quem toca numa vista antes de o levantamento dela chegar vê a imagem da vista, não o vazio
 function cortinaDaVista(k, v) { if (ABRE || !CORTINA || !VISTA_INTEIRA.has(k) || document.hidden || !faltaRegiao(v.pos, v.tgt)) return; ABRE = CORTINA; ABRE.voltar(v.nome, k); }
@@ -1916,10 +1916,12 @@ let LONGE = null, FUNDO_REAL = false;
 function fundoReal(on) { FUNDO_REAL = on; const v = !on; if (LONGE && LONGE.chao) { LONGE.chao.visible = v; CIDADE.uCiLiga.value = on ? 0 : 1; } povoaFundo(on); invalidar(3); invalidarSombra(); }
 /* E sobre ele entram o bairro e a mata que a foto aérea mostra (cidade.js, povoarFundo). Ficam dentro da camada do entorno
    medido: somem com ela em "Só o projeto". */
-let FUNDO = null, fundoVez = 0, fundoAndando = false;   // andando: a imagem da abertura espera o bairro do fundo subir
+let FUNDO = null, fundoVez = 0, fundoResolvido = false;
+// a imagem da abertura espera o bairro do fundo subir. Sem levantamento, ou se ele falhou, não há o que esperar
+const faltaFundo = () => { const e = MODS.lista.find(e => e.def.fundo && e.def.abertura); return !!e && !e.falhas && !!LONGE && !fundoResolvido; };
 async function povoaFundo(on) {
   const vez = ++fundoVez; if (FUNDO) { MODS_TIRA(FUNDO.grupo); FUNDO.dispor(); FUNDO = null; $('ilusAviso').textContent = 'Arredores: ilustrativos'; } if (!on || !LONGE || !LONGE.unis) return;   // sem o terreno de longe ainda: porLonge chama de novo
-  fundoAndando = true; try {
+  try {
     const eixo = AXES.flatMap(k => { const L = []; for (let m = ALN[k].m0; m <= ALN[k].m1; m += 20) { const q = ALN[k].pos(m); L.push([q[0], q[1]]); } return L; }), ar = CID.arredorDe(await ARREDOR, () => 0, () => false);
     // a foto que diz onde há casa e mata: só com as fotos do levantamento ligadas (?fotos=0 e o pacote sem a marca ficam na estimativa)
     const fu = CID.FOTO_USO[OBRA_ID]; let temFoto = false, uso = null; GRP.med.traverse(o => { if (o.isMesh && o.userData.material === 'orto' && o.material.map) temFoto = true; });
@@ -1929,7 +1931,7 @@ async function povoaFundo(on) {
     if (!F) return void (uso && uso.dispose()); if (vez !== fundoVez) return F.dispor(); FUNDO = F; GRP.med.add(F.grupo); for (const m of [...F.grupo.children]) { addInst('med', m, new Array(m.count).fill(F.info), false); F.grupo.add(m); }
     podaTerreno(); for (const g of GRP.med.children) if (g.userData.api) g.userData.api.esconder(['FU-B']);   // as poucas caixas soltas que seguravam o lugar do bairro
     window.__fundo = { poda: window.__podaTerreno, casas: F.casas, copas: F.copas, malhas: F.grupo.children.length, foto: F.foto, mapa: F.mapa }; $('ilusAviso').textContent = F.foto ? 'Fundo: estimado pela foto aérea' : 'Fundo: estimado'; invalidar(3); invalidarSombra();
-  } catch (e) { console.warn('Bairro do fundo não montado:', e && e.message); } finally { if (vez === fundoVez) fundoAndando = false; }
+  } catch (e) { console.warn('Bairro do fundo não montado:', e && e.message); } finally { if (vez === fundoVez) { fundoResolvido = true; invalidar(2); } }
 }
 /* O terreno do modelo que o levantamento cobre era mandado à placa inteiro para ser descartado ponto a ponto (60 mil triângulos por
    quadro). Só no instante de desenhar ele usa a lista dos que ainda aparecem: toque, seção e cota continuam lendo a malha inteira. */
@@ -1959,7 +1961,7 @@ async function porLonge(saias, extra) {
     const piso = scene.getObjectByName('piso'); if (piso) piso.visible = false;
     scene.traverse(o => { if (o.userData.sideSkirt) o.visible = false; });
     invalidar(3); invalidarSombra();
-  } catch (e) { console.warn('Terreno de longe não montado:', e && e.message); }
+  } catch (e) { fundoResolvido = true; console.warn('Terreno de longe não montado:', e && e.message); }
 }
 function firstTileDone() {
   if (firstDone) return; firstDone = true; window.__ready = true;
@@ -2390,6 +2392,7 @@ const firstView = VIEWS.geral ? 'geral' : Object.keys(VIEWS)[0];
   if (VIEWS[quer] && quer !== firstView) ABRE.destino(VIEWS[quer].nome, quer);
   else if (quer === '*') apresentar(); else if (mod && $('modBtn_' + mod[1])) $('modBtn_' + mod[1]).click();
 }
+window.__fundoPronto = () => !faltaFundo();
 window.__goto = (pos, tgt) => { tween = null; camera.position.copy(V(...pos)); controls.target.copy(V(...tgt)); controls.update(); hint(tgt[0], tgt[1]); };
 window.__tiles = () => TILES.map(t => ({ id: t.id, st: t.st }));
 window.__cam = () => { const x = camera.position.x, y = -camera.position.z; const n = nearestAxis(x, y); return { pos: [x, y, camera.position.y].map(v => +v.toFixed(2)), axis: n && `${n.P} ${estStr(n.m)} D=${n.D.toFixed(2)}` }; };
