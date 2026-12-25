@@ -587,7 +587,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
   }
   /* A MATA DE PERTO. O pacote traz cartões de 4 a 8 m: a menos de uns 60 m eles saem (encolhem no vertex shader) e entram no lugar, para cada um,
      vários de 1,3 m espalhados pelo mesmo volume, com a cor, a luz e o tom do cartão de onde nasceram. Uma malha só, um desenho só. */
-  const RM = leve ? 56 : 84, NM = leve ? 15000 : 34000; let miudos = null;
+  const livre = opcoes.noProjeto, RM = leve ? 56 : 84, NM = leve ? 15000 : 34000; let miudos = null;
   function miuda() {
     const F = estat.filter(E => E.mata && E.m.visible && !E.espera); if (!F.length || !vis('mata')) { U.uMiudo.value = 0; if (miudos) miudos.visible = false; return; }
     if (!miudos) {
@@ -602,9 +602,10 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
       const v = [E.mata[i + 1], E.mata[i + 2], E.mata[i + 3]], g = E.m.geometry.attributes, k = E.mata[i], uv = g.uv; a.fromBufferAttribute(g.position, v[0]); b.fromBufferAttribute(g.position, v[1]).sub(a); c.fromBufferAttribute(g.position, v[2]).sub(a); let l = Math.min(b.length(), c.length()); if (c.length() > l * 1.2) c.sub(b); else if (b.length() > l * 1.2) b.sub(c); w.crossVectors(b, c).normalize();
       const q = Math.min(18, Math.max(3, Math.round((l / 1.42) ** 2))); if (n + q > NM) { R = Math.max(20, d); break; }
       const r = sorte(k * 7919 + i), u0 = Math.floor((uv.getX(v[0]) + uv.getX(v[1]) + uv.getX(v[2])) / 3 * 4) / 4, v0 = Math.floor((uv.getY(v[0]) + uv.getY(v[1]) + uv.getY(v[2])) / 3 * 3) / 3;
-      for (let j = 0; j < q; j++, n++) { const an = j * 2.39996 + r(), ra = Math.sqrt((j + .5) / q) * .56, s = Math.cos(an) * ra, t = Math.sin(an) * ra, h = (r() - .5) * l * .55, o = E.cc, x = b.x * s + c.x * t + w.x * h, y = b.y * s + c.y * t + w.y * h, z = b.z * s + c.z * t + w.z * h, p = v[j % 3], tom = .86 + r() * .28;
+      for (let j = 0; j < q; j++) { const an = j * 2.39996 + r(), ra = Math.sqrt((j + .5) / q) * .56, s = Math.cos(an) * ra, t = Math.sin(an) * ra, h = (r() - .5) * l * .55, o = E.cc, x = b.x * s + c.x * t + w.x * h, y = b.y * s + c.y * t + w.y * h, z = b.z * s + c.z * t + w.z * h, p = v[j % 3], tom = .86 + r() * .28, X = o[k * 3] + x, Zt = o[k * 3 + 2] + z;
+        if (livre && (livre(X, Zt) || livre(X + 1, Zt) || livre(X - 1, Zt) || livre(X, Zt + 1) || livre(X, Zt - 1))) continue;   // a beira da mata medida avança sobre a pista nova: solta no ar, sem tronco, ela tapava o quadro
         G.iC.setXYZ(n, o[k * 3] + x, o[k * 3 + 1] + y, o[k * 3 + 2] + z); G.iP.setXYZW(n, 1.35 + r() * .75, 0, u0, v0); for (let m = 0; m < 3; m++) { G.iR.array[n * 3 + m] = (r() - .5) * 254; G.normal.array[n * 3 + m] = g.normal.data.array[p * 4 + m]; G.aCor.array[n * 4 + m] = Math.min(255, g.aCor.getComponent(p, m) * 255 * tom); }
-        G.aCor.array[n * 4 + 3] = g.aCor.getComponent(p, 3) * 255; G.aAss.array[n] = g.aAss.data.array[p * 4 + 3]; G.aEl.array[n] = E.els[p]; }
+        G.aCor.array[n * 4 + 3] = g.aCor.getComponent(p, 3) * 255; G.aAss.array[n] = g.aAss.data.array[p * 4 + 3]; G.aEl.array[n] = E.els[p]; n++; }
     }
     for (const x of ['normal', 'aAss', 'aCor', 'aEl', 'iC', 'iP', 'iR']) { const A = G[x]; A.clearUpdateRanges(); A.addUpdateRange(0, n * A.itemSize); A.needsUpdate = true; } miudos.geometry.instanceCount = n; miudos.visible = n > 0; U.uMiudo.value = R;
   }
@@ -756,6 +757,7 @@ async function abrirModulo(ctx) {
       luzFoto: 1 / ctx.renderer.toneMappingExposure, folhagem: { ganho: 1.55, sat: .78 },          // a luz que veio na foto não passa pelo sol daqui: compensa a exposição do visor
       pneu: [des.x - 3.2, des.z - .5, 17, 0],               // rasto de pneu: do portão de veículos da escola para dentro do pátio (x, z, comprimento)
       casas: ctx.casas, rua: ctx.rua && ((x, z) => ctx.rua(x + des.x, -(z + des.z))),       // sem foto: fachada desenhada (casas.js)
+      noProjeto: ctx.noProjeto && ((x, z) => ctx.noProjeto(x + des.x, z + des.z)),   // onde há piso de projeto, a folha da mata medida não entra
       camadas: ['edificacoes', 'muros', 'terreno', 'terreno_escola', 'corte_projeto', 'fundo', 'mata', 'arvores_lote', 'arvores', 'fundo_arvores', 'postes', 'fios'].concat(['fundo_mata']),
       invalidar: () => ctx.invalidar(2), regiaoPerto: 700, regiaoLonge: 1100, aoEtapa: e => { if (e === 'regiao') aoVir(); ctx.invalidarSombra(); ctx.invalidar(3); }, aquecer: t => ctx.renderer.initTexture(t),
     }), ctx.modeloPronto()]);                                     // baixa enquanto a avenida termina; entra depois: o terreno e as casas que ele troca já têm de estar na cena
