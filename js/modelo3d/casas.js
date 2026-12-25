@@ -322,3 +322,239 @@ export function criarEdificacoes({ THREE, E, alta, rua, addInst }) {
     if (K.p.length) fim(malhaCorpo(THREE, K), M.corpo, K, true); if (V.p.length) fim(malhaVao(THREE, V), M.vao, V, false);
   }
 }
+
+/* ============================================================
+   DE PERTO, A PAREDE MEDIDA GANHA ACABAMENTO (com a foto do voo na cena)
+   ------------------------------------------------------------
+   A foto do voo tem um palmo por ponto: a poucos metros a parede em pé é uma mancha. Entre 120 e 92 m entra por cima dela um
+   acabamento desenhado aqui, que nasce aos poucos:
+   · a PINTURA: as cores e o lugar delas são lidos da foto (até quatro tintas por parede) e desenhados de novo com contorno
+     limpo; degradê e ruído viram uma tinta só, a que mais aparece; o mato que tapava a parede na foto sai. Letreiro continua
+     sendo a foto: nada aqui escreve nome;
+   · o MATERIAL: reboco com grão, escorrido e rodapé sujo (GLSL_CASA);
+   · o VÃO: mancha escura e retangular na foto vira janela, porta ou porta de enrolar naquele lugar, com moldura, folha e peitoril;
+     parede de prédio sem vão legível recebe uma ou outra janela, inventada (a ficha diz);
+   · a BEIRADA: calha com condutor, rufo, chapim e pilarete.
+   As CASAS DO FUNDO (volume suposto, sem foto) ganham parede pintada, beiral, janela e porta de uma vez, para se ler de longe.
+   Volume, posição e altura são os medidos; nada disso é tocável: o toque atravessa e abre a ficha da parede.
+   ============================================================ */
+const PERTO = 120, CHEIO = 92, ALCANCE = 123, LADO_AT = 1024;
+const PAREDE_ID = /^(casa|esc|t2ncasas)_/, LETREIRO = /totem|letreiro|centro comercial|placa|cartaz|painel|bandeira/i;
+export function vestirMedido({ THREE, GRP, camera, alta, rua, luz = 1, invalidar, MODS, quadro = () => NaN }) {
+  const med = GRP.med; if (!med) return null;
+  const V3 = () => new THREE.Vector3(), A = V3(), B = V3(), C = V3(), e1 = V3(), e2 = V3(), N = V3(), grupo = new THREE.Group(); grupo.name = 'acabamento'; let W = [], assina = '', vestidas = '', chao = null, morto = false, ocupado = false;
+  /* ---- materiais ---- */
+  const some = { value: 1 }, mapa = new THREE.DataTexture(new Uint8Array(LADO_AT * LADO_AT * 4), LADO_AT, LADO_AT); mapa.magFilter = mapa.minFilter = THREE.LinearFilter; mapa.needsUpdate = true;
+  const pano = new THREE.MeshStandardMaterial({ roughness: .93, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -3 }); pano.name = 'acabamento_pano';
+  pano.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uPano: { value: mapa }, uLuz: { value: luz } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aU; attribute vec3 aT, a0, a1, a2, a3; varying vec4 vU; varying vec3 vT, v0, v1, v2, v3, vPM, vNM;').replace('#include <project_vertex>', '#include <project_vertex>\nvU = aU; vT = aT; v0 = a0; v1 = a1; v2 = a2; v3 = a3; vNM = normal; vPM = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uPano; uniform float uLuz; varying vec4 vU; varying vec3 vT, v0, v1, v2, v3, vPM, vNM; vec3 luzP = vec3(0.);' + GLSL_CASA)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float dP = distance(vPM, cameraPosition), qP = 1. - smoothstep(4., 13., dP);
+        { vec4 t = texture2D(uPano, vT.xy); vec4 w = vec4(max(0., 1. - t.r - t.g - t.b), t.rgb); float m = max(max(w.x, w.y), max(w.z, w.w)), e = clamp(length(fwidth(w)) * .9, .025, .5); w = smoothstep(vec4(m - e), vec4(m + .001), w); w /= max(.001, w.x + w.y + w.z + w.w);
+          vec3 c = w.x * v0 + w.y * v1 + w.z * v2 + w.w * v3; if (vT.z > .5) c = casaParede(c, vU.x, vU.y, vU.z, vU.w, 1., dP); else {
+            /* reboco pintado: mancha larga de sol e chuva, desempenadeira, escorrido do topo, terra respingada no pé, trinca fina e remendo de tinta */
+            vec2 p = vec2(vU.x, vU.y); float s = vU.w * 37., m = cR(p * .7 + s) * .6 + cR(p * 2.3 + s) * .4, d1 = 1. - smoothstep(14., 40., dP); c *= .93 + .14 * m; c *= 1. + (cR(p * vec2(9., 5.) + s) - .5) * .07 * d1;
+            float es = smoothstep(.52, .85, cR(vec2(p.x * 3.3 + s, p.y * .13))) * smoothstep(2.2, .0, vU.z) + .5 * smoothstep(.6, .9, cR(vec2(p.x * 8.1, p.y * .2 + s))) * smoothstep(1.1, .0, vU.z); c *= 1. - vec3(.30, .31, .34) * min(1., es);
+            float pe = p.y + (cR(vec2(p.x * 2.1, s)) - .5) * .35; c = mix(c, c * vec3(.62, .55, .46) + vec3(.012, .009, .006), smoothstep(.75, .02, pe) * .72); c *= 1. - .22 * smoothstep(.22, .0, pe);
+            vec2 q = p + vec2(cR(p * 1.7 + s), cR(p * 1.7 + s + 9.)) * .55; float tr = abs(cR(q * .55 + s * 2.) - .5), lt = max(.0016, fwidth(tr) * .8); c *= 1. - .34 * d1 * (1. - smoothstep(lt * .5, lt * 1.6, tr)) * smoothstep(.70, .84, cR(p * .35 + s + 4.));
+            vec2 rq = vec2(p.x / 2.7, p.y / 1.5) + s, ri = floor(rq), rf = fract(rq); float rh = cH(ri); if (rh > .86) { vec2 b = smoothstep(vec2(.12), vec2(.13), rf) * smoothstep(vec2(.88), vec2(.87), rf); c *= 1. + (rh - .95) * 1.3 * b.x * b.y; } }
+          vec2 g = vec2(vU.x, vU.y) * 61.; float a = cR(g), b = cR(g + vec2(.45, 0.)), d = cR(g + vec2(0., .45)); vec3 x = normalize(vec3(-vNM.z, 0., vNM.x)); casaN = (x * (a - b) + vec3(0., 1., 0.) * (a - d)) * .55 * qP; c *= 1. + (a - .5) * .22 * qP;      // chapisco
+          diffuseColor.rgb = c * .42; luzP = c * .58 * uLuz; diffuseColor.a = (1. - smoothstep(${CHEIO}., ${PERTO}., dP)) * smoothstep(.35, .65, t.a); if (diffuseColor.a < .01) discard; }`)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normal + (viewMatrix * vec4(casaN, 0.)).xyz);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += luzP;');
+  };
+  // as mesmas esquadrias e peças do bairro, com a entrada gradual
+  const M0 = materiais(THREE, alta), entra = (m0, nome) => { const m = m0.clone(), f = m0.onBeforeCompile; m.name = nome; m.transparent = true; m.onBeforeCompile = (s, r) => { f && f.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEn;').replace('#include <project_vertex>', '#include <project_vertex>\nvEn = (modelMatrix * vec4(transformed, 1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEn;').replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a *= 1. - smoothstep(${CHEIO - 2}., ${PERTO - 2}., distance(vEn, cameraPosition)); if (gl_FragColor.a < .01) discard;`); }; m.customProgramCacheKey = () => 'entra|' + nome; return m; };
+  const mVao = entra(M0.vao, 'acabamento_vao'), mCorpo = entra(M0.corpo, 'acabamento_corpo'); mCorpo.depthWrite = true; mVao.polygonOffsetFactor = -4; mVao.polygonOffsetUnits = -9;
+  // a 900 m a profundidade não separa 5 cm: a casca das casas do fundo ganha a folga na conta do z, que cresce com a distância
+  const mLonge = [M0.corpo, M0.vao].map((m0, i) => { const m = m0.clone(); m.name = m0.name + '_longe'; m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; m.polygonOffset = true; m.polygonOffsetFactor = -1 - i; m.polygonOffsetUnits = -24 - 24 * i; return m; });
+  const malha = (nome, mat, ordem) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.name = 'acabamento/' + nome; m.receiveShadow = true; m.renderOrder = ordem; m.visible = false; m.raycast = () => {}; m.userData.noAO = true; grupo.add(m); return m; };
+  const mP = malha('pano', pano, 1), mK = malha('corpo', mCorpo, 2), mV = malha('vao', mVao, 3); let longe = [];
+
+  /* ---- as paredes: triângulos em pé, juntados por elemento e por plano ---- */
+  const donos = () => { const D = []; med.traverse(o => { if (o.userData.api && o.userData.manifesto) D.push([o, o.userData.manifesto]); }); return D; };
+  const donoDe = (o, D) => { while (o) { const d = D.find(x => x[0] === o); if (d) return d; o = o.parent; } return null; };
+  const alvos = () => { const L = []; med.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry.index && PAREDE_ID.test(o.userData.material || '')) L.push(o); }); return L; }, usados = o => Math.min(o.geometry.index.count, o.geometry.drawRange.count);
+  const respira = () => new Promise(r => setTimeout(r, 0));
+  async function levantar(L) {
+    const D = donos(), por = new Map(); let t0 = performance.now(); med.updateMatrixWorld(true);
+    for (const o of L) {
+      const g = o.geometry, I = g.index, p = g.attributes.position, E = g.attributes.aEl, uv = g.attributes.uv, cor = g.attributes.aCor, d = donoDe(o, D); if (!d || !E) continue; const n = usados(o), foto = o.material.map || null, iD = D.indexOf(d), mx = o.matrixWorld;
+      for (let i = 0; i < n; i += 3) {
+        if (!(i % 3000) && performance.now() - t0 > 9) { await respira(); if (morto) return null; t0 = performance.now(); }
+        const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); A.fromBufferAttribute(p, a).applyMatrix4(mx); B.fromBufferAttribute(p, b).applyMatrix4(mx); C.fromBufferAttribute(p, c).applyMatrix4(mx); N.crossVectors(e1.subVectors(B, A), e2.subVectors(C, A)); const ar = N.length() / 2; if (ar < .004) continue; N.divideScalar(ar * 2); if (Math.abs(N.y) > .16) continue;
+        const el = d[1].elementos[E.getX(a)]; if (!el || !/edificacao|muro|cobertura|portao/.test(el.tipo)) continue; const h = Math.hypot(N.x, N.z), nx = N.x / h, nz = N.z / h, f = nx * A.x + nz * A.z, k = iD + '|' + E.getX(a) + '|' + (foto ? foto.uuid : 'c'), G = por.get(k) || por.set(k, []).get(k);
+        let w = G.find(q => q.n[0] * nx + q.n[1] * nz > .9985 && Math.abs(q.f - (q.n[0] * A.x + q.n[1] * A.z)) < .07); if (!w) G.push(w = { id: el.id, nome: el.nome || '', muro: el.tipo === 'muro', escola: /^ES-/.test(el.id), foto, n: [nx, nz], d: [nz, -nx], f, ar: 0, t: [], cor: [cor.getX(a), cor.getY(a), cor.getZ(a)] });
+        w.ar += ar; const P = v => [v.x * w.d[0] + v.z * w.d[1], v.y], U = i => foto ? [uv.getX(i), uv.getY(i)] : [0, 0]; w.t.push([P(A), P(B), P(C), U(a), U(b), U(c)]);
+      }
+    }
+    // portas e janelas recuadas caem no mesmo plano: cada uma vira uma parede
+    const partes = w => { const C = []; for (const t of w.t) { let c = { b: [Math.min(t[0][0], t[1][0], t[2][0]), Math.min(t[0][1], t[1][1], t[2][1]), Math.max(t[0][0], t[1][0], t[2][0]), Math.max(t[0][1], t[1][1], t[2][1])], t: [t] }; for (let i = C.length - 1; i >= 0; i--) { const o = C[i]; if (o.b[0] <= c.b[2] + .03 && o.b[2] >= c.b[0] - .03 && o.b[1] <= c.b[3] + .03 && o.b[3] >= c.b[1] - .03) { c = { b: [Math.min(o.b[0], c.b[0]), Math.min(o.b[1], c.b[1]), Math.max(o.b[2], c.b[2]), Math.max(o.b[3], c.b[3])], t: c.t.concat(o.t) }; C.splice(i, 1); i = C.length; } } C.push(c); } return C; };
+    const R = [...por.values()].flat().flatMap(w => { if (w.muro || !w.foto || w.ar > 40 || w.t.length < 4 || w.t.length > 60) return [w]; const C = partes(w); return C.length < 2 ? [w] : C.map(c => ({ ...w, t: c.t, ar: c.t.reduce((s, q) => s + Math.abs((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0])) / 2, 0) })); }); for (const w of R) { const S = w.t.flatMap(t => [t[0], t[1], t[2]]); w.s0 = Math.min(...S.map(p => p[0])); w.s1 = Math.max(...S.map(p => p[0])); w.y0 = Math.min(...S.map(p => p[1])); w.y1 = Math.max(...S.map(p => p[1])); }
+    return R;
+  }
+  // a cota do chão de fora, em casas de 1 m, só em volta das paredes: a porta nasce na calçada
+  async function levantarChao(R) {
+    const H = new Map(), k = (x, z) => x * 8192 + z, perto = new Set(); for (const w of R) if (w.ar > 1) for (let s = w.s0; s < w.s1 + 8; s += 8) { const q = Math.min(s, w.s1), x = w.d[0] * q + w.n[0] * w.f, z = w.d[1] * q + w.n[1] * w.f; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) perto.add(k(Math.floor(x / 16) + i, Math.floor(z / 16) + j)); }
+    const L = []; med.traverse(o => { if (o.isMesh && o.userData.chao && o.userData.chao.length) L.push(o); }); let t0 = performance.now();
+    for (const o of L) { const I = o.userData.chao, P = o.geometry.attributes.position; for (let t = 0; t < I.length; t += 3) { if (!(t % 1500) && performance.now() - t0 > 9) { await respira(); if (morto) return null; t0 = performance.now(); }
+      A.fromBufferAttribute(P, I[t]).applyMatrix4(o.matrixWorld); if (!perto.has(k(Math.floor(A.x / 16), Math.floor(A.z / 16)))) continue; B.fromBufferAttribute(P, I[t + 1]).applyMatrix4(o.matrixWorld); C.fromBufferAttribute(P, I[t + 2]).applyMatrix4(o.matrixWorld); const d = (B.x - A.x) * (C.z - A.z) - (B.z - A.z) * (C.x - A.x); if (Math.abs(d) < 1e-5) continue;
+      for (let x = Math.ceil(Math.min(A.x, B.x, C.x)); x <= Math.max(A.x, B.x, C.x); x++) for (let z = Math.ceil(Math.min(A.z, B.z, C.z)); z <= Math.max(A.z, B.z, C.z); z++) { const u = ((x - A.x) * (C.z - A.z) - (z - A.z) * (C.x - A.x)) / d, v = ((B.x - A.x) * (z - A.z) - (B.z - A.z) * (x - A.x)) / d; if (u < 0 || v < 0 || u + v > 1) continue; const y = A.y + u * (B.y - A.y) + v * (C.y - A.y), q = k(x, z), a = H.get(q); if (a === undefined || y > a) H.set(q, y); } } }
+    return (x, z) => H.get(k(Math.round(x), Math.round(z)));
+  }
+
+  /* ---- a leitura da foto de uma parede ---- */
+  const imgs = new Map();
+  const pixels = t => { const im = t.image; if (!im || !im.width) return null; let q = imgs.get(im); if (q) return q; const w = Math.min(1024, im.width), h = Math.max(1, Math.round(im.height * w / im.width)), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); try { g.drawImage(im, 0, 0, w, h); q = { w, h, d: g.getImageData(0, 0, w, h).data }; } catch { return null; } c.width = c.height = 0; if (imgs.size > 3) imgs.delete(imgs.keys().next().value); imgs.set(im, q); return q; };
+  const lin = v => (v / 255) ** 2.2, lum = c => .3 * c[0] + .59 * c[1] + .11 * c[2], dif = (a, b) => { const l = lum(a) - lum(b), r = a[0] - b[0] - l, u = a[2] - b[2] - l; return Math.sqrt(l * l * .8 + (r * r + u * u) * 1.6); };
+  function ler(w) {
+    const L = w.s1 - w.s0, H = w.y1 - w.y0, cel = Math.max(L * H > 260 ? .16 : L * H > 90 ? .11 : .075, L / 300), nx = Math.max(2, Math.ceil(L / cel)), ny = Math.max(2, Math.ceil(H / cel)), n = nx * ny, D = new Float32Array(n * 3), ha = new Uint8Array(n), im = w.foto && pixels(w.foto);
+    for (const t of w.t) {   // o triângulo sobre a grade, com a foto em bilinear
+      const [a, b, c, ua, ub, uc] = t, d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(d) < 1e-6) continue; const X = v => (v - w.s0) / cel - .5, Y = v => (v - w.y0) / cel - .5;
+      for (let j = Math.max(0, Math.floor(Y(Math.min(a[1], b[1], c[1])))); j <= Math.min(ny - 1, Math.ceil(Y(Math.max(a[1], b[1], c[1])))); j++) for (let i = Math.max(0, Math.floor(X(Math.min(a[0], b[0], c[0])))); i <= Math.min(nx - 1, Math.ceil(X(Math.max(a[0], b[0], c[0])))); i++) {
+        const s = w.s0 + (i + .5) * cel, y = w.y0 + (j + .5) * cel, u = ((s - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / d, v = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (s - a[0])) / d; if (u < -.01 || v < -.01 || u + v > 1.01) continue; const q = j * nx + i; ha[q] = 1; if (!im) continue;
+        const fx = Math.max(0, Math.min(im.w - 1.01, (ua[0] + u * (ub[0] - ua[0]) + v * (uc[0] - ua[0])) * im.w - .5)), fy = Math.max(0, Math.min(im.h - 1.01, (1 - (ua[1] + u * (ub[1] - ua[1]) + v * (uc[1] - ua[1]))) * im.h - .5)), x0 = fx | 0, y0 = fy | 0, tx = fx - x0, ty = fy - y0, o = (y0 * im.w + x0) * 4;
+        for (let k = 0; k < 3; k++) D[q * 3 + k] = (im.d[o + k] * (1 - tx) + im.d[o + 4 + k] * tx) * (1 - ty) + (im.d[o + im.w * 4 + k] * (1 - tx) + im.d[o + im.w * 4 + 4 + k] * tx) * ty; } }
+    const G = { L, H, cel, nx, ny, ha, cores: [w.cor.slice()], rot: new Uint8Array(n), fica: new Uint8Array(n), vaos: [], ruido: 0 }; if (!im) return G;
+    // tintas: a que mais aparece e até três que se afastam dela
+    const caixas = new Map(); let tot = 0; for (let q = 0; q < n; q++) if (ha[q]) { tot++; const k = (D[q * 3] >> 4) << 8 | (D[q * 3 + 1] >> 4) << 4 | D[q * 3 + 2] >> 4, c = caixas.get(k) || caixas.set(k, [0, 0, 0, 0]).get(k); c[0] += D[q * 3]; c[1] += D[q * 3 + 1]; c[2] += D[q * 3 + 2]; c[3]++; } if (!tot) return G;
+    const ch = [...caixas.values()].map(c => ({ c: [c[0] / c[3], c[1] / c[3], c[2] / c[3]], n: c[3] })), verde = c => c[1] > c[0] * 1.02 && c[1] > c[2] * 1.12 && lum(c) < 150; for (const c of ch) c.p = ch.reduce((s, o) => s + (dif(c.c, o.c) < 26 ? o.n : 0), 0) * (verde(c.c) ? .25 : 1); ch.sort((a, b) => b.p - a.p);
+    const T = [ch[0].c.slice()]; while (T.length < 4) { let m = null, mv = 0; for (const c of ch) { const d = Math.min(...T.map(t => dif(t, c.c))); if (d < 34) continue; const v = c.p * Math.min(1.6, d / 60); if (v > mv) { mv = v; m = c; } } if (!m || m.p < tot * .012) break; T.push(m.c.slice()); }
+    const R = G.rot, perto = q => { const c = [D[q * 3], D[q * 3 + 1], D[q * 3 + 2]]; let m = 0, md = 1e9; T.forEach((t, i) => { const d = dif(t, c); if (d < md) { md = d; m = i; } }); return m; };
+    for (let v = 0; v < 3; v++) { const s = T.map(() => [0, 0, 0, 0]); for (let q = 0; q < n; q++) if (ha[q]) { const m = R[q] = perto(q); s[m][0] += D[q * 3]; s[m][1] += D[q * 3 + 1]; s[m][2] += D[q * 3 + 2]; s[m][3]++; } T.forEach((t, i) => { if (s[i][3]) for (let k = 0; k < 3; k++) t[k] = s[i][k] / s[i][3]; }); }
+    // maioria da vizinhança: tira o chuvisco sem comer canto
+    const r0 = Math.max(1, Math.round(.16 / cel)); for (let v = 0; v < 2; v++) { const Q = R.slice(), c = [0, 0, 0, 0]; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i; if (!ha[q]) continue; c.fill(0); for (let b = Math.max(0, j - r0); b <= Math.min(ny - 1, j + r0); b++) for (let a = Math.max(0, i - r0); a <= Math.min(nx - 1, i + r0); a++) if (ha[b * nx + a]) c[Q[b * nx + a]]++; let m = R[q]; for (let k = 0; k < 4; k++) if (c[k] > c[m] + 1) m = k; R[q] = m; } }
+    let mato = T.map((t, i) => i > 0 && verde(t)); for (let q = 0; q < n; q++) if (mato[R[q]]) R[q] = 0;
+    // letreiro: vão e letra apertados e contrastados acima da altura da porta. Ali a foto fica
+    const jan = Math.round(.7 / cel), I1 = new Float32Array((nx + 1) * (ny + 1)); let bordas = 0; for (let j = 0; j < ny; j++) { let s = 0; for (let i = 0; i < nx; i++) { const q = j * nx + i; let e = 0; if (ha[q]) { if (i && ha[q - 1] && R[q] !== R[q - 1]) e += Math.min(2, dif(T[R[q]], T[R[q - 1]]) / 70); if (j && ha[q - nx] && R[q] !== R[q - nx]) e += Math.min(2, dif(T[R[q]], T[R[q - nx]]) / 70); } bordas += e; s += e; I1[(j + 1) * (nx + 1) + i + 1] = I1[j * (nx + 1) + i + 1] + s; } }
+    G.ruido = bordas * cel / (tot * cel * cel);
+    let viva = 0; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const q = j * nx + i; if (ha[q] && ha[q + 1] && ha[q + nx] && Math.max(Math.abs(D[q * 3 + 1] - D[q * 3 + 4]), Math.abs(D[q * 3 + 1] - D[(q + nx) * 3 + 1])) > 42) viva++; } G.viva = viva / tot;   // quanto da foto tem borda viva: letra pintada tem, mancha de voo não
+    G.cores = T; G.jan = jan; G.dens = (i, j) => { const a = Math.max(0, i - jan), b = Math.min(nx, i + jan), c = Math.max(0, j - jan), d = Math.min(ny, j + jan); return (I1[d * (nx + 1) + b] - I1[c * (nx + 1) + b] - I1[d * (nx + 1) + a] + I1[c * (nx + 1) + a]) / ((b - a) * (d - c) * cel); };
+    return G;
+  }
+  // manchas retangulares da pintura: devolve [i0, j0, i1, j1, tinta]
+  function manchas(G, serve) {
+    const { nx, ny, ha, rot: R } = G, viu = new Uint8Array(nx * ny), F = new Int32Array(nx * ny), S = [];
+    for (let q0 = 0; q0 < nx * ny; q0++) { if (viu[q0] || !ha[q0] || !serve[R[q0]]) continue; let z = 1, i0 = nx, i1 = 0, j0 = ny, j1 = 0; const c = R[q0]; F[0] = q0; viu[q0] = 1; for (let k = 0; k < z; k++) { const q = F[k], i = q % nx, j = q / nx | 0; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) { if (a < 0 || b < 0 || a >= nx || b >= ny) continue; const u = b * nx + a; if (!viu[u] && ha[u] && R[u] === c) { viu[u] = 1; F[z++] = u; } } }
+      S.push({ i0, i1: i1 + 1, j0, j1: j1 + 1, c, n: z, cheio: z / ((i1 + 1 - i0) * (j1 + 1 - j0)), q: Array.from(F.subarray(0, z)) }); }
+    return S;
+  }
+  // o quadrilátero que melhor cobre a mancha: dois lados paralelos ao chão (ou a prumo) e dois lados livres, ajustados por reta
+  function quadrado(m, nx, ny) {
+    let best = null; for (const dt of [0, 1]) {
+      const A0 = new Map(), a0 = q => dt ? q % nx : q / nx | 0, b0 = q => dt ? q / nx | 0 : q % nx; for (const q of m.q) { const a = a0(q), b = b0(q), r = A0.get(a); if (!r) A0.set(a, [b, b, 1]); else { if (b < r[0]) r[0] = b; if (b > r[1]) r[1] = b; r[2]++; } }
+      const med = [...A0.values()].map(r => r[2]).sort((x, y) => x - y)[A0.size >> 1], F = [...A0].filter(([, r]) => r[2] > med * .35).sort((x, y) => x[0] - y[0]); if (F.length < 2) continue; const reta = k => { let U = F.map(([a, r]) => [a, r[k]]), c = 0, d = 0; for (let v = 0; v < 3; v++) { const n = U.length, x = U.reduce((s, u) => s + u[0], 0) / n, y = U.reduce((s, u) => s + u[1], 0) / n; let xy = 0, xx = 0; for (const u of U) { xy += (u[0] - x) * (u[1] - y); xx += (u[0] - x) ** 2; } d = xx ? xy / xx : 0; if (Math.abs(d) < .07) d = 0; c = y - d * x; const e = U.map(u => Math.abs(u[1] - c - d * u[0])), l = [...e].sort((a, b) => a - b)[n * .8 | 0] + .5, V = U.filter((u, i) => e[i] <= l); if (V.length < 3) break; U = V; } return a => c + d * a; };
+      const e = reta(0), f = reta(1), dentro = new Set(m.q), q = []; let i = 0, fino = 1e9; const lim = dt ? ny : nx; for (let a = F[0][0]; a <= F[F.length - 1][0]; a++) { const x0 = Math.max(0, Math.round(e(a))), x1 = Math.min(lim - 1, Math.round(f(a))); for (let b = x0; b <= x1; b++) { const u = dt ? b * nx + a : a * nx + b; q.push(u); if (dentro.has(u)) i++; } } fino = Math.min(F.length, q.length / F.length); const iou = i / (m.n + q.length - i); if (!best || iou > best.iou) best = { iou, q, fino }; }
+    return best;
+  }
+  const ZINCO = srgb('#9ba0a0'), GESSO = srgb('#d8d4c9');
+  /* ---- o acabamento de uma parede: fica guardado, só a montagem se repete ---- */
+  const JANELAS = [Q.jan[0], Q.jan[2], Q.jan[3], Q.jan[5], Q.jan[1]], janQ0 = w => JANELAS[semente(w.id) % 5];   // o mesmo prédio repete a mesma janela
+  function vestir(w) {
+    const G = ler(w), { L, H, cel, nx, ny, ha, rot: R, cores: T } = G, r = sorte(semente(w.id + '|' + w.s0.toFixed(1) + '|' + w.f.toFixed(1))), K = novoCorpo(), V = novoVao(), um = a => a[r() * a.length | 0]; let letreiro = LETREIRO.test(w.nome);
+    const fora = chao ? [.15, .35, .5, .65, .85].map(k => { const s = w.s0 + L * k; return chao(w.d[0] * s + w.n[0] * (w.f + .9), w.d[1] * s + w.n[1] * (w.f + .9)); }).filter(y => y !== undefined && y < w.y1 - .3).sort((a, b) => a - b) : [], pe = Math.max(w.y0, fora.length ? fora[fora.length >> 1] : w.y0), h0 = pe - w.y0, terreo = !fora.length || fora[fora.length >> 1] > w.y0 - .8;   // parede que começa no alto não leva porta
+    const main = T[0], lm = lum(main), escura = lm < 34, papel = c => Math.min(238, c);
+    // pintura com muito contorno miúdo é ruído da foto: fica a tinta principal. As do letreiro ficam na foto
+    if (letreiro || (!w.muro && G.viva > .11 && G.ruido > .9)) { letreiro = true; G.fica.fill(1); }
+    const vaos = [], ruim = G.ruido > 1.6, area = q => q * cel * cel, novo = new Uint8Array(nx * ny);
+    if (!letreiro && w.foto) for (const m of manchas(G, T.map((t, i) => i > 0))) {
+      if (area(m.n) < .3) continue; const c = lum(T[m.c]), ne = c < Math.max(30, lm * .5) && c < 95, pc = (v, k) => v.sort((a, b) => a - b)[Math.min(v.length - 1, v.length * k | 0)];
+      // mancha escura: o vão é o retângulo do miolo dela
+      if (ne) { const I = m.q.map(q => q % nx), J = m.q.map(q => q / nx | 0), i0 = pc(I, .03), i1 = pc(I, .97) + 1, j0 = pc(J, .03), j1 = pc(J, .97) + 1, l = (i1 - i0) * cel, h = (j1 - j0) * cel; if (l > .45 && h > .35 && l < 14 && h < 4.8 && l / h < 9 && h / l < 5 && m.n / ((i1 - i0) * (j1 - j0)) > .55) { vaos.push({ x: i0 * cel, y: j0 * cel - h0, l, h }); continue; } }
+      // pintura: um quadrilátero de lados retos, se a mancha couber num; o que não cabe é borrão e some
+      const cz = t => t.map(v => v - lum(t)), a1 = cz(T[m.c]), a0 = cz(main); if (ruim || area(m.n) < .8 || Math.hypot(a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]) < 26 && c - lm < 90) continue;   // sombra e sujeira da foto não são pintura
+      const best = quadrado(m, nx, ny); if (best && best.iou > .66 && best.fino * cel > .3) for (const q of best.q) if (ha[q]) novo[q] = m.c; }
+    if (!letreiro) R.set(novo);
+    // na foto, a parede em sombra vem escura e azulada: a tinta principal volta a ter corpo
+    const cores = T.map(t => t.map(v => lin(papel(v)))), tinta = cores[0], WW = { o: [w.d[0] * w.s0 + w.n[0] * w.f, pe, w.d[1] * w.s0 + w.n[1] * w.f], d: w.d, n: w.n, L, H: w.y1 - pe };
+    // plano recuado, do tamanho de um vão, dentro de outra parede do mesmo prédio: é a própria folha da porta ou da janela, já no lugar medido
+    if (!letreiro && !w.muro && w.foto && L > .45 && L < 5.6 && H > .4 && H < 3.7 && w.ar > L * H * .8) { const m = W.find(o => o !== w && o.id === w.id && o.n[0] * w.n[0] + o.n[1] * w.n[1] > .97 && o.f - w.f > .02 && o.f - w.f < 1.1 && o.s0 < w.s0 + .1 && o.s1 > w.s1 - .1 && o.y1 > w.y1 - .05 && o.ar > w.ar * 1.5); if (m) {
+      const noPe = w.y0 - Math.max(pe, m.y0) < 1.05 && H > 1.7, t = lm < 95; let q, cor = [1, 1, 1], n = 1; if (noPe) { if (t) q = L < 1.5 ? Q.porta[4] : um(Q.enrolar), cor = t && L >= 1.5 ? tinta.map(v => Math.min(1, v * 1.6 + .02)) : cor; else { q = L < 1.4 ? Q.porta[1] : L < 3.2 ? Q.portao[1] : um(Q.enrolar); cor = tinta.map(v => Math.min(1, v * 1.15)); } } else { q = H < .75 && L < 1.1 ? Q.vent : janQ0(w); n = Math.max(1, Math.round(L / 2.2)); }
+      const O = { o: [w.d[0] * w.s0 + w.n[0] * w.f, w.y0, w.d[1] * w.s0 + w.n[1] * w.f], d: w.d, n: w.n }; for (let i = 0; i < n; i++) quadro(V, O, q, i * L / n, 0, L / n, H, cor, 0, .018);
+      return w.v = { K, V, tl: null, cores: [tinta, tinta, tinta, tinta], sd: .1, bloco: 0, pe, cel, nx, ny, info: { id: w.id, L: +L.toFixed(1), H: +H.toFixed(1), recuado: true } }; } }
+    const cheia = (x0, y0, x1, y1) => { for (let k = 0; k < 15; k++) { const x = x0 + (x1 - x0) * (k % 5) / 4, y = y0 + (y1 - y0) * (k / 5 | 0) / 2 + h0, i = Math.floor(x / cel), j = Math.floor(y / cel); if (i < 0 || j < 0 || i >= nx || j >= ny || !ha[j * nx + i]) return false; } return true; };
+    const tapa = W.filter(o => o !== w && o.id === w.id && o.ar > .04 && o.n[0] * w.n[0] + o.n[1] * w.n[1] > .9 && o.f - w.f > .015 && o.f - w.f < 1.7 && o.s1 > w.s0 && o.s0 < w.s1 && o.y1 > w.y0).map(o => [o.s0 - w.s0 - .08, o.y0 - pe - .06, o.s1 - w.s0 + .08, o.y1 - pe + .06]);
+    const livre = (x0, y0, x1, y1, f = .04) => x0 > .05 && x1 < L - .05 && y1 < WW.H - .1 && cheia(x0, Math.max(.02, y0), x1, y1) && !tapa.some(q => q[0] < x1 && q[2] > x0 && q[1] < y1 && q[3] > y0) && !vaos.some(v => v.pos && v.x < x1 + f && v.x + v.l > x0 - f && v.y < y1 + f && v.y + v.h > y0 - f), semFoto = (x0, y0, x1, y1) => { for (let k = 0; k < 9; k++) { const i = Math.floor((x0 + (x1 - x0) * (k % 3) / 2) / cel), j = Math.floor((y0 + (y1 - y0) * (k / 3 | 0) / 2 + h0) / cel); if (G.fica[j * nx + i]) return false; } return true; };
+    const clara = tinta.map(v => Math.min(.86, v * .72 + .22)), moldura = (x, y, l, h, porta) => { const e = .075, s = .055; caixa(K, WW, x - e, y, e, h + e, 0, s, clara, 0); caixa(K, WW, x + l, y, e, h + e, 0, s, clara, 0); caixa(K, WW, x, y + h, l, e, 0, s, clara, 0); if (!porta) caixa(K, WW, x - e - .05, y - .07, l + 2 * e + .1, .07, 0, .14, CIMENTO, 0); else caixa(K, WW, x - .06, y - .06, l + .12, .07, 0, .16, CIMENTO, 0); };
+    const tom = () => { const t = .8 + r() * .18; return [t, t, t]; }, janQ = janQ0(w);
+    const poe = (x, y, l, h, v) => {   // um vão: o tipo sai do tamanho e de onde ele está
+      const noChao = terreo && y < .5; if (noChao) { h += y; y = 0; } let q, cor = tom();
+      if (noChao && h > 1.7) q = l < 1.35 ? um(Q.porta) : (cor = um(ROLOS), um(Q.enrolar)); else if (h < .75 && l < 1.1) q = Q.vent; else q = janQ; if (noChao && h < 1.7) return;
+      const n = q === janQ ? Math.max(1, Math.round(l / 2.1)) : l > 4.4 ? Math.round(l / 3.4) : 1, lw = l / n; for (let i = 0; i < n; i++) quadro(V, WW, q, x + i * lw, y, lw, h, cor, 0, .022); moldura(x, y, l, h, noChao && h > 1.7); vaos.push({ x, y, l, h, pos: 1 }); };
+    const lidos = vaos.splice(0); for (const v of lidos) { let { x, y, l, h } = v; if (x < .1) { l -= .1 - x; x = .1; } if (x + l > L - .1) l = L - .1 - x; if (y + h > WW.H - .12) h = WW.H - .12 - y; if (y < 0) { h += y; y = 0; } if (l > .4 && h > .35 && livre(x, y, x + l, y + h)) poe(x, y, l, h); }
+    const predio = !w.muro && !w.escola && !letreiro && L > 2.6 && WW.H > 2.5 && !escura;
+    if (predio && !lidos.length && r() < .92) {   // nada legível: um vão aqui e outro ali, inventado
+      const n = Math.max(1, Math.floor(L / 3.9)), dp = terreo && L > 4.5 && r() < .6 ? r() * n | 0 : -1, and = Math.min(3, Math.max(1, Math.floor((WW.H - .3) / 2.8)));
+      for (let i = 0; i < n; i++) for (let f = 0; f < and; f++) { const c = (i + .5) * L / n + (r() - .5) * .5, y = f * 2.8, k = r(); const tenta = (x, y, l, h) => { if (livre(x, y, x + l, y + h, .3) && semFoto(x, y, x + l, y + h)) poe(x, y, l, h); }; if (!f && i === dp) tenta(c - .45, 0, .9, 2.1); else if (k < .5) tenta(c - .6, y + 1.05, 1.2, 1.1); else if (k < .68) tenta(c - .35, y + 1.75, .7, .55); }
+    }
+    // beirada: onde o topo é reto. Prédio: calha com condutor, ou rufo; muro: chapim e pilarete
+    const topo = []; for (let i = 0; i < nx; i++) { let j = ny - 1; while (j >= 0 && !ha[j * nx + i]) j--; topo.push(j); } const reto = topo.filter(j => j >= ny - 1 - Math.ceil(.12 / cel)).length / nx;
+    if (!letreiro && L > 1 && WW.H > .7) {
+      if (reto > .82) { if (w.muro) caixa(K, WW, 0, WW.H - .02, L, .055, -.16, .055, GESSO.map(v => v * .8), 0); else if (WW.H > 2.3 && !tapa.some(q => q[3] > WW.H - .5 && q[2] - q[0] > L * .4)) { if (r() < .55 && L > 3) { caixa(K, WW, 0, WW.H - .15, L, .13, 0, .13, ZINCO, 0); for (const x of L > 9 ? [.12, L - .24] : [r() < .5 ? .12 : L - .24]) if (cheia(x, .1, x + .1, WW.H - .3)) { caixa(K, WW, x, .12, .1, WW.H - .28, .01, .11, GESSO, 0); for (let y = 1; y < WW.H - .5; y += 1.9) caixa(K, WW, x - .025, y, .15, .04, .01, .125, ZINCO, 0); } } else caixa(K, WW, 0, WW.H - .07, L, .08, -.06, .07, ZINCO.map(v => v * .85), 0); } }
+      if (WW.H > 1.7 && L > (w.muro ? 5 : 12)) { const p = w.muro ? 3.1 : 5.2, n = Math.max(1, Math.round(L / p)); for (let i = 1; i < n; i++) { const x = i * L / n - .1; let hp = WW.H - .16; while (hp > .8 && !cheia(x, .05, x + .2, hp)) hp -= .3; if (hp > .8 && livre(x, .05, x + .2, Math.min(hp, WW.H - .16), .02) && semFoto(x, .1, x + .2, hp)) caixa(K, WW, x, 0, .2, hp, 0, .06, tinta.map(v => Math.min(.95, v * 1.25)), 0); } }
+      if (!w.muro && WW.H > 2.3 && !escura) caixa(K, WW, .02, -.05, L - .04, .19, 0, .028, tinta.map(v => v * .42 + .035), 0);
+    }
+    // a pintura em pesos: cada tinta é um canal, com a borda amolecida (o contorno limpo sai no fragmento)
+    const lisa = !R.some((v, q) => v && ha[q]) && !G.fica.some(v => v), tl = lisa ? null : { l: nx, a: ny, d: new Uint8Array(nx * ny * 4) };
+    if (tl) { const F = [1, 2, 3].map(c => Float32Array.from(R, (v, q) => v === c ? 1 : 0)); F.push(Float32Array.from(G.fica, v => 1 - v)); const bor = X => { const Y = X.slice(); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let s = 0, p = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= nx || v >= ny || !ha[v * nx + u]) continue; const k = (2 - Math.abs(a)) * (2 - Math.abs(b)); s += X[v * nx + u] * k; p += k; } if (p) Y[j * nx + i] = s / p; } return Y; }; F.forEach((X, c) => { const Y = bor(X); for (let q = 0; q < nx * ny; q++) tl.d[q * 4 + c] = Y[q] * 255; }); }
+    while (cores.length < 4) cores.push(tinta);
+    let sd = r(); for (let k = 0; k < 40 && ((sd * 3.77) % 1) > .4; k++) sd = r();   // o barrado sorteado do bairro não entra: a cor de baixo é a da foto
+    const bloco = w.muro && Math.max(...main) - Math.min(...main) < 26 && lm < 165 && ruim ? 1 : 0;
+    return w.v = { K, V, tl, cores, sd, bloco, pe, cel, nx, ny, info: { id: w.id, L: +L.toFixed(1), H: +H.toFixed(1), ruido: +G.ruido.toFixed(2), tintas: T.map(t => t.map(v => v | 0).join()), vaos: vaos.length, lidos: lidos.length, lisa, ruim, letreiro } };
+  }
+  /* ---- montagem: as paredes escolhidas viram três malhas (pintura, peças, vãos) ---- */
+  const atrib = (g, n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k));
+  function montar(L) {
+    const P = [], NN = [], U = [], T = [], CC = [[], [], [], []], K = novoCorpo(), V = novoVao(), D = mapa.image.data; D.fill(0); for (let k = 3; k < 4; k++) for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) D[(j * LADO_AT + i) * 4 + 3] = 255; let px = 6, py = 0, lin1 = 0;
+    const junta = (A, B) => { for (const k in B) { const a = A[k], b = B[k]; for (let i = 0; i < b.length; i++) a.push(b[i]); } };
+    for (const w of [...L].sort((a, b) => (b.v.tl ? b.v.tl.a : 0) - (a.v.tl ? a.v.tl.a : 0))) {
+      const v = w.v; let ox = 1.5, oy = 1.5, tl = v.tl; if (tl) { if (px + tl.l + 2 > LADO_AT) { px = 0; py += lin1 + 2; lin1 = 0; } if (py + tl.a + 2 > LADO_AT || tl.l + 2 > LADO_AT) { if (w.v.letreiro) continue; tl = null; } else { for (let j = 0; j < tl.a; j++) D.set(tl.d.subarray(j * tl.l * 4, (j + 1) * tl.l * 4), ((py + j) * LADO_AT + px) * 4); ox = px; oy = py; px += tl.l + 2; lin1 = Math.max(lin1, tl.a); } }
+      for (const t of w.t) for (const p of [t[0], t[1], t[2]]) { P.push(w.d[0] * p[0] + w.n[0] * (w.f + .012), p[1], w.d[1] * p[0] + w.n[1] * (w.f + .012)); NN.push(w.n[0], 0, w.n[1]); U.push(p[0], p[1] - v.pe, w.y1 - p[1], v.sd); if (tl) T.push((ox + Math.max(.5, Math.min(tl.l - .5, (p[0] - w.s0) / v.cel))) / LADO_AT, (oy + Math.max(.5, Math.min(tl.a - .5, (p[1] - w.y0) / v.cel))) / LADO_AT, v.bloco); else T.push(1.5 / LADO_AT, 1.5 / LADO_AT, v.bloco); v.cores.forEach((c, i) => CC[i].push(c[0], c[1], c[2])); }
+      junta(K, v.K); junta(V, v.V);
+    }
+    mapa.needsUpdate = true; for (const m of [mP, mK, mV]) m.geometry.dispose();
+    const g = mP.geometry = new THREE.BufferGeometry(); atrib(g, 'position', P, 3); atrib(g, 'normal', NN, 3); atrib(g, 'aU', U, 4); atrib(g, 'aT', T, 3); CC.forEach((c, i) => atrib(g, 'a' + i, c, 3)); mP.visible = P.length > 0; mK.geometry = malhaCorpo(THREE, K); mK.visible = K.p.length > 0; mV.geometry = malhaVao(THREE, V); mV.visible = V.p.length > 0; for (const m of [mP, mK, mV]) if (m.visible) m.geometry.computeBoundingSphere();
+    api.triangulos = (P.length + K.p.length + V.p.length) / 9 | 0; invalidar(2);
+  }
+  const distancia = (w, c) => { const s = c.x * w.d[0] + c.z * w.d[1], fr = c.x * w.n[0] + c.z * w.n[1] - w.f; return fr < 0 ? 1e9 : Math.hypot(Math.max(w.s0 - s, 0, s - w.s1), fr, Math.max(0, c.y - w.y1, w.y0 - c.y)); };
+
+  /* ---- as casas do fundo (FU-B: volume suposto) ---- */
+  const FUNDO = /^FU-B$/;
+  function casasDoFundo() {
+    med.updateMatrixWorld(true);
+    for (const m of longe) { m.removeFromParent(); m.geometry.dispose(); } longe = []; const K = novoCorpo(), V = novoVao(), D = donos(); let nc = 0;
+    med.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry.index || !o.visible || !o.geometry.attributes.aEl || !o.userData.fundo) return; const d = donoDe(o, D); if (!d) return; const E = o.geometry.attributes.aEl, I = o.geometry.index, p = o.geometry.attributes.position, n = usados(o), els = d[1].elementos; if (![0, n >> 1, n - 1].some(i => FUNDO.test(els[E.getX(I.getX(i))]?.id)) && !els.some((e, i) => FUNDO.test(e.id) && E.array.includes(i))) return;
+      const pai = new Map(), cv = new Map(), raiz = k => { while (pai.get(k) !== k) k = pai.get(k); return k; }, chv = i => { let k = cv.get(i); if (k === undefined) { k = (p.getX(i) * 20 | 0) + ',' + (p.getY(i) * 20 | 0) + ',' + (p.getZ(i) * 20 | 0); cv.set(i, k); if (!pai.has(k)) pai.set(k, k); } return k; }, T = []; for (let i = 0; i < n; i += 3) { const a = I.getX(i); if (!FUNDO.test(els[E.getX(a)]?.id)) continue; T.push([a, I.getX(i + 1), I.getX(i + 2)]); const A = raiz(chv(a)); for (const j of [1, 2]) { const B = raiz(chv(I.getX(i + j))); if (A !== B) pai.set(B, A); } }
+      const casas = new Map(); for (const t of T) { const k = raiz(chv(t[0])); (casas.get(k) || casas.set(k, []).get(k)).push(t.map(i => { A.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); return [A.x, A.y, A.z]; })); }
+      for (const [k, L] of casas) { nc++; const pts = L.flat(), cx = pts.reduce((s, q) => s + q[0], 0) / pts.length, cz = pts.reduce((s, q) => s + q[2], 0) / pts.length, y0 = Math.min(...pts.map(q => q[1])), y1 = Math.max(...pts.map(q => q[1])), sm = semente((cx | 0) + '|' + (cz | 0)), r = sorte(sm), cor = TINTAS[r() * TINTAS.length | 0], cru = r() < .24, tp = cru ? (r() < .6 ? 2 : 1) : 0, c0 = tp === 2 ? BAIANO : tp ? BLOCO : cor, [ct, kt] = r() < .6 ? TELHAS[2] : TELHAS[r() * 2 | 0], sd = r(), pl = new Map();
+        for (const t of L) { const [a, b, c] = t; e1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); e2.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]); N.crossVectors(e1, e2); const ar = N.length() / 2; if (ar < .05) continue; N.normalize();
+          if (Math.abs(N.y) < .25) { const q = Math.hypot(N.x, N.z), n = [N.x / q, N.z / q], f = n[0] * a[0] + n[1] * a[2], kk = n.map(v => v.toFixed(1)) + '|' + f.toFixed(0); (pl.get(kk) || pl.set(kk, { n, d: [n[1], -n[0]], f, t: [] }).get(kk)).t.push(t); }
+          else if (N.y > 0) { const g = q => { const dx = q[0] - cx, dz = q[2] - cz, l = Math.hypot(dx, dz) || 1, e = l > 2 ? 1 + .55 / l : 1; return [cx + dx * e, q[1] + (l > 2 && q[1] < y1 - .6 ? -.06 : .06), cz + dz * e]; }; const F = t.map(g); face(K, F, ct, [0, 0, 0, kt], 0); const o = F.map(q => [q[0], q[1] - .12, q[2]]).reverse(); face(K, o, CIMENTO, LISO, 0); } }
+        for (const w of pl.values()) { const S = w.t.flat().map(q => q[0] * w.d[0] + q[2] * w.d[1]), Y = w.t.flat().map(q => q[1]), s0 = Math.min(...S), L = Math.max(...S) - s0, b0 = Math.min(...Y), H = Math.max(...Y) - b0; for (const t of w.t) face(K, t.map(q => [q[0] + w.n[0] * .05, q[1], q[2] + w.n[1] * .05]), c0, q => [q[1] - b0, b0 + H - q[1], sd, tp], 0); if (L < 2.2 || H < 2.2) continue;
+          /* o pé da caixa entra no morro: a fachada conta a partir do telhado, um andar a cada 2,8 m */
+          const and = Math.max(1, Math.min(3, Math.floor((H - .2) / 2.8))), W0 = { o: [w.d[0] * s0 + w.n[0] * (w.f + .05), b0 + H - and * 2.8, w.d[1] * s0 + w.n[1] * (w.f + .05)], d: w.d, n: w.n, L, H: and * 2.8 }, n = Math.max(1, Math.floor(L / 3)), l = L / n, jq = Q.jan[r() * 8 | 0], porta = r() * n | 0;
+          for (let f = 0; f < and; f++) for (let i = 0; i < n; i++) { const c = (i + .5) * l, y = f * 2.8; if (!f && i === porta) quadro(V, W0, Q.porta[r() * 6 | 0], c - .45, .05, .9, 2.1, BRANCO, 0, .04); else if (r() < .85) { const lw = 1.25 + r() * .4; quadro(V, W0, jq, c - lw / 2, y + .95, lw, 1.2, BRANCO, 0, .04); } } if (and > 1) caixa(K, W0, 0, 2.72, L, .12, 0, .06, CIMENTO, 0); } } });
+    if (!K.p.length) return 0; const f = (g, m, s) => { const o = new THREE.Mesh(g, m); o.name = 'acabamento/fundo'; o.receiveShadow = true; o.raycast = () => {}; if (!s) o.renderOrder = 1; o.geometry.computeBoundingSphere(); grupo.add(o); longe.push(o); }; f(malhaCorpo(THREE, K), mLonge[0], true); if (V.p.length) f(malhaVao(THREE, V), mLonge[1], false); invalidar(2); return nc;
+  }
+
+  /* ---- a vigia: olha onde a câmera está, sem gastar quadro ---- */
+  let assinaF = ''; const olho = V3().setScalar(1e9);
+  let visto = -1;   // o quadro da última olhada: se nada foi desenhado desde então, nada mudou, e a cena parada não é varrida à toa
+  async function vigia() {
+    if (morto || ocupado || visto === quadro()) return; ocupado = true; visto = quadro();
+    try {
+      if (grupo.parent !== med) med.add(grupo); const L = alvos(), a = L.map(o => o.uuid.slice(0, 6) + usados(o) + (o.material.map ? 1 : 0)).join(); let fu = ''; med.traverse(o => { if (o.isMesh && o.userData.fundo && !o.isInstancedMesh && o.geometry.index) fu += usados(o) + (o.visible ? 'v' : 'n'); });
+      if (!L.length) return; if (fu !== assinaF) { assinaF = fu; api.fundo = casasDoFundo(); }
+      if (a !== assina) { const R = await levantar(L); if (!R) return; const velhas = new Map(W.filter(w => w.v).map(w => [[w.id, w.f.toFixed(2), w.s0.toFixed(2), w.y0.toFixed(2), w.t.length].join(), w])); W = R; for (const w of W) { const o = velhas.get([w.id, w.f.toFixed(2), w.s0.toFixed(2), w.y0.toFixed(2), w.t.length].join()); if (o && o.foto === w.foto) w.v = o.v; } chao = await levantarChao(W); assina = a; vestidas = ''; olho.setScalar(1e9); }
+      if (olho.distanceTo(camera.position) < 2.5) return; olho.copy(camera.position);
+      const L2 = W.filter(w => w.ar > .5 && (w.foto || w.ar > 5)).map(w => [distancia(w, olho), w]).filter(q => q[0] < ALCANCE).sort((p, q) => p[0] - q[0]).slice(0, 220).map(q => q[1]); let t0 = performance.now();
+      for (const w of L2) if (!w.v) { vestir(w); if (performance.now() - t0 > 7) { await respira(); if (morto) return; t0 = performance.now(); } }
+      const k = L2.map(w => W.indexOf(w)).sort((a, b) => a - b).join(); if (k !== vestidas) { vestidas = k; montar(L2); } imgs.clear();
+    } catch (e) { console.warn('Acabamento das fachadas não montado:', e && e.message); morto = true; } finally { ocupado = false; }
+  }
+  const relogio = setInterval(vigia, 450);
+  // a ficha da parede diz o que é medido e o que é desenhado
+  if (MODS && MODS.tocar && !MODS.tocar.acabamento) { const t = MODS.tocar.bind(MODS); MODS.tocar = (...a) => { const h = t(...a); if (h && h.info && h.info.disc === 'Entorno medido' && Array.isArray(h.info.rows)) { const casa = FUNDO.test(h.info.id || '') || /edifica|casa|loja|galp|muro|mureta|com[eé]rcio|pr[eé]dio|sobrado/i.test(h.info.t || '') || W.some(w => w.v && w.nome === h.info.t); if (casa && !h.info.rows.some(r => r[0] === 'Acabamento')) h.info.rows.push(['Acabamento', 'ilustrativo sobre volume medido: reboco, janela, porta, calha e beiral vistos de perto são desenhados']); } return h; }; MODS.tocar.acabamento = true; }
+  const api = { grupo, triangulos: 0, fundo: 0, get paredes() { return W; }, get pronto() { return morto || !ocupado && visto === quadro(); }, async agora() { while (ocupado) await respira(); visto = -1; olho.setScalar(1e9); await vigia(); }, descartar() { morto = true; clearInterval(relogio); grupo.removeFromParent(); } }; return api;
+}
