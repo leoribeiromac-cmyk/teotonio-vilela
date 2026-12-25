@@ -194,9 +194,11 @@ function assarNuvens(THREE, renderer, lado) {
   const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `precision highp float; varying vec2 vU; ${RUIDO}
+      float vn2(vec2 p, vec2 n) { vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6. - 15.) + 10.); vec2 a = mod(i, n), b = mod(i + 1., n); return mix(mix(h21(a), h21(vec2(b.x, a.y)), u.x), mix(h21(vec2(a.x, b.y)), h21(b), u.x), u.y); }
+      float fbm2(vec2 p, vec2 n) { float a = .5, s = 0.; for (int i = 0; i < 7; i++) { s += a * vn2(p + float(i) * 17., n); p *= 2.; n *= 2.; a *= .5; } return s; }
       float dens(vec2 u) { vec2 w = vec2(fbm(u * 6. + 3., 6.), fbm(u * 6. + 41., 6.)) - .5; vec2 q = u + w * .055;
         float base = fbm(q * 5. + 11., 5.), g = gomo(q * 16. + 5., 16.); return base * .74 + g * .30 - .05; }
-      void main() { float d = dens(vU); float alta = fbm(vec2(vU.x * 3., vU.y * 9.) + fbm(vU * 5., 5.) * 0.9 + 70., 96.);
+      void main() { float d = dens(vU); float alta = fbm2(vec2(vU.x * 3., vU.y * 9.) + fbm(vU * 5., 5.) * 0.9 + 70., vec2(3., 9.));   // o período é o da própria textura: com outro ela não emendava, e o céu tinha um corte reto
         gl_FragColor = vec4(d, dens(vU + vec2(.014, .009)), alta, 1.); }` });
   const c = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; c.add(q);
   const a = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(c, new THREE.Camera()); renderer.setRenderTarget(a);
