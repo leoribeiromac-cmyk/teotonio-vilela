@@ -201,7 +201,9 @@ def pacote(de, para, raiz):
         (para / a['f']).write_bytes(gzip.compress(abre(de / origem[a['f']]), 9, mtime=0)); a['b'] = (para / a['f']).stat().st_size
     for f in lista + fotos:
         s = de / f
-        if '..' in f: continue                                          # imagem emprestada do pacote principal
+        if '..' in f:                                                   # imagem emprestada do pacote principal: vai para lá se só a região a usa
+            if s.exists() and not (para / f).resolve().exists() and 'folhas4' not in f: shutil.copyfile(s, (para / f).resolve())
+            continue
         (para / f).parent.mkdir(parents=True, exist_ok=True)
         if (para / f).is_symlink(): (para / f).unlink()                 # cópia de trabalho com atalho: nunca escrever no original
         shutil.copyfile(s, para / f)

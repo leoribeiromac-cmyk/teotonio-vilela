@@ -761,6 +761,7 @@ function consolidar(gid) {
 
 // ---------- módulos de fora (js/modelo3d/modulos.js): o visor empresta a cena, a busca e o toque
 const MODS = criarModulos(MODS_DEF, { THREE, M, V, ALN, camera, controls, renderer, scene, alta: Q_ALTA, versao: VER, grupo: GRP, addTo, lerArquivo, invalidar, invalidarSombra, fundoReal: on => fundoReal(on),
+  piso: (x, y) => { const h = sampleTop(x, y, TOP); return !!h && !/^terreno/.test(h.o.userData.stype || ''); },   // há pista, calçada ou canteiro de projeto ali
   gz: (x, y) => { const h = sampleTop(x, y, TOP); return h ? h.z : groundZ(x, y); },
   noProjeto: window.__noProjeto = (x, z) => { const t = MODELO.mMod.value.image, c = MODELO.cMod.value; if (!t || t.width < 2) return false; const u = Math.floor((x - c.x) / c.z * t.width), v = Math.floor((c.y - z) / c.w * t.height); return u >= 0 && v >= 0 && u < t.width && v < t.height && t.data[(v * t.width + u) * 4 + 1] > 127; },   // piso de projeto (o verde da planta do modelo)
   casas: CASAS, rua: (x, y) => aRua(x, y),     // o desenho das fachadas e a distância até o eixo (entorno medido)
