@@ -285,6 +285,9 @@ const RUAS_FOTO = { teotonio: [
   [10, [[362, 294], [388, 297], [405, 312], [435, 317]]], [12, [[391, 495], [435, 508], [501, 528], [541, 558], [588, 591], [601, 601], [645, 635]]],
   [16, [[622, 640], [623, 668], [625, 767]]], [16, [[681, 675], [721, 635], [751, 611], [765, 568], [761, 501]]], [9, [[0, 456], [43, 446]]], [9, [[370, 721], [380, 668], [377, 625]]], [9, [[147, 418], [213, 406]]],
 ] };
+/* A foto que diz ONDE há casa, mata e rua mora à parte (cel/fundo_uso.webp): a imagem do fundo do levantamento é redesenhada a cada
+   rodada e muda de arrumação. k = onde ela cai no terreno: u = k0 x + k1 z + k2, v = k3 x + k4 z + k5 (tirado da malha em que ela nasceu) */
+export const FOTO_USO = { teotonio: { f: 'cel/fundo_uso.webp', k: [5.744136778945703e-4, 0, .5744293122839564, 0, -5.347178533381257e-4, .6042517145796359] } };
 const linear = v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
 function lerFoto(img, obra) {
   const S = img.width, H = img.height, c = document.createElement('canvas'); c.width = S; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); const D = g.getImageData(0, 0, S, S).data, n = S * S; c.width = c.height = 0;
@@ -298,7 +301,7 @@ function lerFoto(img, obra) {
   return { S, H, C, D, bl: [r, v, b], ruas: RUAS_FOTO[obra] || [] };
 }
 const GLSL_FUNDO = `
-  uniform vec3 uFa, uFb; uniform float uFoto;
+  uniform vec3 uFa, uFb; uniform float uFoto; uniform sampler2D uUsoF;
   vec3 ciFundo(vec3 c0, vec3 w, float d, sampler2D foto) {
     vec2 p = vec2(w.x, -w.z), t = vec2(dot(uFa, vec3(w.xz, 1.)), dot(uFb, vec3(w.xz, 1.))); vec4 u = texture2D(uUso, p / 2820. + .5); float nF = ciN(p * .09), nG = ciN(p * .6), nH = ciN(p * 2.3);
     vec3 c = ciChao(p, d).rgb, f = vec3(.1), f5 = f; float de = 0.;
@@ -311,15 +314,15 @@ const GLSL_FUNDO = `
     float lo = smoothstep(.02, .15, u.a);   /* junto do levantamento a foto ainda é nítida e fica; adiante manda o desenho */
     return mix(mix(c0, f * (.8 + .4 * nG), .30 * uFoto), c, lo);
   }`;
-export async function povoarFundo(THREE, { grupo, eixo, obra, plano, unis, ar, modelo, mata, alta, nevoa, vive = () => true }) {
+export async function povoarFundo(THREE, { grupo, eixo, obra, plano, unis, ar, modelo, mata, alta, nevoa, uso: fotoUso = null, vive = () => true }) {
   const respira = () => new Promise(r => setTimeout(r, 0)), malhas = [], chao = [], P3 = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; let orto = null; grupo.updateMatrixWorld(true);
   grupo.traverse(o => { if (!o.isMesh || !o.geometry.index || o.isInstancedMesh || o.name === 'tampa' || o.name === 'chao_provisorio') return; malhas.push(o); const id = o.userData.material; if (id === 'orto') orto = o.material; if (o.userData.fundo && id !== 'verde_liso') chao.push(o); });
   if (!orto || !chao.length) return null;
   // 1) onde a foto cai no chão: tirado da própria malha (a maioria dos triângulos traz o mesmo mapa; os de lado, não)
-  const img = orto.map && orto.map.image, A = [[], [], [], [], [], []], uv = [0, 1, 2].map(() => [0, 0]);
+  const img = fotoUso && fotoUso.image, A = [[], [], [], [], [], []], uv = [0, 1, 2].map(() => [0, 0]);
   for (const o of chao) { if (o.userData.material !== 'orto') continue; const P = o.geometry.attributes.position, T = o.geometry.attributes.uv, I = o.userData.fundo; for (let t = 0; t < I.length; t += 9) { for (let k = 0; k < 3; k++) { P3[k].fromBufferAttribute(P, I[t + k]).applyMatrix4(o.matrixWorld); uv[k] = [T.getX(I[t + k]), T.getY(I[t + k])]; } const [a, b, c] = P3, d = (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x); if (Math.abs(d) < 40) continue;
     for (let q = 0; q < 2; q++) { const u1 = uv[1][q] - uv[0][q], u2 = uv[2][q] - uv[0][q], ax = (u1 * (c.z - a.z) - u2 * (b.z - a.z)) / d, az = (u2 * (b.x - a.x) - u1 * (c.x - a.x)) / d; A[q * 3].push(ax); A[q * 3 + 1].push(az); A[q * 3 + 2].push(uv[0][q] - ax * a.x - az * a.z); } } }
-  if (A[0].length < 20) return null; const K = A.map(L => L.sort((a, b) => a - b)[L.length >> 1]), foto = img && img.width ? lerFoto(img, obra) : null; await respira(); if (!vive()) return null;
+  if (!fotoUso && A[0].length < 20) return null; const K = fotoUso ? FOTO_USO[obra].k : A.map(L => L.sort((a, b) => a - b)[L.length >> 1]), foto = img && img.width ? lerFoto(img, obra) : null; await respira(); if (!vive()) return null;
   const px = (x, y) => { const z = -y; return [foto.S * (K[0] * x + K[1] * z + K[2]), foto.H * (1 - (K[3] * x + K[4] * z + K[5]))]; }, mPx = foto ? 1 / Math.abs(K[0] * foto.S) : 1;
   if (foto) for (const [w, L] of foto.ruas) for (let i = 1; i < L.length; i++) { const [a, b] = [L[i - 1], L[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2), R = w / 2 / mPx; for (let k = 0; k <= n; k++) { const X = a[0] + (b[0] - a[0]) * k / n, Y = a[1] + (b[1] - a[1]) * k / n; for (let v = Math.ceil(Y - R); v <= Y + R; v++) for (let u = Math.ceil(X - R); u <= X + R; u++) if (u >= 0 && v >= 0 && u < foto.S && v < foto.S && Math.hypot(u - X, v - Y) <= R) foto.C[v * foto.S + u] = RUA; } }
   const naFoto = (x, y) => { if (!foto) return -1; const [u, v] = px(x, y); return u < 2 || v < 2 || u >= foto.S - 2 || v >= foto.S - 2 ? -1 : (v | 0) * foto.S + (u | 0); }, classe = (x, y) => { const i = naFoto(x, y); return i < 0 ? ar.classe(x, y) : foto.C[i]; };
@@ -347,8 +350,8 @@ export async function povoarFundo(THREE, { grupo, eixo, obra, plano, unis, ar, m
   // 3) o chão: o mapa de uso vindo da foto, no mesmo desenho de ruas, lotes e quintais em que as casas se apoiam
   const N = 752, L = 3.75, d = new Uint8Array(N * N * 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + .5 - N / 2) * L, y = (j + .5 - N / 2) * L, c = classe(x, y), k = (j * N + i) * 4; d[k] = c === MATA ? 255 : 0; d[k + 1] = c === BAIRRO ? 255 : 0; d[k + 2] = c === RUA ? 255 : 0; d[k + 3] = Math.min(255, longeDe(x, y)); }
   const uso = new THREE.DataTexture(d, N, N); uso.magFilter = THREE.LinearFilter; uso.minFilter = THREE.LinearMipmapLinearFilter; uso.generateMipmaps = true; uso.needsUpdate = true; uso.userData.doVisor = true;
-  const UF = { ...unis, uUso: { value: uso }, uFa: { value: new THREE.Vector3(K[0], K[1], K[2]) }, uFb: { value: new THREE.Vector3(K[3], K[4], K[5]) }, uFoto: { value: foto ? 1 : 0 } };
-  if (!orto.userData.fundo) { orto.userData.fundo = UF; const ob = orto.onBeforeCompile, ck = orto.customProgramCacheKey; orto.onBeforeCompile = function (s, r) { ob.call(this, s, r); Object.assign(s.uniforms, orto.userData.fundo); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL + GLSL_FUNDO).replace('#include <roughnessmap_fragment>', '#ifdef USE_MAP\ndiffuseColor.rgb = ciFundo(diffuseColor.rgb, vMundo, distance(vMundo, cameraPosition), map);\n#else\ndiffuseColor.rgb = ciFundo(diffuseColor.rgb, vMundo, distance(vMundo, cameraPosition), uCopa);\n#endif\n#include <roughnessmap_fragment>'); }; orto.customProgramCacheKey = function () { return ck.call(this) + '|fundo2'; }; } else Object.assign(orto.userData.fundo, UF);
+  const UF = { ...unis, uUso: { value: uso }, uFa: { value: new THREE.Vector3(K[0], K[1], K[2]) }, uFb: { value: new THREE.Vector3(K[3], K[4], K[5]) }, uFoto: { value: foto ? 1 : 0 }, uUsoF: { value: fotoUso } };
+  if (!orto.userData.fundo) { orto.userData.fundo = UF; const ob = orto.onBeforeCompile, ck = orto.customProgramCacheKey; orto.onBeforeCompile = function (s, r) { ob.call(this, s, r); Object.assign(s.uniforms, orto.userData.fundo); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL + GLSL_FUNDO).replace('#include <roughnessmap_fragment>', 'diffuseColor.rgb = ciFundo(diffuseColor.rgb, vMundo, distance(vMundo, cameraPosition), uUsoF);\n#include <roughnessmap_fragment>'); }; orto.customProgramCacheKey = function () { return ck.call(this) + '|fundo3'; }; } else Object.assign(orto.userData.fundo, UF);
   orto.needsUpdate = true; await respira();
   // 4) as casas, no mesmo loteamento do chão: telhado de duas águas, laje e galpão numa malha só, em setores
   const O = new THREE.Object3D(), cor = new THREE.Color(), r = sorte(131), SE = 420, setores = new Map(), noSetor = (x, y) => { const k = Math.floor((x - X0) / SE) * 64 + Math.floor((-y - Z0) / SE); let s = setores.get(k); if (!s) setores.set(k, s = { casas: [], copas: [], d: 1e9 }); return s; };
@@ -378,5 +381,5 @@ export async function povoarFundo(THREE, { grupo, eixo, obra, plano, unis, ar, m
     for (const [vx, vy, vr] of plano.verdes) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const x = vx + i * P, y = vy + j * P; if (classe(x, y) !== BAIRRO || longeDe(x, y) < 6 || doEixo(x, y) > (alta ? 1000 : 720)) continue; const q = (vr * 31.3) % 1; poe(q < .3 ? 0 : q < .6 ? 3 : q < .8 ? 1 : 7, x, y, vr * 1.35, vr * 1.7 + 1.4); }
     for (const s of setores.values()) if (s.copas.length) { const m = mata.malha(s.copas); m.castShadow = s.d < 330; m.name = 'fundo_copas'; saida.add(m); } }
   for (const m of saida.children) m.userData.noAO = true;
-  return { grupo: saida, casas: nCasas, copas: nCopas, info: { disc: 'Estimado', t: foto ? 'Fundo: bairro e mata pela foto aérea' : 'Fundo: bairro e mata estimados', rows: foto ? [['Posição e tipo', 'da foto aérea da região: onde ela mostra casa, mata, campo e rua, e a cor do telhado'], ['Altura e contorno', 'estimados; não é levantamento, casa por casa']] : [['Observação', 'a foto aérea não chegou: ocupação estimada, altura estimada']], src: foto ? 'Foto aérea da região' : 'modelo' }, foto: !!foto, mapa: () => d, dispor() { saida.removeFromParent(); saida.children.forEach(m => m.geometry.dispose()); mC.dispose(); uso.dispose(); } };
+  return { grupo: saida, casas: nCasas, copas: nCopas, info: { disc: 'Estimado', t: foto ? 'Fundo: bairro e mata pela foto aérea' : 'Fundo: bairro e mata estimados', rows: foto ? [['Posição e tipo', 'da foto aérea da região: onde ela mostra casa, mata, campo e rua, e a cor do telhado'], ['Altura e contorno', 'estimados; não é levantamento, casa por casa']] : [['Observação', 'a foto aérea não chegou: ocupação estimada, altura estimada']], src: foto ? 'Foto aérea da região' : 'modelo' }, foto: !!foto, mapa: () => d, dispor() { saida.removeFromParent(); saida.children.forEach(m => m.geometry.dispose()); mC.dispose(); uso.dispose(); if (fotoUso) fotoUso.dispose(); } };
 }

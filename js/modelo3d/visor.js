@@ -1921,8 +1921,12 @@ async function povoaFundo(on) {
   const vez = ++fundoVez; if (FUNDO) { MODS_TIRA(FUNDO.grupo); FUNDO.dispor(); FUNDO = null; $('ilusAviso').textContent = 'Arredores: ilustrativos'; } if (!on || !LONGE || !LONGE.unis) return;   // sem o terreno de longe ainda: porLonge chama de novo
   fundoAndando = true; try {
     const eixo = AXES.flatMap(k => { const L = []; for (let m = ALN[k].m0; m <= ALN[k].m1; m += 20) { const q = ALN[k].pos(m); L.push([q[0], q[1]]); } return L; }), ar = CID.arredorDe(await ARREDOR, () => 0, () => false);
-    const F = await CID.povoarFundo(THREE, { grupo: GRP.med, eixo, obra: OBRA_ID, plano: LONGE.plano, unis: LONGE.unis, ar, modelo: MODELO, mata: LONGE.mata, alta: Q_ALTA, vive: () => vez === fundoVez });
-    if (!F) return; if (vez !== fundoVez) return F.dispor(); FUNDO = F; GRP.med.add(F.grupo); for (const m of [...F.grupo.children]) { addInst('med', m, new Array(m.count).fill(F.info), false); F.grupo.add(m); }
+    // a foto que diz onde há casa e mata: só com as fotos do levantamento ligadas (?fotos=0 e o pacote sem a marca ficam na estimativa)
+    const fu = CID.FOTO_USO[OBRA_ID]; let temFoto = false, uso = null; GRP.med.traverse(o => { if (o.isMesh && o.userData.material === 'orto' && o.material.map) temFoto = true; });
+    if (fu && temFoto) uso = await new THREE.TextureLoader().loadAsync(BASE + fu.f).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.userData.doVisor = true; return t; }, () => null);
+    if (vez !== fundoVez) return void (uso && uso.dispose());
+    const F = await CID.povoarFundo(THREE, { uso, grupo: GRP.med, eixo, obra: OBRA_ID, plano: LONGE.plano, unis: LONGE.unis, ar, modelo: MODELO, mata: LONGE.mata, alta: Q_ALTA, vive: () => vez === fundoVez });
+    if (!F) return void (uso && uso.dispose()); if (vez !== fundoVez) return F.dispor(); FUNDO = F; GRP.med.add(F.grupo); for (const m of [...F.grupo.children]) { addInst('med', m, new Array(m.count).fill(F.info), false); F.grupo.add(m); }
     podaTerreno(); for (const g of GRP.med.children) if (g.userData.api) g.userData.api.esconder(['FU-B']);   // as poucas caixas soltas que seguravam o lugar do bairro
     window.__fundo = { poda: window.__podaTerreno, casas: F.casas, copas: F.copas, malhas: F.grupo.children.length, foto: F.foto, mapa: F.mapa }; $('ilusAviso').textContent = F.foto ? 'Fundo: estimado pela foto aérea' : 'Fundo: estimado'; invalidar(3); invalidarSombra();
   } catch (e) { console.warn('Bairro do fundo não montado:', e && e.message); } finally { if (vez === fundoVez) fundoAndando = false; }

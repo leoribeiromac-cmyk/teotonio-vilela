@@ -120,9 +120,6 @@ function vestir(m, U, o = {}) {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * textureLod(map, vMapUv, 12.).rgb, smoothstep(6., 60., distance(vMundo, cameraPosition)) * .9);   // de longe, a cor média: o desenho da textura repetida não forma grade
         #endif
         diffuseColor.rgb *= pow(vCorE.rgb, vec3(2.2)) * uGanho; diffuseColor.rgb = max(vec3(0.), mix(vec3(dot(diffuseColor.rgb, vec3(.2126,.7152,.0722))), diffuseColor.rgb, uSat));
-        #ifdef ORTO
-        { float d = length(vMundo.xz - vec2(-195., 315.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.098, .118, .062) * (.8 + .4 * ru(vMundo.xz * .006)), smoothstep(560., 880., d)); }   /* além da imagem do voo ela só esticava a última linha: riscos no morro */
-        #endif
         if (uMacro > 0.) { float r = ru(vMundo.xz*.07)*.5 + ru(vMundo.xz*.31+7.)*.3 + ru(vMundo.xz*1.7+3.)*.2; diffuseColor.rgb *= 1. + uMacro*(r-.5)*1.5; }
         #ifdef PISO
         {
@@ -249,7 +246,7 @@ function vestir(m, U, o = {}) {
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n#ifdef FOLHA\nreflectedLight.indirectDiffuse *= .5 + .5 * vCorE.a;\n#else\nreflectedLight.indirectDiffuse *= vCorE.a;\n#endif\n reflectedLight.indirectSpecular *= vCorE.a * vCorE.a;');
   };
   if (o.casa) m.defines = { ...m.defines, SEMFOTO: o.casa };
-  if (o.folha) m.defines = { ...m.defines, FOLHA: 1 }; if (o.casca) m.defines = { ...m.defines, CASCA: 1 }; if (o.im === 'fundo_orto') m.defines = { ...m.defines, ORTO: 1 }; if (o.mato || o.miolo) m.defines = { ...m.defines, MATO: 1 }; if (o.miolo) m.defines.MIOLO = 1; if (o.tufo) m.defines = { ...m.defines, TUFO: 1 }; if (o.paredeK) m.defines = { ...m.defines, PAREDE: 1 }; if (o.carta) m.defines = { ...m.defines, CARTA: 1 }; if (o.pisoV) m.defines = { ...m.defines, PISO: 1 }; if (o.tipo === 'repete') m.defines = { ...m.defines, REPETE: 1 };
+  if (o.folha) m.defines = { ...m.defines, FOLHA: 1 }; if (o.casca) m.defines = { ...m.defines, CASCA: 1 }; if (o.mato || o.miolo) m.defines = { ...m.defines, MATO: 1 }; if (o.miolo) m.defines.MIOLO = 1; if (o.tufo) m.defines = { ...m.defines, TUFO: 1 }; if (o.paredeK) m.defines = { ...m.defines, PAREDE: 1 }; if (o.carta) m.defines = { ...m.defines, CARTA: 1 }; if (o.pisoV) m.defines = { ...m.defines, PISO: 1 }; if (o.tipo === 'repete') m.defines = { ...m.defines, REPETE: 1 };
   m.customProgramCacheKey = () => 'entorno-real-9' + (m.map ? 'f' : '');
   return m;
 }
