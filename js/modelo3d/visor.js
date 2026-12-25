@@ -1866,10 +1866,10 @@ const medidoPronto = () => MODS.lista.every(e => { if (!e.def.abertura || e.falh
 const VISTA_INTEIRA = new Set(['geral', 'planta', 'aerea', 'pedestre', 'motorista', 'drenagem']), REG = new Map(), LONGE_REG = 900;
 const camReg = new THREE.PerspectiveCamera();
 function regioesVistas(pos, tgt, todas) {   // [quantas a câmera enxerga, quantas dessas já estão inteiras]
-  let n = 0, ok = 0; camReg.fov = camera.fov; camReg.aspect = camera.aspect; camReg.near = 1; camReg.far = LONGE_REG; camReg.updateProjectionMatrix(); camReg.position.copy(pos); camReg.lookAt(tgt); camReg.updateMatrixWorld(true);
+  let n = 0, ok = 0; camReg.fov = camera.fov; camReg.aspect = camera.aspect; camReg.near = 1; camReg.far = 6000; camReg.updateProjectionMatrix(); camReg.position.copy(pos); camReg.lookAt(tgt); camReg.updateMatrixWorld(true);
   const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camReg.projectionMatrix, camReg.matrixWorldInverse)), b = new THREE.Box3();
   for (const e of MODS.lista) for (const g of e.postos || []) { const api = g.userData.api; if (!api || !api.regioes || !api.trazer) continue;
-    for (const r of api.regioes) { const c = r.caixa; b.min.set(c[0], -4, c[1]).add(g.position); b.max.set(c[2], 26, c[3]).add(g.position); if (!todas && !f.intersectsBox(b)) continue; n++;
+    for (const r of api.regioes) { const c = r.caixa; b.min.set(c[0], -4, c[1]).add(g.position); b.max.set(c[2], 26, c[3]).add(g.position); if (!todas && (Math.hypot(Math.max(b.min.x - pos.x, 0, pos.x - b.max.x), Math.max(b.min.z - pos.z, 0, pos.z - b.max.z)) > LONGE_REG || !f.intersectsBox(b))) continue; n++;
       const k = g.uuid + r.nome; if (!REG.has(k)) { REG.set(k, 1); const fim = () => { REG.set(k, 2); invalidar(3); }; api.trazer(r.nome).then(fim, fim); }
       if (r.inteira || REG.get(k) === 2) ok++; } }
   return [n, ok];
@@ -1895,7 +1895,9 @@ function soltosEsperam() {
   tilesDone.then(() => { L.forEach(id => { const c = $('L_' + id); GRP[id].visible = !c || c.checked; }); invalidarSombra(); invalidar(3); });
 }
 let apresEspera = null;
-renderer.domElement.addEventListener('pointerdown', () => { if (ABRE) ABRE.abrir(false); }, true);   // só chega aqui com a avenida inteira na cena (antes, a imagem segura o toque)
+let abriuNoToque = false;   // o toque que tira a imagem da frente não abre a ficha do que nem se via atrás dela
+renderer.domElement.addEventListener('pointerdown', () => { if (abriuNoToque) { abriuNoToque = false; APRES.engole = true; } });
+renderer.domElement.addEventListener('pointerdown', () => { if (ABRE) { abriuNoToque = true; ABRE.abrir(false); } }, true);   // só chega aqui com a avenida inteira na cena (antes, a imagem segura o toque)
 const prog = $('prog'), progT = $('progT'), progB = $('progB');
 function updProg() {
   tileVer++; const N = TILES.length; if (!N) { prog.hidden = true; return; }
