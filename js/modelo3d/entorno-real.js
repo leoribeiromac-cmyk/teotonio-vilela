@@ -56,6 +56,16 @@ export function lerBloco(b, d) {
   return { pos, nor: nor || normais(pos, idx, n), uv, cor, el, idx };
 }
 
+/* O pé do tronco entra no chão. O tronco foi modelado até a cota medida do terreno, e o terreno desenhado é uma malha mais
+   grossa: num barranco a diferença passa de um palmo, e a árvore terminava no ar. Só a base desce; posição, altura e copa ficam. */
+function pePlantado(d, b) {
+  const n = b.nv, P = d.pos, pai = new Int32Array(n).map((_, i) => i), r = x => { while (pai[x] !== x) x = pai[x] = pai[pai[x]]; return x; }, visto = new Map();
+  for (let i = 0; i < n; i++) { const k = P[i * 4] + ',' + P[i * 4 + 1] + ',' + P[i * 4 + 2], j = visto.get(k); j === undefined ? visto.set(k, i) : pai[r(i)] = r(j); }
+  for (let t = 0; t < d.idx.length; t += 3) { pai[r(d.idx[t])] = r(d.idx[t + 1]); pai[r(d.idx[t + 1])] = r(d.idx[t + 2]); }
+  const cx = new Map(); for (let i = 0; i < n; i++) { const k = r(i); let c = cx.get(k); if (!c) cx.set(k, c = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]); for (let j = 0; j < 3; j++) { const v = P[i * 4 + j]; if (v < c[j * 2]) c[j * 2] = v; if (v > c[j * 2 + 1]) c[j * 2 + 1] = v; } }
+  const desce = Math.round(.5 / b.q), perto = .15 / b.q;
+  for (let i = 0; i < n; i++) { const c = cx.get(r(i)), h = c[3] - c[2]; if (h * b.q > 1.2 && h > 3 * Math.max(c[1] - c[0], c[5] - c[4]) && P[i * 4 + 1] - c[2] < perto) P[i * 4 + 1] = Math.max(-32768, P[i * 4 + 1] - desce); }   // em pé e comprido é tronco; galho não desce
+}
 // a cor lisa de cada pedaço (parede, telhado): `cf` traz uma cor por componente ligado, na ordem do primeiro vértice
 function corLisa(b, d, cor, v0) {
   const s = atob(b.cf), pai = new Int32Array(b.nv).map((_, i) => i), raiz = i => { while (pai[i] !== i) i = pai[i] = pai[pai[i]]; return i; }, I = d.idx, num = new Map();
@@ -448,7 +458,7 @@ export async function carregarEntorno(THREE, base, opcoes = {}, com = { im: new 
     const b0 = L[0], mid = igual(b0.m, b0.ca === 'avenida'), seg = [], M = man.materiais[mid], g = new THREE.BufferGeometry(), nv = L.reduce((s, b) => s + b.nv, 0), nt = L.reduce((s, b) => s + b.nt, 0), um = L.length === 1, uvs = M.tipo !== 'cor';
     const pos = um ? null : new Float32Array(nv * 3), nor = new Int8Array(nv * 4), cor = new Uint8Array(nv * 4), els = new Uint16Array(nv), uv = !uvs ? null : M.tipo === 'foto' ? new Uint16Array(nv * 2) : new Float32Array(nv * 2), idx = nv > 65535 ? new Uint32Array(nt * 3) : new Uint16Array(nt * 3); let v0 = 0, i0 = 0, posUm;
     for (const b of L) {
-      const d = lerBloco(bufs[b.a], b), eb = b.eb || 0; nor.set(d.nor, v0 * 4); const as = Math.round((man.materiais[b.m].assada || 0) * 127); for (let i = 0; i < b.nv; i++) nor[(v0 + i) * 4 + 3] = as; cor.set(d.cor, v0 * 4); if (!tex[M.im] && !prev[M.im]) { if (b.cv) { const s = atob(b.cv); for (let i = 0; i < b.nv; i++) for (let j = 0; j < 3; j++) cor[(v0 + i) * 4 + j] = d.cor[i * 4 + j] * s.charCodeAt(i * 3 + j) / 255; } else if (b.cf) corLisa(b, d, cor, v0); } for (let i = 0; i < b.nv; i++) { const e = els[v0 + i] = d.el[i] + eb, y = d.pos[i * 4 + 1] * b.q + b.c[1] + DES.y, A = alt.image.data; if (y < A[e * 4]) A[e * 4] = y; if (y > A[e * 4 + 1]) A[e * 4 + 1] = y; } alt.needsUpdate = true;
+      const d = lerBloco(bufs[b.a], b), eb = b.eb || 0; if (b.m === 'casca') pePlantado(d, b); nor.set(d.nor, v0 * 4); const as = Math.round((man.materiais[b.m].assada || 0) * 127); for (let i = 0; i < b.nv; i++) nor[(v0 + i) * 4 + 3] = as; cor.set(d.cor, v0 * 4); if (!tex[M.im] && !prev[M.im]) { if (b.cv) { const s = atob(b.cv); for (let i = 0; i < b.nv; i++) for (let j = 0; j < 3; j++) cor[(v0 + i) * 4 + j] = d.cor[i * 4 + j] * s.charCodeAt(i * 3 + j) / 255; } else if (b.cf) corLisa(b, d, cor, v0); } for (let i = 0; i < b.nv; i++) { const e = els[v0 + i] = d.el[i] + eb, y = d.pos[i * 4 + 1] * b.q + b.c[1] + DES.y, A = alt.image.data; if (y < A[e * 4]) A[e * 4] = y; if (y > A[e * 4 + 1]) A[e * 4 + 1] = y; } alt.needsUpdate = true;
       if (um) posUm = d.pos; else for (let i = 0; i < b.nv; i++) for (let j = 0; j < 3; j++) pos[(v0 + i) * 3 + j] = d.pos[i * 4 + j] * b.q + b.c[j] - b0.c[j];
       if (M.recorte && /mata/.test(b.ca)) for (let i = 0; i < b.nv; i++) { const o = (v0 + i) * 4, l = (cor[o] * .3 + cor[o + 1] * .6 + cor[o + 2] * .1) || 1, k = 131 * (l / 160) ** .48 / l; cor[o] *= k * .87; cor[o + 1] *= k; cor[o + 2] *= k * .72; }   // o sorteio de cor por cartão ia do preto ao palha: fica no tom das árvores da rua, com metade da variação
       if (M.tipo === 'foto') uv.set(d.uv, v0 * 2); else if (uvs && b.pl) { const [su, ou, sv, ov] = b.pl; for (let i = 0; i < b.nv; i++) { uv[(v0 + i) * 2] = su * (d.pos[i * 4] * b.q + b.c[0]) + ou; uv[(v0 + i) * 2 + 1] = sv * (d.pos[i * 4 + 2] * b.q + b.c[2]) + ov; } }
