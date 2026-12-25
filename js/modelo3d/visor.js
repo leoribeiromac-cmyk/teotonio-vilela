@@ -2306,7 +2306,9 @@ function aRua(x, y) { let d = 1e9; for (const P of ['PD', 'PE']) { const q = ALN
 async function loadEdif() {
   let E; try { E = await lerArquivo('edif.json'); } catch (e) { console.warn('Edificações não carregadas:', e && e.message); return; }
   CASAS.criarEdificacoes({ THREE, E, alta: Q_ALTA, rua: aRua, addInst });
-  if (clipOn) applyClip(true); envK(); tileVer++; invalidar(3); invalidarSombra();
+  if (clipOn) applyClip(true); envK(); tileVer++; invalidar(3); invalidarSombra(); vestirMedido();
 }
+/* de perto, a parede medida ganha acabamento desenhado (js/modelo3d/casas.js). Espera sozinho o entorno entrar, e acompanha o que ele troca */
+function vestirMedido() { if (!window.__acabamento && GRP.med) window.__acabamento = CASAS.vestirMedido({ THREE, GRP, camera, alta: Q_ALTA, rua: aRua, luz: 1 / renderer.toneMappingExposure, invalidar, MODS }); }
 window.__dbg = { THREE, scene, renderer, sun, sky, su, MAT, PAINT, get composer() { return composer; }, get gtao() { return gtao; }, pmrem, envScene, setSun, updSun, camera, controls, GRP, HQ, MATO,
   get tampa() { return secTampa || FATIA.mesh; } };

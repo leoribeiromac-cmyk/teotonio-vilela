@@ -96,7 +96,12 @@ function matCarro(im, alta, aniso) {
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfloat rda = step( .001, dot( aW, aW ) ); mat2 gira = mat2( cos( iA ), -sin( iA ), sin( iA ), cos( iA ) ); if ( rda > .5 ) objectNormal.yz = gira * objectNormal.yz;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nif ( rda > .5 ) transformed.yz += gira * aW - aW; vS = iS; vL = position; if ( rda > .5 ) vS.y *= .6;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVz; varying vec4 vS; varying vec3 vL;')
-      .replace('#include <map_fragment>', 'vec4 pin = texture2D( map, vMapUv ); diffuseColor.rgb *= pin.rgb; float tinta = smoothstep( .69, .78, pin.a ), vidro = 1. - smoothstep( .38, .58, pin.a ), po = 0.; vec3 vernizV = vec3( 0. );')
+      .replace('#include <map_fragment>', `vec4 pin = texture2D( map, vMapUv );
+{ // a fresta da porta vinha preta e com dois dedos de largura, e o pisca lateral, borrado, virava pontinhos amarelos: numa volta toda de tinta clara, a fresta é um fio da própria cor, na sombra, e a pinta some
+  float cl = smoothstep( .66, .80, dot( textureLod( map, vMapUv, 4. ).rgb, vec3( .3333 ) ) ), l = dot( pin.rgb, vec3( .3333 ) ), sat = max( pin.r, max( pin.g, pin.b ) ) - min( pin.r, min( pin.g, pin.b ) );
+  float am = smoothstep( .05, .14, pin.r - pin.b ) * smoothstep( -.02, .03, pin.g - pin.b ), fio = smoothstep( .80, .60, l ) * smoothstep( .16, .08, sat );
+  pin = mix( pin, vec4( vec3( 1. ), 1. ), am * cl ); pin = mix( pin, vec4( vec3( 1. - .58 * smoothstep( .45, .95, 1. - l ) ), 1. ), fio * cl * ( 1. - am ) ); }
+diffuseColor.rgb *= pin.rgb; float tinta = smoothstep( .69, .78, pin.a ), vidro = 1. - smoothstep( .38, .58, pin.a ), po = 0.; vec3 vernizV = vec3( 0. );`)
       .replace('#include <color_fragment>', `#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
 diffuseColor.rgb *= mix( vec3( 1. ), vColor, max( tinta, smoothstep( .42, .60, pin.a ) * smoothstep( .35, .60, pin.g ) * step( pin.a, .655 ) ) );   // a beira entre o vidro e a tinta passa pelo meio da escala: também é tinta
 #endif
@@ -107,7 +112,7 @@ diffuseColor.rgb *= mix( vec3( 1. ), vColor, max( tinta, smoothstep( .42, .60, p
   diffuseColor.rgb *= mix( .55, 1., smoothstep( .12, .55, vL.y ) ); }   // perto do chão chega menos céu
 float met = tinta * vS.x * ( 1. - po );`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( mix( .72, mix( .62, .40, vS.x ), tinta ), .07, vidro ) + .25 * po;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = .62 * met;')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + REFLEXO).replace('#include <opaque_fragment>', 'outgoingLight += vernizV;\n#include <opaque_fragment>'); };
-  m.customProgramCacheKey = () => 'vida-carro4' + (alta ? 'A' : 'L'); return guardaPatch(m);
+  m.customProgramCacheKey = () => 'vida-carro5' + (alta ? 'A' : 'L'); return guardaPatch(m);
 }
 /* regiões do corpo: 0 pele · 1 tronco · 2 manga · 3 calça · 4 sapato · 5 cabelo · 6 capacete · 8 mão · 9 tira escura · 11 mochila ou bolsa
    iV: linha do movimento, linha seguinte, quanto entre as duas, 1 = sem sombra do sol
