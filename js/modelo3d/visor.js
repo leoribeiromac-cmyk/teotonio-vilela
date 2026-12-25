@@ -1266,6 +1266,22 @@ function tampaDaFatia(A, m, t0, t1, prof, lado, degraus) {
   return _face({ A, m, t0, t1, prof, lado, degraus, estr: ESTR_FATIA, solidos, tubos: TUBOS,
     superficie: (x, y) => { const h = sampleTop(x, y, sup); if (h) return { z: h.z, st: h.o.userData.stype || 'terreno' }; const z = ngZ(x, y); return fin(z) ? { z, st: 'terreno' } : null; } });
 }
+/* o chão de trás da face, no lote vizinho: debaixo de casa medida não há chão, e com a casa cortada ao meio
+   sobrava ali um buraco claro. Fica 8 cm abaixo do terreno: onde há chão desenhado, ele não aparece.
+   Além da planta do terreno segue a última cota */
+let MAT_ATRAS = null;
+function chaoAtras(A, m, t0, t1, fundo = 26, e = 1.6) {
+  const p = A.pos(m), d = A.dir(m), r = [d[1], -d[0]], sup = TOP.filter(q => !SEM_PERFIL.includes(q.mesh.userData.stype)), P = [], I = [], nt = Math.ceil((t1 - t0) / e), ns = Math.ceil(fundo / e), ok = [];
+  for (let j = -1; j < ns; j++) {   // a primeira fileira é a saia: desce rente à face, que além da planta fica mais baixa
+    const L = []; for (let i = 0; i <= nt; i++) { const t = t0 + i * e, s = -.05 - Math.max(0, j) * e, x = p[0] + r[0] * t + d[0] * s, y = p[1] + r[1] * t + d[1] * s, h = sampleTop(x, y, sup); L.push({ x, y, z: h ? h.z : ngZ(x, y) }); }
+    for (let i = 1; i <= nt; i++) if (!fin(L[i].z)) L[i].z = L[i - 1].z;
+    for (let i = nt - 1; i >= 0; i--) if (!fin(L[i].z)) L[i].z = L[i + 1].z;
+    for (const q of L) { const v = V(q.x, q.y, (fin(q.z) ? q.z : 0) - (j < 0 ? 2.4 : .08)); P.push(v.x, v.y, v.z); ok.push(fin(q.z)); }
+  }
+  for (let j = 0, w = nt + 1; j < ns; j++) for (let i = 0; i < nt; i++) { const a = j * w + i; if (ok[a] && ok[a + 1] && ok[a + w] && ok[a + w + 1]) I.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); MAT_ATRAS = MAT_ATRAS || new THREE.MeshStandardMaterial({ color: 0x8f887c, roughness: 1, side: THREE.DoubleSide });
+  const o = new THREE.Mesh(g, MAT_ATRAS); o.name = 'fatia/chao'; o.receiveShadow = true; o.raycast = () => {}; return o;
+}
 /* ---------- rótulos na cena e rede acesa (corte.js) ---------- */
 const ROT = CORTE.criarRotulos({ THREE, camera, renderer, alta: Q_ALTA, paineis: () => innerWidth < 900 || innerHeight < 500 ? [] : ['titleblock', 'layers', 'mini', 'info', 'dock'].map(id => $(id)).filter(e => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).opacity > .1).map(e => e.getBoundingClientRect()) }); scene.add(ROT.malha);
 const cm = v => fmt(v * 100, 0) + ' cm';
@@ -1305,7 +1321,7 @@ function fatiaConfig(cfg) {
   const p = A.pos(m), d = A.dir(m);
   FATIA.plano.setFromNormalAndCoplanarPoint(new THREE.Vector3(-d[0], 0, d[1]), V(p[0], p[1], 0));   // fica o que vem ANTES da estaca
   renderer.clippingPlanes = [FATIA.plano];
-  largarTampa(FATIA.mesh); FATIA.mesh = tampaDaFatia(A, m, t0, t1, prof, -1, !!cfg.degraus); scene.add(FATIA.mesh); FATIA.cfg = cfg; rotular(); invalidarSombra(); invalidar(2);
+  largarTampa(FATIA.mesh); FATIA.mesh = tampaDaFatia(A, m, t0, t1, prof, -1, !!cfg.degraus); FATIA.mesh.add(chaoAtras(A, m, t0, t1)); scene.add(FATIA.mesh); FATIA.cfg = cfg; rotular(); invalidarSombra(); invalidar(2);
 }
 // clipping: section plane, limited to ±90 m across the axis (clipIntersection) so far parts of the avenue are not cut
 const CLIP = [new THREE.Plane(), new THREE.Plane(), new THREE.Plane()], LAT = 90; let clipOn = false;
