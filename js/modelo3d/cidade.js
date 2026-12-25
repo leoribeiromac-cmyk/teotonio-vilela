@@ -193,10 +193,11 @@ function matCasa(THREE) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = caG;');
   }; m.customProgramCacheKey = () => 'cidade2'; return m;
 }
-function copa(THREE, lobos, lados, sem) {   // meia bola amassada por lobo, sem fundo: só o que se vê de cima e de lado
+function copa(THREE, lobos, lados, sem, barra) {   // meia bola amassada por lobo; a barra desce afinando até o chão: vista da rua, a mata cortada reta boiava no céu
   const r = sorte(sem), Q = [], N = [], C = [], I = [], R = ruido(sem + 1);
-  for (const [ox, oy, oz, s] of lobos) { const b = Q.length / 3, F = [[.98, -.30], [.72, .46]]; F.forEach(([q, y], k) => { for (let j = 0; j < lados; j++) { const a = (j + k * .5) / lados * TAU, m = s * (.62 + .72 * R(Math.cos(a) * 1.7 + ox * 3 + 9, Math.sin(a) * 1.7 + y * 2 + oz * 3 + 9)); Q.push(ox + Math.cos(a) * q * m, oy + y * m * .86, oz + Math.sin(a) * q * m); const l = Math.hypot(q, y + .25); N.push(Math.cos(a) * q / l, (y + .25) / l, Math.sin(a) * q / l); C.push(k ? .92 : .34); } });
-    Q.push(ox + (r() - .5) * .2 * s, oy + s * .86, oz + (r() - .5) * .2 * s); N.push(0, 1, 0); C.push(1.08); for (let j = 0; j < lados; j++) { const a = b + j, c = b + (j + 1) % lados, d = a + lados, e = c + lados; I.push(a, d, c, c, d, e); } for (let j = 0; j < lados; j++) I.push(b + lados + j, b + 2 * lados, b + lados + (j + 1) % lados); }
+  for (const [ox, oy, oz, s] of lobos) { const b = Q.length / 3, F = [[.98, -.22], [.72, .46]]; F.forEach(([q, y], k) => { for (let j = 0; j < lados; j++) { const a = (j + k * .5) / lados * TAU, m = s * (.62 + .72 * R(Math.cos(a) * 1.7 + ox * 3 + 9, Math.sin(a) * 1.7 + y * 2 + oz * 3 + 9)); Q.push(ox + Math.cos(a) * q * m, oy + y * m * .86, oz + Math.sin(a) * q * m); const l = Math.hypot(q, y + .25); N.push(Math.cos(a) * q / l, (y + .25) / l, Math.sin(a) * q / l); C.push(k ? .92 : .40); } });
+    Q.push(ox + (r() - .5) * .2 * s, oy + s * .86, oz + (r() - .5) * .2 * s); N.push(0, 1, 0); C.push(1.08); for (let j = 0; j < lados; j++) { const a = b + j, c = b + (j + 1) % lados, d = a + lados, e = c + lados; I.push(a, d, c, c, d, e); } for (let j = 0; j < lados; j++) I.push(b + lados + j, b + 2 * lados, b + lados + (j + 1) % lados);
+    const p = Q.length / 3; for (let j = 0; j < lados; j++) { const a = j / lados * TAU; Q.push(ox + Math.cos(a) * s * (lobos.length > 1 ? .5 : .15), oy - barra, oz + Math.sin(a) * s * (lobos.length > 1 ? .5 : .15)); N.push(Math.cos(a), -.2, Math.sin(a)); C.push(.16); } for (let j = 0; j < lados; j++) { const a = b + j, k = b + (j + 1) % lados, d = p + j, e = p + (j + 1) % lados; I.push(d, a, e, e, a, k); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Q, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aO', new THREE.Float32BufferAttribute(C, 1)); g.setIndex(I); return g;
 }
 function matCopa(THREE, folha) {
@@ -240,7 +241,7 @@ export function levantar(THREE, { plano, ar, H, livre, eixo, copaTex, alta }) {
   semeia(alta ? 27 : 40, (x, y, d, q, s) => { if (d <= meio - 6 || d > RC || ar.ocupado(x, y)) return; pn[setor(x, y)].push([x, y, H(x, y), (alta ? 15 : 21.5) + q * 5, 7 + s * 5, s, tom(x, y)]); });
   // árvore de quintal e de rua
   for (const [vx, vy, vr] of plano.verdes) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = vx + i * P, y = vy + j * P, d = dist(x, y); if (d < (alta ? 700 : 240) && nada(x, y)) { const s = (vr * 7.7) % 1; cp[setor(x, y)].push([x, y, H(x, y), vr * 1.35, 2.6 + s * 2.4, s, .5]); } }
-  const g1 = copa(THREE, [[0, 0, 0, 1]], 6, 3), g2 = copa(THREE, [[0, .10, 0, .62], [.66, -.05, .28, .50], [-.42, 0, .60, .54], [-.30, -.02, -.60, .56]], 5, 8), mK = matCopa(THREE, copaTex);
+  const g1 = copa(THREE, [[0, 0, 0, 1]], 5, 3, 2.6), g2 = copa(THREE, [[0, .10, 0, .62], [.66, -.05, .28, .50], [-.42, 0, .60, .54], [-.30, -.02, -.60, .56]], 4, 8, .75), mK = matCopa(THREE, copaTex);
   for (const [L4, g] of [[cp, g1], [pn, g2]]) for (const L of L4) { if (!L.length) continue; const im = new THREE.InstancedMesh(g, mK, L.length);
     L.forEach(([x, y, z, R0, al, s, tm], i) => { const punhado = g === g2; O.position.set(x, z + al * (punhado ? .72 : 1), -y); O.rotation.set(0, s * 40, 0); O.scale.set(R0, R0 * (punhado ? .55 : .54 + s * .34), R0 * (.86 + (s * 13 % 1) * .3)); O.updateMatrix(); im.setMatrixAt(i, O.matrix); const k = s * 17 % 1, flor = !punhado && k > .992; im.setColorAt(i, flor ? cor.setRGB(.42, .27, .03) : cor.setHSL(.215 + tm * .075 + k * .03, .46 - tm * .10, .085 + k * .045 + tm * .02)); });
     im.name = 'cidade_copa'; im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); out.push(im); }
