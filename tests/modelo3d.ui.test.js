@@ -378,6 +378,7 @@ function gas(acao, params) {
   ok('"Lançar serviço aqui" abre o Lançar Serviço', lanc.tela === 'rdo', lanc.tela);
   ok('o serviço que já estava no rascunho ficou intacto', JSON.stringify(lanc.sv[0]) === JSON.stringify(['P01', 'BC', 'E200', 'E201', '3']), JSON.stringify(lanc.sv));
   ok('a estaca tocada entrou num serviço novo', lanc.sv.length === 2 && lanc.sv[1][1] === 'BC' && lanc.sv[1][2] === 'E212' && lanc.sv[1][3] === 'E212', JSON.stringify(lanc.sv));
+  await s.p.waitForSelector('[data-svc="1"][data-field="estacaIni"]', { state: 'attached', timeout: 8000 }).catch(() => {});   // máquina carregada: a tela ainda está sendo desenhada
   ok('e o campo na tela mostra a estaca', await s.p.evaluate(() => {
     const el = document.querySelector('[data-svc="1"][data-field="estacaIni"]'); return el ? el.value : null; }) === 'E212');
   await s.p.waitForFunction(() => { const el = document.querySelector('[data-svc="1"][data-field="estacaIni"]'); if (!el) return false; const r = el.getBoundingClientRect();
